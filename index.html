@@ -1887,8 +1887,13 @@ function submit() {
   } else if (q.type === 'essay') {
     // 简答题不在这里计数：交给 selfAssess() 在用户自评时统一 record()，
     // 否则 seen 会被加两次（这里一次 + record() 里一次）。
+    // 先把用户写的内容存进 P.picked —— renderQ 靠它回填，
+    // 否则提交后自己写的东西会被清空，没法跟参考答案对照。
+    const box = $('#essay-in');
+    P.picked = box ? String(box.value || '') : (P.picked || '');
     P.answered = true;
-    showEssayReview(q);
+    renderQ();          // 必须先把 #p-card 重建好（含空的 #fb-slot），再填反馈
+    showEssayReview(q); // 参考答案 / 评分要点 / 自评按钮
     return;
   } else {
     res = gradeChoice(q, P.picked);

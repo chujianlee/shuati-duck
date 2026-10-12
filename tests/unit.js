@@ -442,5 +442,53 @@ group('AI 接口与密钥');
     eq('输入框内按 B 不改动 P.picked', R('P.picked'), null);
   }
 
+  /* ==================== 10. 简答题提交流程 ==================== */
+  group('简答题·提交后的状态与按钮文案');
+  {
+    const R = boot({});
+    R(`
+      P.list = [
+        { id:'e1', type:'essay', stem:'简述牛顿第一定律', options:[], answer:'惯性定律',
+          explanation:'要点：惯性', tags:[], difficulty:2, source:'', needAnswer:false, star:false,
+          st:{seen:0,ok:0,no:0,last:''}, wrong:{level:0,nextAt:'',cnt:0,last:''} },
+        { id:'e2', type:'essay', stem:'第二题', options:[], answer:'答案2',
+          explanation:'', tags:[], difficulty:2, source:'', needAnswer:false, star:false,
+          st:{seen:0,ok:0,no:0,last:''}, wrong:{level:0,nextAt:'',cnt:0,last:''} }
+      ];
+      P.idx = 0; P.answered = false; P.picked = null; P.ok = 0; P.no = 0; P.selfDone = false;
+      window.__calls = [];
+      var _show = showEssayReview;
+      showEssayReview = function(q){ window.__calls.push('show:' + q.id); return _show(q); };
+    `);
+
+    const btn = R("document.querySelector('#btn-next')");
+    const card = R("document.querySelector('#p-card')");
+    const essayIn = R("document.querySelector('#essay-in')");
+
+    R('renderQ()');
+    eq('提交前按钮文案为「提交答案」', btn.textContent, '提交答案');
+    ok('提交前输入框可编辑', card.innerHTML.indexOf('disabled') < 0);
+
+    const typed = '物体在不受外力时保持静止或匀速直线运动';
+    essayIn.value = typed;
+    R('submit()');
+
+    ok('提交后进入已答状态', R('P.answered') === true);
+    eq('提交后按钮文案变为「下一题」', btn.textContent, '下一题 →');
+    eq('提交后保留用户写的内容', R('P.picked'), typed);
+    ok('提交后把内容回填进 textarea', card.innerHTML.indexOf(typed) >= 0);
+    ok('提交后输入框被禁用', card.innerHTML.indexOf('disabled') >= 0);
+    eq('showEssayReview 恰好被调用一次', R('window.__calls'), ['show:e1']);
+    eq('提交时不应提前计数', R('P.list[0].st.seen'), 0);
+
+    // 自评之后才计数
+    R('selfAssess(P.list[0], true)');
+    eq('自评后 seen 才 +1', R('P.list[0].st.seen'), 1);
+
+    // 最后一题的按钮文案
+    R('P.idx = 1; P.answered = true; P.selfDone = false; renderQ()');
+    eq('最后一题已答时为「查看结果」', btn.textContent, '查看结果 🎉');
+  }
+
   report();
 })();
