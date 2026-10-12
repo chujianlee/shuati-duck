@@ -80,6 +80,38 @@ group('客观题判分');
   ok('答案为空一律判错', G(q4, 'A').ok === false);
 }
 
+/* ==================== 2b. 答案归一化 ==================== */
+group('答案归一化（容忍 AI 的各种写法）');
+{
+  const R = boot({});
+  const N = R('normQ');
+  const G = R('gradeChoice');
+
+  // 判断题：AI 常返回 true / 正确 / 是 / √
+  eq('judge: true → T', N({ type: 'judge', answer: 'true' }).answer, 'T');
+  eq('judge: 正确 → T', N({ type: 'judge', answer: '正确' }).answer, 'T');
+  eq('judge: 是 → T',   N({ type: 'judge', answer: '是' }).answer, 'T');
+  eq('judge: √ → T',    N({ type: 'judge', answer: '√' }).answer, 'T');
+  eq('judge: false → F', N({ type: 'judge', answer: 'false' }).answer, 'F');
+  eq('judge: 错误 → F', N({ type: 'judge', answer: '错误' }).answer, 'F');
+  eq('judge: × → F', N({ type: 'judge', answer: '×' }).answer, 'F');
+  ok('judge 归一化后能判对',
+     G(N({ type: 'judge', answer: '正确' }), 'T').ok === true);
+
+  // 单选：大小写、带前缀
+  eq('single: 小写 b → B', N({ type: 'single', answer: 'b' }).answer, 'B');
+  eq('single: 带前缀「B. 内容」→ B',
+     N({ type: 'single', answer: 'B. 内容' }).answer, 'B');
+
+  // 多选：AI 可能返回字符串而非数组
+  eq('multiple: "A,C" → ["A","C"]',
+     JSON.stringify(N({ type: 'multiple', answer: 'A,C' }).answer), '["A","C"]');
+  eq('multiple: "A，C" → ["A","C"]',
+     JSON.stringify(N({ type: 'multiple', answer: 'A，C' }).answer), '["A","C"]');
+  ok('multiple 归一化后能判对',
+     G(N({ type: 'multiple', answer: 'a, c' }), ['A', 'C']).ok === true);
+}
+
 /* ==================== 3. 填空题判分 ==================== */
 group('填空题判分');
 {

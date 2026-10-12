@@ -620,14 +620,48 @@ function ensureCatBank(cat) {
   if (!b.cat) b.cat = cat;
   return b;
 }
+// 把 AI 常见的答案写法统一成标准形式：
+//   judge    → 'T' / 'F'
+//   single   → 'A'–'F'
+//   multiple → ['A', 'C', ...]
+// AI 常把判断题写成 true / "正确" / "是" / "√"，把多选写成 "A,C" 字符串，
+// 若原样存储，这些题会永远判错且用户很难发现原因。
+function normalizeAnswer(type, ans) {
+  const s = v => String(v == null ? '' : v).trim();
+  if (type === 'judge') {
+    const t = s(ans).toLowerCase();
+    if (/^(t|true|1|yes|y|正确|对|是|√|✓)$/.test(t)) return 'T';
+    if (/^(f|false|0|no|n|错误|错|否|×|x|✗)$/.test(t)) return 'F';
+    return s(ans); // 识别不了就保留原值，方便人工修正
+  }
+  if (type === 'multiple') {
+    const arr = Array.isArray(ans) ? ans : s(ans).split(/[,，、|/;；\s]+/);
+    return arr.map(x => s(x).toUpperCase()).filter(x => /^[A-F]$/.test(x));
+  }
+  const m = s(ans).toUpperCase().match(/^[A-F]/); // single
+  return m ? m[0] : s(ans);
+}
+
 function normQ(q) {
   q = q || {};
+  const type = TYPES[q.type] ? q.type : 'single';
+  const raw = (q.answer === undefined || q.answer === null) ? '' : q.answer;
+  let ans;
+  if (type === 'blank') {
+    ans = Array.isArray(raw)
+      ? raw.map(x => String(x == null ? '' : x).trim()).filter(Boolean)
+      : (String(raw).trim() ? [String(raw).trim()] : []);
+  } else if (type === 'essay') {
+    ans = String(raw).trim();
+  } else {
+    ans = normalizeAnswer(type, raw);
+  }
   return {
     id: q.id || uid(),
-    type: TYPES[q.type] ? q.type : 'single',
+    type: type,
     stem: String(q.stem || '').trim(),
     options: Array.isArray(q.options) ? q.options.map(o => stripKey(String(o))) : [],
-    answer: q.answer === undefined || q.answer === null ? '' : q.answer,
+    answer: ans,
     explanation: String(q.explanation || '').trim(),
     tags: Array.isArray(q.tags) ? q.tags.map(String) : (q.tags ? [String(q.tags)] : []),
     difficulty: Number(q.difficulty) || 3,
