@@ -82,11 +82,23 @@
 | Endpoint | `https://api.deepseek.com/chat/completions` |
 | 模型 | `deepseek-chat`（推理模型可填 `deepseek-reasoner`） |
 
-想一劳永逸，也可以直接改 `index.html` 顶部这一行，之后每次打开都不用再配：
+### 密钥放哪儿（重要）
 
-```js
-const AI_KEY_PRESET = 'sk-你的密钥';
-```
+密钥**不写进 `index.html`**，而是放在同目录的 `apikey.local.js`，这样主文件干净、
+可以安全提交到 Git。
+
+1. 把 `apikey.local.js.example` 复制一份，改名为 `apikey.local.js`
+2. 打开它，把引号里的内容换成你的 Key：
+
+   ```js
+   window.AI_KEY_LOCAL = 'sk-你的密钥';
+   ```
+
+3. 保存，刷新刷题鸭即可直接用
+
+> `apikey.local.js` 已在 `.gitignore` 中排除，**不会进版本库**，可以放心写密钥。
+> 没有这个文件也能正常用，只是首次需要去设置页手动填一次（填过之后会存在浏览器里，
+> 下次打开自动生效）。
 
 代理默认走阿里云百炼兼容模式，Key 可以填在刷题鸭里，也可以设环境变量：
 
