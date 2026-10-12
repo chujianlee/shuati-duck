@@ -173,6 +173,10 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
 .grp-bd{padding:10px 12px;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--border)}
 .grp-bd .src-item{background:var(--surface)}
 .cat-chip{cursor:pointer;user-select:none}
+/* 题目列表批量归集 */
+.qitem.sel{outline:2px solid var(--brand)}
+.qitem .q-pick{width:18px;height:18px;accent-color:var(--brand);flex:none;cursor:pointer}
+#q-bulk select.grow{min-width:160px}
 .cat-chip:hover{border-color:var(--brand-2);color:var(--brand)}
 .preview-box{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-sm);
   padding:12px 14px;max-height:220px;overflow:auto;font-size:12.5px;white-space:pre-wrap;line-height:1.65}
@@ -316,8 +320,16 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
         </div>
       </div>
       <div class="card">
-        <h3>题目列表 <span class="chip b" id="q-total">0</span>
-          <span id="q-scope" class="muted" style="font-size:12px;font-weight:400"></span></h3>
+        <h3 style="display:flex;align-items:center;gap:10px">题目列表
+          <span class="chip b" id="q-total">0</span>
+          <span id="q-scope" class="muted" style="font-size:12px;font-weight:400"></span>
+          <button class="btn sm" id="btn-select" style="margin-left:auto">🔲 批量归集</button></h3>
+        <div id="q-bulk" style="display:none" class="row" style="margin:4px 0 12px;gap:8px;flex-wrap:wrap;align-items:center">
+          <span class="muted" id="q-bulk-count">已选 0 题</span>
+          <select id="q-bulk-target" class="grow"></select>
+          <button class="btn sm primary" id="q-bulk-move">移动到所选 →</button>
+          <button class="btn sm" id="q-bulk-cancel">退出</button>
+        </div>
         <div id="q-list" style="display:flex;flex-direction:column;gap:9px"></div>
       </div>
     </section>
@@ -1458,7 +1470,10 @@ function filtered() {
 function qItemHTML(q, i, pendingMode) {
   const acc = q.st.seen ? Math.round(q.st.ok / q.st.seen * 100) : 0;
   const ansTxt = Array.isArray(q.answer) ? q.answer.join('、') : q.answer;
-  return '<div class="qitem" data-q="' + q.id + '">' +
+  const pick = selecting ? '<input type="checkbox" class="q-pick" data-q="' + q.id + '"' +
+    (picked.has(q.id) ? ' checked' : '') + ' />' : '';
+  return '<div class="qitem ' + (selecting && picked.has(q.id) ? 'sel' : '') + '" data-q="' + q.id + '">' +
+    pick +
     '<div class="no">' + (i + 1) + '</div>' +
     '<div class="body">' +
       '<div class="stem">' + nl2br(q.stem) + '</div>' +
@@ -1473,9 +1488,10 @@ function qItemHTML(q, i, pendingMode) {
       '</div>' +
     '</div>' +
     '<div class="acts">' +
-      '<button class="iconbtn" data-edit="' + q.id + '" title="编辑">✎</button>' +
-      '<button class="iconbtn" data-ai="' + q.id + '" title="AI 补全答案解析">🤖</button>' +
-      '<button class="iconbtn" data-delq="' + q.id + '" title="删除">🗑</button>' +
+      (selecting ? '' :
+        '<button class="iconbtn" data-edit="' + q.id + '" title="编辑">✎</button>' +
+        '<button class="iconbtn" data-ai="' + q.id + '" title="AI 补全答案解析">🤖</button>' +
+        '<button class="iconbtn" data-delq="' + q.id + '" title="删除">🗑</button>') +
     '</div></div>';
 }
 
@@ -1492,7 +1508,7 @@ function renderQList() {
       '<div style="font-size:12px;margin-top:6px">去「导入 &amp; 出题」页面导入资料生成，或直接手动加题</div></div>';
     return;
   }
-  box.innerHTML = list.map((q, i) => qItemHTML(q, i)).join('');
+  box.innerHTML = list.map((q, i) => qItemHTML(q, i, false)).join('');
   bindQList(box, false);
 }
 
@@ -1513,7 +1529,83 @@ function bindQList(box, pendingMode) {
     refreshAfterEdit(pendingMode);
   });
   $$('[data-ai]', box).forEach(b => b.onclick = () => aiFillAnswer(pool().find(q => q.id === b.dataset.ai), pendingMode));
+  $$('.q-pick', box).forEach(c => c.onclick = () => {
+    const id = c.dataset.q;
+    if (c.checked) picked.add(id); else picked.delete(id);
+    const item = box.querySelector('.qitem[data-q="' + id + '"]');
+    if (item) item.classList.toggle('sel', c.checked);
+    updateBulkCount();
+  });
 }
+
+/* ==================== 批量归集（把散落的题目归到同一题库/分类） ==================== */
+let selecting = false;
+const picked = new Set();
+
+// 纯函数：把 ids 指定的题目从各自所在题库移除，并入 targetBankId 题库。
+// 不碰 DOM，可单测。返回实际移动成功的题数（已在该题库的题会被跳过，避免重复）。
+function moveQs(ids, targetBankId) {
+  const set = new Set(ids || []);
+  if (!set.size) return 0;
+  const target = S.banks.find(b => b.id === targetBankId);
+  if (!target) return 0;
+  const moved = [];
+  S.banks.forEach(b => {
+    if (b.id === targetBankId) return;
+    b.questions = b.questions.filter(q => {
+      if (set.has(q.id)) { moved.push(q); return false; }
+      return true;
+    });
+  });
+  const have = new Set(target.questions.map(q => q.id));
+  moved.forEach(q => { if (!have.has(q.id)) { target.questions.push(q); have.add(q.id); } });
+  save();
+  return moved.length;
+}
+// 把多个题库里的题目统一归到某个分类：目标分类没有题库就新建
+function moveQsToCat(ids, cat) {
+  const b = ensureCatBank(cat);
+  return moveQs(ids, b.id);
+}
+function renderSelectUI() {
+  const btn = $('#btn-select');
+  if (btn) btn.textContent = selecting ? '✅ 完成' : '🔲 批量归集';
+  $('#q-bulk').style.display = selecting ? '' : 'none';
+  if (selecting) { fillBulkTargets(); updateBulkCount(); }
+}
+function fillBulkTargets() {
+  const sel = $('#q-bulk-target');
+  if (!sel) return;
+  // 当前题库置顶，其余按名称排；标注所属分类
+  const cur = S.activeBank;
+  const sorted = S.banks.slice().sort((a, b) =>
+    (a.id === cur ? -1 : 0) - (b.id === cur ? -1 : 0) || a.name.localeCompare(b.name, 'zh'));
+  sel.innerHTML = sorted.map(b =>
+    '<option value="' + b.id + '">' + esc(b.name) + (b.cat ? '（📁 ' + esc(b.cat) + '）' : '') + '</option>').join('');
+}
+function updateBulkCount() {
+  const el = $('#q-bulk-count');
+  if (el) el.textContent = '已选 ' + picked.size + ' 题';
+  const mv = $('#q-bulk-move');
+  if (mv) mv.disabled = picked.size === 0;
+}
+$('#btn-select').onclick = () => {
+  selecting = !selecting;
+  picked.clear();
+  renderSelectUI(); renderQList();
+};
+$('#q-bulk-cancel').onclick = () => {
+  selecting = false; picked.clear(); renderSelectUI(); renderQList();
+};
+$('#q-bulk-move').onclick = () => {
+  if (!picked.size) return;
+  const targetId = $('#q-bulk-target').value;
+  const target = S.banks.find(b => b.id === targetId);
+  const n = moveQs([...picked], targetId);
+  selecting = false; picked.clear();
+  renderSelectUI(); renderLibrary();
+  toast('✅ 已归集 ' + n + ' 题' + (target ? '到「' + target.name + '」' : ''));
+};
 
 function editQ(q, pendingMode) {
   if (!q) return;

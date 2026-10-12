@@ -626,5 +626,65 @@ group('AI 接口与密钥');
     eq('全非法字符时用回退名', fileName(), '题库.json');
   }
 
+  /* ==================== 13. 批量归集（题目移库） ==================== */
+  group('批量归集·题目移库');
+  {
+    // 构造两个题库，把若干题分布其中
+    const mk = (id, bank) => ({
+      id, bank, type: 'single', stem: '题' + id, options: ['A', 'B'], answer: 'A',
+      explanation: '', tags: [], difficulty: 1, source: '', needAnswer: false, star: false,
+      st: { seen: 0, ok: 0, no: 0, last: '' }, wrong: null
+    });
+    const R = boot({});
+    const J = o => JSON.stringify(o);
+    R(`
+      S.banks = [
+        { id:'b1', name:'第一章', cat:'第一章', created:1, questions:[${J(mk('q1','b1'))},${J(mk('q2','b1'))},${J(mk('q3','b1'))}] },
+        { id:'b2', name:'第二章', cat:'第二章', created:2, questions:[${J(mk('q4','b2'))}] }
+      ];
+    `);
+
+    // 把 q1、q3 归到「第二章」(b2)
+    const n = R(`moveQs(['q1','q3'], 'b2')`);
+    eq('移动返回成功题数 2', n, 2);
+    eq('源题库1 只剩 q2', R('S.banks[0].questions.map(q=>q.id).sort()').join(','), 'q2');
+    eq('源题库2 含 q3 且收到 q1', R('S.banks[1].questions.map(q=>q.id).sort()').join(','), 'q1,q3,q4');
+    eq('总题数不变（无重复）', R('S.banks.reduce((a,b)=>a+b.questions.length,0)'), 4);
+
+    // 重复移动已在目标里的题：应被跳过，返回 0
+    const n2 = R(`moveQs(['q1'], 'b2')`);
+    eq('已是目标题库的题不再移动', n2, 0);
+    eq('重复移动后总题数不变', R('S.banks.reduce((a,b)=>a+b.questions.length,0)'), 4);
+
+    // 移动到不存在的题库：安全返回 0
+    const n3 = R(`moveQs(['q2'], 'nope')`);
+    eq('目标不存在时安全返回 0', n3, 0);
+
+    // 空列表：返回 0 不报错
+    eq('空列表返回 0', R('moveQs([], "b1")'), 0);
+
+    // 移动到分类：分类无题库时自动新建
+    R(`S.banks = [{ id:'only', name:'独苗', cat:'', created:1, questions:[${J(mk('q9','only'))}] }]`);
+    const n4 = R(`moveQsToCat(['q9'], '新分类')`);
+    eq('moveQsToCat 成功', n4, 1);
+    eq('归类后自动出现新分类题库', R('S.banks.some(b=>b.cat==="新分类")'), true);
+    eq('原题已离原题库', R('S.banks.find(b=>b.id==="only").questions.length'), 0);
+
+    // 去重保护：目标题库已含部分待移题时，不应把已在的题再追加一遍
+    R(`S.banks = [
+      { id:'x1', name:'X1', cat:'', created:1, questions:[${J(mk('qA','x1'))},${J(mk('qB','x1'))}] },
+      { id:'x2', name:'X2', cat:'', created:2, questions:[${J(mk('qA','x2'))}] }
+    ]`);
+    const nd = R(`moveQs(['qA','qB'], 'x2')`);
+    eq('去重保护：返回移动数 2', nd, 2);
+    eq('目标不出现重复题（仅 2 道）', R('S.banks.find(b=>b.id==="x2").questions.length'), 2);
+    eq('目标含 qA,qB', R('S.banks.find(b=>b.id==="x2").questions.map(q=>q.id).sort()').join(','), 'qA,qB');
+
+    // UI 状态变量存在且可切换
+    ok('selecting 初始为 false', R('selecting') === false);
+    R('selecting = true');
+    ok('可进入选择模式', R('selecting') === true);
+  }
+
   report();
 })();
