@@ -219,8 +219,11 @@ group('练习列表构建');
 /* ==================== 6. AI 接口与密钥 ==================== */
 group('AI 接口与密钥');
 {
-  const R1 = boot({ localKey: 'sk-abcdef0123456789abcdef0123456789' });
-  eq('密钥从 apikey.local.js 带入', R1('S.ai.key'), 'sk-abcdef0123456789abcdef0123456789');
+  // 刻意用短于真实密钥长度的「一眼假」占位串，这样用
+  // git grep -E 'sk-[A-Za-z0-9]{20,}' 扫历史时不会误报
+  const FAKE = 'sk-TEST-0000';
+  const R1 = boot({ localKey: FAKE });
+  eq('密钥从 apikey.local.js 带入', R1('S.ai.key'), FAKE);
 
   const R2 = boot({});
   eq('无密钥文件时留空', R2('S.ai.key'), '');
