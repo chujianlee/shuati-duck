@@ -1764,19 +1764,47 @@ $('#btn-next').onclick = () => {
     submit();
   } else next();
 };
-document.addEventListener('keydown', e => {
-  if ($('#p-run').style.display === 'none') return;
-  const q = P.list[P.idx]; if (!q) return;
-  if (e.key === 'Enter') { e.preventDefault(); $('#btn-next').click(); }
-  if (!P.answered && ['A', 'B', 'C', 'D'].includes(e.key.toUpperCase())) {
-    const i = 'ABCD'.indexOf(e.key.toUpperCase());
-    if (q.type === 'single') { P.picked = 'ABCD'[i]; renderQ(); setTimeout(submit, 120); }
-    else if (q.type === 'multiple') {
-      const arr = Array.isArray(P.picked) ? P.picked : [];
-      P.picked = arr.includes('ABCD'[i]) ? arr.filter(x => x !== 'ABCD'[i]) : arr.concat('ABCD'[i]);
-      renderQ();
-    } else if (q.type === 'judge' && i < 2) { P.picked = i === 0 ? 'T' : 'F'; renderQ(); setTimeout(submit, 120); }
+/* 焦点在这些控件里时属于「正在打字」，快捷键必须让路 */
+const TYPING_TAGS = ['INPUT', 'TEXTAREA', 'SELECT'];
+function isTypingTarget(el) {
+  let n = el;
+  let guard = 0;
+  while (n && n.nodeType !== 9 && guard++ < 100) {
+    if (TYPING_TAGS.indexOf(String(n.tagName || '').toUpperCase()) >= 0) return true;
+    if (n.isContentEditable) return true;
+    n = n.parentElement;
   }
+  return false;
+}
+/* 快捷键生效的三个条件，缺一不可：
+   1) #p-run 没被隐藏（不在设置页 / 结算页）
+   2) 当前停留在练习视图（而不是切去了题库管理、统计等页面）
+   3) 焦点不在输入框里
+   少判第 2 条会导致：开刷后切走页面，在别处敲 A~D / 回车，
+   仍然会提交答案并写进错题本。 */
+function shouldHandleShortcut(e) {
+  const run = $('#p-run'), view = $('#view-practice');
+  if (!run || !view) return false;
+  if (run.style.display === 'none') return false;
+  if (!view.classList.contains('on')) return false;
+  if (e && isTypingTarget(e.target)) return false;
+  return true;
+}
+document.addEventListener('keydown', e => {
+  if (!shouldHandleShortcut(e)) return;
+  const q = P.list[P.idx]; if (!q) return;
+  const k = String((e && e.key) || '');
+  if (k === 'Enter') { e.preventDefault(); $('#btn-next').click(); return; }
+  if (P.answered) return;
+  const up = k.toUpperCase();
+  if (!['A', 'B', 'C', 'D'].includes(up)) return;
+  const i = 'ABCD'.indexOf(up);
+  if (q.type === 'single') { P.picked = 'ABCD'[i]; renderQ(); setTimeout(submit, 120); }
+  else if (q.type === 'multiple') {
+    const arr = Array.isArray(P.picked) ? P.picked : [];
+    P.picked = arr.includes('ABCD'[i]) ? arr.filter(x => x !== 'ABCD'[i]) : arr.concat('ABCD'[i]);
+    renderQ();
+  } else if (q.type === 'judge' && i < 2) { P.picked = i === 0 ? 'T' : 'F'; renderQ(); setTimeout(submit, 120); }
 });
 
 function renderQ() {

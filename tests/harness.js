@@ -17,13 +17,28 @@ const HTML_PATH = path.join(ROOT, 'index.html');
 const LS_KEY = 'shuati_duck_v1';
 
 /* ---------- 极简 DOM stub ---------- */
-function mkEl(sel) {
+function mkEl(sel, tag) {
+  const cls = new Set();
   const el = {
     _sel: sel,
+    nodeType: 1,
+    tagName: String(tag || 'DIV').toUpperCase(),
+    isContentEditable: false,
+    parentElement: null,
     innerHTML: '', textContent: '', value: '', checked: true,
     files: [], style: {}, dataset: {}, disabled: false,
-    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
-    appendChild() {}, remove() {}, focus() {}, click() {},
+    classList: {
+      add(...c) { c.forEach(x => cls.add(x)); },
+      remove(...c) { c.forEach(x => cls.delete(x)); },
+      toggle(c, f) {
+        const on = (f === undefined) ? !cls.has(c) : !!f;
+        if (on) cls.add(c); else cls.delete(c);
+        return on;
+      },
+      contains(c) { return cls.has(c); }
+    },
+    appendChild(c) { if (c) c.parentElement = el; },
+    remove() {}, focus() {}, click() {},
     addEventListener() {},
     querySelector(s) { return mkEl(s); },
     querySelectorAll() { return []; }
@@ -57,13 +72,17 @@ function boot(o) {
   const code = m[1];
 
   const cache = {};
+  const listeners = {};
   const sb = {
     console,
     document: {
-      body: { dataset: {} },
+      body: { nodeType: 1, tagName: 'BODY', isContentEditable: false, parentElement: null, dataset: {} },
       head: { appendChild() {} },
       createElement: () => mkEl('created'),
-      addEventListener() {},
+      /* 记录监听器，测试可用 document._fire(type, evt) 触发，做事件级集成断言 */
+      addEventListener(t, fn) { (listeners[t] = listeners[t] || []).push(fn); },
+      _listeners: listeners,
+      _fire(t, evt) { (listeners[t] || []).forEach(fn => fn(evt)); },
       querySelector(s) { return cache[s] || (cache[s] = mkEl(s)); },
       querySelectorAll(s) { const k = 'a' + s; return cache[k] || (cache[k] = []); }
     },
@@ -72,7 +91,10 @@ function boot(o) {
     fetch: o.fetchImpl || (() => { throw new TypeError('测试环境禁止真实网络请求'); }),
     URL: { createObjectURL: () => 'blob:mock', revokeObjectURL() {} },
     Blob: function () {},
-    setTimeout, Date, Math, JSON, RegExp, String, Number, Array, Object, Error, Promise
+    /* 不真的排程：避免答题延时提交在测试进程里异步乱跑 */
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    Date, Math, JSON, RegExp, String, Number, Array, Object, Error, Promise
   };
   sb.window = sb;
   if (o.localKey) sb.AI_KEY_LOCAL = o.localKey;

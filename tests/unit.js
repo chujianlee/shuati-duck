@@ -353,5 +353,94 @@ group('AI 接口与密钥');
     eq('闰年：2028-02-28 加 1 天', dayAdd('2028-02-28', 1), '2028-02-29');
   }
 
+  /* ==================== 9. 键盘快捷键作用域 ==================== */
+  group('键盘快捷键·作用域守卫');
+  {
+    const R = boot({});
+    const isTyping = R('isTypingTarget');
+    const el = (tag, parent) => ({
+      nodeType: 1, tagName: tag, isContentEditable: false,
+      parentElement: parent || null
+    });
+    const div = el('DIV');
+    const input = el('INPUT');
+    const textarea = el('TEXTAREA');
+    const select = el('SELECT');
+    const ce = { nodeType: 1, tagName: 'DIV', isContentEditable: true, parentElement: null };
+    const inBox = el('SPAN', input);   // 输入框的子元素（如 contenteditable 包装层）
+
+    ok('焦点在 DIV 上不算打字', isTyping(div) === false);
+    ok('焦点在 INPUT 上算打字', isTyping(input) === true);
+    ok('焦点在 TEXTAREA 上算打字', isTyping(textarea) === true);
+    ok('焦点在 SELECT 上算打字', isTyping(select) === true);
+    ok('contenteditable 元素算打字', isTyping(ce) === true);
+    ok('输入框内的子元素也算打字', isTyping(inBox) === true);
+    ok('tagName 大小写不敏感', isTyping(el('input')) === true);
+    ok('target 为空时不崩、且不算打字', isTyping(null) === false);
+
+    const should = R('shouldHandleShortcut');
+    const view = R("document.querySelector('#view-practice')");
+    const run = R("document.querySelector('#p-run')");
+
+    // 场景 A（缺陷现场）：开刷后切走页面 —— #p-run 的 display 仍是 ''，视图却已切走
+    run.style.display = '';
+    view.classList.remove('on');
+    ok('切到别的页面后不响应快捷键', should({ key: 'A', target: div }) === false);
+
+    // 场景 B：回到练习页、正在答题 —— 应当响应
+    view.classList.add('on');
+    ok('练习页答题中应响应快捷键', should({ key: 'A', target: div }) === true);
+
+    // 场景 C：在练习页，但停在设置页 / 结算页
+    run.style.display = 'none';
+    ok('练习页的设置/结算阶段不响应', should({ key: 'A', target: div }) === false);
+    run.style.display = '';
+
+    // 场景 D：练习页的输入框里打字
+    ok('输入框内打字不触发快捷键', should({ key: 'B', target: input }) === false);
+    ok('contenteditable 内打字不触发快捷键', should({ key: 'B', target: ce }) === false);
+    ok('无事件对象时不崩', should() === true);
+  }
+
+  /* ---- 事件级回归：真的派发 keydown，验证不会误提交 ---- */
+  group('键盘快捷键·事件级回归');
+  {
+    const R = boot({});
+    R(`
+      P.list = [{ id:'q1', type:'single', stem:'1+1=?', options:['2','3'], answer:'A',
+                 needAnswer:true, star:false, tags:[], difficulty:1, source:'',
+                 st:{seen:0,ok:0,no:0,last:''}, wrong:{level:0,nextAt:'',cnt:0,last:''} }];
+      P.idx = 0; P.answered = false; P.picked = null; P.ok = 0; P.no = 0; P.selfDone = false;
+    `);
+    const view = R("document.querySelector('#view-practice')");
+    const run = R("document.querySelector('#p-run')");
+    run.style.display = '';
+
+    const press = (key, tag) => R(`document._fire('keydown', {
+      key: ${JSON.stringify(key)},
+      target: { nodeType: 1, tagName: ${JSON.stringify(tag || 'DIV')}, isContentEditable: false, parentElement: null },
+      preventDefault: function(){}, stopPropagation: function(){}
+    })`);
+
+    // 1) 视图未激活：按键完全无效，不得写进 P.picked，更不得写进错题本
+    view.classList.remove('on');
+    press('a');
+    eq('页面切走后按 A 不改动 P.picked', R('P.picked'), null);
+    eq('页面切走后答题状态不变', R('P.answered'), false);
+    eq('页面切走后错题计数不变', R('P.no'), 0);
+    press('Enter');
+    eq('页面切走后回车不触发提交/翻页', R('P.answered'), false);
+
+    // 2) 激活练习页后正常生效
+    view.classList.add('on');
+    press('a');
+    eq('回到练习页后按 A 能选中', R('P.picked'), 'A');
+
+    // 3) 在输入框里敲字依旧无效
+    R('P.picked = null');
+    press('b', 'INPUT');
+    eq('输入框内按 B 不改动 P.picked', R('P.picked'), null);
+  }
+
   report();
 })();
