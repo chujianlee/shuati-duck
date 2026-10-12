@@ -490,5 +490,67 @@ group('AI 接口与密钥');
     eq('最后一题已答时为「查看结果」', btn.textContent, '查看结果 🎉');
   }
 
+  /* ==================== 11. 跳过计入今日刷题数 ==================== */
+  group('跳过·统计口径一致性');
+  {
+    const mk = (id, type, answer) => ({
+      id, type, stem: '题干' + id, options: (type === 'essay' || type === 'blank') ? [] : ['甲', '乙'],
+      answer, explanation: '', tags: [], difficulty: 1, source: '', needAnswer: false, star: false,
+      st: { seen: 0, ok: 0, no: 0, last: '' }, wrong: { level: 0, nextAt: '', cnt: 0, last: '' }
+    });
+    const qs = [mk('a', 'single', 'A'), mk('b', 'single', 'B'), mk('c', 'single', 'A')];
+    const R = boot({});
+    R(`
+      S.log = {};
+      P.list = ${JSON.stringify(qs)};
+      P.idx = 0; P.ok = 0; P.no = 0; P.done = 0;
+      P.answered = false; P.picked = null; P.selfDone = false;
+    `);
+    const key = JSON.stringify(R('today()'));
+    // 用 || {} 兜底：缺陷未修时 S.log[今天] 根本不存在，
+    // 这里要让断言干净地 FAIL，而不是抛 TypeError 中断整个测试进程。
+    const N = () => R(`(S.log[${key}] || {}).n`);    // 今日刷题
+    const K = () => R(`(S.log[${key}] || {}).ok`);   // 今日正确
+
+    // 走真实用户路径：点「跳过」按钮，而不是直接调内部函数，
+    // 否则守卫逻辑被绕过，测试就失去意义了。
+    const skip = () => R("document.querySelector('#btn-skip').onclick()");
+
+    // ① 跳过第 1 题
+    skip();
+    eq('跳过一题后今日刷题数为 1', N(), 1);
+    eq('跳过不计入今日正确', K(), 0);
+    eq('跳过使该题 seen +1', R('P.list[0].st.seen'), 1);
+    eq('跳过不产生错题记录', R('P.list[0].st.no'), 0);
+    eq('跳过计入本轮完成数', R('P.done'), 1);
+
+    // ② 答对第 2 题（答案为 B）
+    R('P.picked = "B"; submit();');
+    eq('答对后今日刷题数为 2', N(), 2);
+    eq('答对后今日正确为 1', K(), 1);
+    eq('答对计入本轮完成数', R('P.done'), 2);
+
+    // ③ 翻到第 3 题再跳过，累计应为 3
+    R('next()');
+    eq('翻页不应改变今日刷题数', N(), 2);
+    skip();
+    eq('再跳一题后今日刷题数为 3', N(), 3);
+    eq('今日正确仍为 1', K(), 1);
+    eq('本轮完成数为 3', R('P.done'), 3);
+
+    // ④ 结算页口径：跳过的题要算进本轮题数，不能漏
+    R('P.done = 3; P.ok = 1; P.no = 1; finishPractice()');
+    ok('结算页把跳过的题算进本轮题数',
+       R("document.querySelector('#p-done').innerHTML").indexOf('本轮完成 3 题') >= 0);
+
+    // ⑤ 边界：已作答的题目再点「跳过」只翻页、不重复计数
+    //    （finishPractice 会清空 P.list，所以这里重新铺一份）
+    R(`P.list = ${JSON.stringify(qs)}; P.idx = 1; P.answered = true; P.selfDone = false;`);
+    const n1 = N(), seen1 = R('P.list[1].st.seen');
+    R("document.querySelector('#btn-skip').onclick()");
+    eq('已答后点跳过不再累加今日刷题数', N(), n1);
+    eq('已答后点跳过不再累加 seen', R('P.list[1].st.seen'), seen1);
+  }
+
   report();
 })();

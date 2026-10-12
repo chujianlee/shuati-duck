@@ -1727,7 +1727,7 @@ $('#btn-wipe').onclick = () => modal('清空所有数据',
   }, '确认清空');
 
 /* ==================== 练习引擎 ==================== */
-let P = { list: [], idx: 0, ok: 0, no: 0, answered: false, review: false, picked: null, selfDone: false };
+let P = { list: [], idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null, selfDone: false };
 
 function buildList(cfg) {
   let qs;
@@ -1750,13 +1750,13 @@ $('#btn-start').onclick = () => {
     type: $('#p-type').value, limit: +$('#p-limit').value || 0
   });
   if (!qs.length) return toast('这个条件下没有可刷的题，换个筛选试试');
-  P = { list: qs, idx: 0, ok: 0, no: 0, answered: false, review: false, picked: null, selfDone: false };
+  P = { list: qs, idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null, selfDone: false };
   $('#p-setup').style.display = 'none';
   $('#p-run').style.display = '';
   renderQ();
 };
 $('#btn-quit').onclick = finishPractice;
-$('#btn-skip').onclick = () => { if (!P.answered) { P.list[P.idx].st.seen++; save(); } next(); };
+$('#btn-skip').onclick = () => { if (!P.answered) skipQ(); next(); };
 $('#btn-next').onclick = () => {
   const q = P.list[P.idx];
   if (!P.answered) {
@@ -1986,13 +1986,31 @@ function fmtAnswer(q) {
   return String(q.answer || '未设置');
 }
 
-function record(q, ok) {
-  q.st.seen++; q.st.last = Date.now();
+/* 今日刷题计数：n 无条件 +1，只有真的答对才 +ok。
+   跳过也算「刷过」，否则统计页的今日刷题数会少于实际刷的量。 */
+function bumpToday(isCorrect) {
   const d = today();
   S.log[d] = S.log[d] || { n: 0, ok: 0 };
   S.log[d].n++;
+  if (isCorrect === true) S.log[d].ok++;
+  save();
+}
+/* 跳过：这题算「刷过」（seen +1、今日刷题数 +1），
+   但既不算对也不算错，不进错题本。 */
+function skipQ() {
+  const q = P.list[P.idx];
+  if (!q) return;
+  q.st.seen++; q.st.last = Date.now();
+  P.done = (P.done || 0) + 1;
+  bumpToday(false);
+  save(); updateDue();
+}
+function record(q, ok) {
+  q.st.seen++; q.st.last = Date.now();
+  P.done = (P.done || 0) + 1;
+  bumpToday(ok);
   if (ok) {
-    q.st.ok++; S.log[d].ok++; P.ok++;
+    q.st.ok++; P.ok++;
     if (q.wrong) {
       q.wrong.level = Math.min(q.wrong.level + 1, INTERVALS.length - 1);
       q.wrong.nextAt = dayAdd(today(), INTERVALS[q.wrong.level]);
@@ -2012,7 +2030,9 @@ function next() {
 function finishPractice() {
   $('#p-run').style.display = 'none';
   $('#p-setup').style.display = '';
-  const total = P.ok + P.no;
+  // done 含跳过的题，跟统计页的「今日刷题」口径一致；
+  // 正确率仍只按有判分结果的题算，跳过不该被当成答错。
+  const total = P.done || (P.ok + P.no);
   const acc = total ? Math.round(P.ok / total * 100) : 0;
   $('#p-done').style.display = '';
   $('#p-done').innerHTML = '<div class="card" style="text-align:center;padding:34px">' +
