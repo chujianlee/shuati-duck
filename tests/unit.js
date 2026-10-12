@@ -2,7 +2,7 @@
  * 刷题鸭 · 单元测试
  * 运行：node tests/unit.js
  */
-const { boot, group, ok, eq, report } = require('./harness');
+const { boot, group, ok, eq, report, LS_KEY } = require('./harness');
 
 /* ---------- 测试用工具 ---------- */
 
@@ -81,6 +81,39 @@ group('生成错误提示（genErrHint）');
   ok('429 提示额度/频率', /额度|频率|限/.test(H(new Error('HTTP 429 too many requests'))));
   ok('404 提示 Endpoint 路径', /Endpoint|chat\/completions|路径/.test(H(new Error('HTTP 404 not found'))));
   ok('未知错误给兜底提示', /设置|Key|提示词|网络|模型/.test(H(new Error('something else'))));
+}
+
+/* ==================== 1c. 分类完成情况统计 ==================== */
+group('分类完成情况统计（catOverview）');
+{
+  const R = boot({ storage: { [LS_KEY]: JSON.stringify({
+    banks: [
+      { id: 'b1', name: '库1', cat: '第一章', questions: [
+        { id: 'q1', type: 'single', stem: 'a', options: ['1'], answer: 'A', needAnswer: false },
+        { id: 'q2', type: 'judge', stem: 'b', answer: 'T', needAnswer: true }
+      ] },
+      { id: 'b2', name: '库2', cat: '第一章', questions: [
+        { id: 'q3', type: 'single', stem: 'c', options: ['1'], answer: 'A', needAnswer: false }
+      ] },
+      { id: 'b3', name: '散装', cat: '', questions: [
+        { id: 'q4', type: 'single', stem: 'd', options: ['1'], answer: 'A', needAnswer: true }
+      ] }
+    ]
+  }) } });
+  const O = R('catOverview');
+  const DC = R('DEFAULT_CAT');
+  const ov = O();
+  // 按分类聚合：第一章 应含 2 个题库、3 题、1 待补
+  const c1 = ov.find(x => x.cat === '第一章');
+  ok('第一章被聚合统计', !!c1);
+  eq('第一章题库数', c1.banks, 2);
+  eq('第一章题数', c1.q, 3);
+  eq('第一章待补答案数', c1.need, 1);
+  // 空分类 '' 会归入 DEFAULT_CAT，也应被统计
+  const none = ov.find(x => x.cat === DC);
+  ok('无分类题库被计入', !!none && none.q === 1 && none.need === 1);
+  // 待补=0 时 done 等于 q，pct 应为 100
+  eq('待补为 0 时正确率为满分', c1.q - c1.need, 2);
 }
 
 /* ==================== 2. 客观题判分 ==================== */

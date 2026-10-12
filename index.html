@@ -181,6 +181,16 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
 .qitem.sel{outline:2px solid var(--brand)}
 .qitem .q-pick{width:18px;height:18px;accent-color:var(--brand);flex:none;cursor:pointer}
 #q-bulk select.grow{min-width:160px}
+/* 分类完成情况总览 */
+#cat-overview{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+#cat-overview:empty{display:none;margin-top:0}
+.ov-row{display:flex;align-items:center;gap:10px;font-size:12.5px}
+.ov-cat{flex:none;width:130px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-stat{flex:none;color:var(--muted);width:128px}
+.ov-bar{flex:1;min-width:60px;height:7px;background:var(--surface-2);border-radius:99px;overflow:hidden}
+.ov-bar i{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .3s}
+.ov-need{flex:none;width:78px;text-align:right;color:var(--ok)}
+.ov-need.has{color:var(--warn)}
 .cat-chip:hover{border-color:var(--brand-2);color:var(--brand)}
 .preview-box{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-sm);
   padding:12px 14px;max-height:220px;overflow:auto;font-size:12.5px;white-space:pre-wrap;line-height:1.65}
@@ -315,12 +325,14 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
           <button class="btn sm" id="btn-export-csv">⬇ CSV</button>
         </div>
         <div class="row" id="cat-bar" style="margin-top:12px"></div>
+        <div id="cat-overview"></div>
         <div class="row" style="margin-top:12px">
           <input type="text" id="q-search" placeholder="🔍 搜索题干 / 标签 / 解析…" class="grow" />
           <select id="f-type" style="width:auto"><option value="">全部题型</option>
             <option value="single">单选</option><option value="multiple">多选</option>
             <option value="judge">判断</option><option value="blank">填空</option><option value="essay">简答</option></select>
           <label class="chip"><input type="checkbox" id="f-need" /> 只看待补答案</label>
+          <button class="btn sm" id="f-clear" style="display:none">✕ 清除筛选</button>
         </div>
       </div>
       <div class="card">
@@ -1409,6 +1421,7 @@ function renderBankSel() {
 
   renderPasteBank();
   renderCatBar();
+  renderCatOverview();
 }
 
 // 粘贴 JSON 后的归属选择
@@ -1442,8 +1455,36 @@ function renderCatBar() {
     }).join('');
   $$('.cat-chip', box).forEach(el => el.onclick = () => {
     filters.cat = el.dataset.cat || '';
-    renderCatBar(); renderQList();
+    renderCatBar(); renderQList(); syncFilterClear();
   });
+}
+
+// 分类完成情况总览（纯函数，可单测）：每个分类的题库数 / 题数 / 待补答案数
+function catOverview() {
+  const map = new Map();
+  S.banks.forEach(b => {
+    const cat = b.cat || DEFAULT_CAT;
+    if (!map.has(cat)) map.set(cat, { cat: cat, banks: 0, q: 0, need: 0 });
+    const o = map.get(cat);
+    o.banks++;
+    o.q += b.questions.length;
+    o.need += b.questions.filter(x => x.needAnswer).length;
+  });
+  return Array.from(map.values());
+}
+function renderCatOverview() {
+  const box = $('#cat-overview');
+  if (!box) return;
+  box.innerHTML = catOverview().map(o => {
+    const done = o.q - o.need;
+    const pct = o.q ? Math.round(done / o.q * 100) : 100;
+    return '<div class="ov-row">' +
+      '<span class="ov-cat">' + (o.cat === DEFAULT_CAT ? '未分类' : '📁 ' + esc(o.cat)) + '</span>' +
+      '<span class="ov-stat">题库 ' + o.banks + ' · 题 ' + o.q + '</span>' +
+      '<span class="ov-bar"><i style="width:' + pct + '%"></i></span>' +
+      '<span class="ov-need ' + (o.need ? 'has' : '') + '">' + (o.need ? '待补 ' + o.need : '已完善') + '</span>' +
+      '</div>';
+  }).join('');
 }
 $('#bank-sel').onchange = e => { S.activeBank = e.target.value; filters.cat = ''; save(); renderLibrary(); };
 
@@ -1479,9 +1520,21 @@ $('#bank-del').onclick = () => {
 function refreshBankUI() { renderBankSel(); renderLibrary(); }
 
 let filters = { kw: '', type: '', need: false, cat: '' };
-$('#q-search').oninput = e => { filters.kw = e.target.value.trim().toLowerCase(); renderQList(); };
-$('#f-type').onchange = e => { filters.type = e.target.value; renderQList(); };
-$('#f-need').onchange = e => { filters.need = e.target.checked; renderQList(); };
+$('#q-search').oninput = e => { filters.kw = e.target.value.trim().toLowerCase(); renderQList(); syncFilterClear(); };
+$('#f-type').onchange = e => { filters.type = e.target.value; renderQList(); syncFilterClear(); };
+$('#f-need').onchange = e => { filters.need = e.target.checked; renderQList(); syncFilterClear(); };
+$('#f-clear').onclick = () => {
+  filters = { kw: '', type: '', need: false, cat: '' };
+  $('#q-search').value = ''; $('#f-type').value = ''; $('#f-need').checked = false;
+  renderCatBar(); renderQList(); syncFilterClear();
+};
+// 有任意筛选生效时显示「清除筛选」
+function syncFilterClear() {
+  const b = $('#f-clear');
+  if (!b) return;
+  const active = !!(filters.kw || filters.type || filters.need || filters.cat);
+  b.style.display = active ? '' : 'none';
+}
 
 // 当前查看范围：选中分类时 = 该分类下所有题库的题目，否则 = 当前题库
 function scopeQs() {
@@ -1538,6 +1591,7 @@ function renderQList() {
   const scopeEl = $('#q-scope');
   if (scopeEl) scopeEl.textContent = filters.cat ? '· 📁 ' + filters.cat + '（整类）' : '';
   $('#q-total').textContent = total + (list.length !== total ? ' / 筛选 ' + list.length : '');
+  syncFilterClear();
   if (!list.length) {
     box.innerHTML = '<div class="empty"><div class="big">📭</div><div>还没有题目</div>' +
       '<div style="font-size:12px;margin-top:6px">去「导入 &amp; 出题」页面导入资料生成，或直接手动加题</div></div>';
