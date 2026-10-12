@@ -1706,8 +1706,15 @@ $('#restore-file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
     const d = JSON.parse(await f.text());
-    if (!d.banks) throw new Error('不是有效的备份文件');
-    S = Object.assign(S, d); save(); refreshBankUI(); toast('✅ 备份已恢复');
+    if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('不是有效的备份文件');
+    // 先落盘，再重置内存状态后走统一的 load()：
+    // 这样空题库、缺字段、主题缺失等全部复用同一套兜底逻辑，
+    // 不会出现「恢复空备份后 bank() 返回 undefined 导致白屏」。
+    localStorage.setItem(LS, JSON.stringify(d));
+    const theme = (d.theme === 'dark' || d.theme === 'light') ? d.theme : S.theme;
+    S = { banks: [], activeBank: null, ai: { preset: AI_PRESET_NAME, endpoint: AI_ENDPOINT_PRESET, model: AI_MODEL_PRESET, key: AI_KEY_PRESET }, log: {}, theme: theme, sources: [] };
+    load();
+    refreshBankUI(); toast('✅ 备份已恢复');
   } catch (err) { toast('恢复失败：' + err.message, 'long'); }
   e.target.value = '';
 };

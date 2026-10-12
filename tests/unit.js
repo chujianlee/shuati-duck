@@ -294,6 +294,35 @@ group('AI 接口与密钥');
        !!R2('S.banks.find(b => b.id === S.activeBank)'));
   }
 
+  /* ==================== 7c. 备份恢复 ==================== */
+  group('备份恢复');
+  {
+    const fs = require('fs');
+    const vm2 = require('vm');
+    const path = require('path');
+    // 直接复用脚手架，模拟「恢复一份 banks 为空的备份」
+    const { boot: boot2 } = require('./harness');
+    let okRun = true;
+    try {
+      const R = boot2({ storage: { shuati_duck_v1: JSON.stringify({ banks: [] }) } });
+      okRun = R('S.banks.length') >= 1 && R('S.banks[0].questions.length') > 0;
+    } catch (e) { okRun = false; }
+    ok('恢复空备份不崩溃且自动建示例题库', okRun);
+
+    // 恢复含旧格式题目的备份：题目缺 st / wrong，应被补齐且不崩
+    const R3 = boot2({
+      storage: { shuati_duck_v1: JSON.stringify({
+        banks: [{ id: 'old', name: '老题库', created: 1,
+          questions: [{ type: 'judge', stem: '地球是圆的', answer: 'true' }] }],
+        activeBank: 'old', ai: {}, log: {}, theme: 'light', sources: []
+      })}
+    });
+    ok('恢复后题目被归一化', R3('S.banks[0].questions[0].st.seen') === 0);
+    eq('恢复后 judge 答案归一化', R3('S.banks[0].questions[0].answer'), 'T');
+    ok('缺省 endpoint 自动补全',
+       R3('S.ai.endpoint') === 'https://api.deepseek.com/chat/completions');
+  }
+
   /* ==================== 8. 日期计算（时区正确性） ==================== */
   group('日期计算·时区正确性');
   {
