@@ -673,6 +673,15 @@ function normQ(q) {
   };
 }
 function stripKey(s) { return s.replace(/^\s*[A-Da-d]\s*[.、)．:：]\s*/, '').trim(); }
+
+// 规整选项列表：保留槽位，只裁掉尾部的空项。
+// 原实现用 .filter(Boolean)，会把中间的空选项也删掉，后面选项整体前移，
+// 造成 A/B/C/D 与内容错位、正确答案漂移。
+function normalizeOptions(list) {
+  const arr = (Array.isArray(list) ? list : []).map(o => String(o == null ? '' : o).trim());
+  while (arr.length && arr[arr.length - 1] === '') arr.pop();
+  return arr;
+}
 function bank() { return S.banks.find(b => b.id === S.activeBank) || S.banks[0]; }
 function allQ() { return S.banks.reduce((a, b) => a.concat(b.questions), []); }
 
@@ -1502,7 +1511,7 @@ function editQ(q, pendingMode) {
     () => {
       q.type = $('#ed-type').value;
       q.stem = $('#ed-stem').value.trim();
-      q.options = $$('.opt-in').map(i => i.value.trim()).filter(Boolean);
+      q.options = normalizeOptions($$('.opt-in').map(i => i.value));
       const av = $('#ed-ans').value.trim();
       if (q.type === 'multiple') q.answer = av.split(/[,，]/).map(s => s.trim().toUpperCase()).filter(Boolean);
       else if (q.type === 'blank') q.answer = av.split('|').map(s => s.trim()).filter(Boolean);
