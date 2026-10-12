@@ -1,0 +1,190 @@
+/**
+ * 刷题鸭 · 单元测试
+ * 运行：node tests/unit.js
+ */
+const { boot, group, ok, eq, report } = require('./harness');
+
+/* ---------- 测试用工具 ---------- */
+
+// 模拟一次成功的 AI 响应
+function mockOk(content) {
+  const payload = { choices: [{ message: { content: content } }] };
+  return { ok: true, json: function () { return Promise.resolve(payload); } };
+}
+
+// 模拟一次 HTTP 错误响应
+function mockErr(status, message) {
+  const payload = { error: { message: message } };
+  return { ok: false, status: status, json: function () { return Promise.resolve(payload); } };
+}
+
+// 网络层直接失败（CORS / 断网）
+function failNet() { throw new TypeError('Failed to fetch'); }
+
+// 造一道题
+function Q(o) { return o; }
+
+/* ==================== 1. 题目解析 ==================== */
+group('题目解析');
+{
+  const R = boot({});
+  const P = R('parseQuestions');
+
+  const qs = P(JSON.stringify({ questions: [
+    Q({ type: 'single', stem: '1+1=', options: ['A. 1', 'B. 2', 'C. 3', 'D. 4'], answer: 'B', explanation: '略', tags: ['数学'], difficulty: 2 }),
+    Q({ type: 'multiple', stem: '选质数', options: ['2', '4', '5'], answer: ['A', 'C'], explanation: '', tags: [], difficulty: 3 }),
+    Q({ type: 'judge', stem: '地球是圆的', answer: 'T', explanation: '', tags: [], difficulty: 1 }),
+    Q({ type: 'blank', stem: '中国的首都是 ______', answer: ['北京'], explanation: '', tags: [], difficulty: 1 })
+  ]}));
+
+  eq('解析出 4 道题', qs.length, 4);
+  eq('选项前缀被剥离', qs[0].options[0], '1');
+  eq('单选答案保留', qs[0].answer, 'B');
+  ok('多选答案为数组', Array.isArray(qs[1].answer) && qs[1].answer.length === 2);
+  eq('判断题答案 T', qs[2].answer, 'T');
+  ok('填空题答案为数组', Array.isArray(qs[3].answer));
+  ok('难度与标签保留', qs[0].difficulty === 2 && qs[0].tags[0] === '数学');
+
+  let a = P('```json\n{"questions":[{"type":"judge","stem":"a","answer":"F"}]}\n```');
+  ok('支持 markdown 代码块包裹', a.length === 1 && a[0].answer === 'F');
+
+  let b = P('[{"type":"single","stem":"x","options":["a","b"],"answer":"A"}]');
+  eq('支持顶层数组格式', b.length, 1);
+
+  let threw = false;
+  try { P('这不是JSON'); } catch (e) { threw = true; }
+  ok('非法输入应当抛错', threw);
+}
+
+/* ==================== 2. 客观题判分 ==================== */
+group('客观题判分');
+{
+  const R = boot({});
+  const G = R('gradeChoice');
+  const N = R('normQ');
+
+  const q1 = N({ type: 'single', answer: 'B', options: ['a', 'b', 'c', 'd'] });
+  ok('单选答对', G(q1, 'B').ok === true);
+  ok('单选答错', G(q1, 'C').ok === false);
+
+  const q2 = N({ type: 'multiple', answer: ['A', 'C'], options: ['a', 'b', 'c'] });
+  ok('多选全对（顺序无关）', G(q2, ['C', 'A']).ok === true);
+  ok('多选漏选判错', G(q2, ['A']).ok === false);
+  ok('多选多选判错', G(q2, ['A', 'C', 'B']).ok === false);
+
+  const q3 = N({ type: 'judge', answer: 'T' });
+  ok('判断 T 正确', G(q3, 'T').ok === true);
+  ok('判断 F 错误', G(q3, 'F').ok === false);
+
+  const q4 = N({ type: 'single', answer: '', options: ['a', 'b'] });
+  ok('答案为空一律判错', G(q4, 'A').ok === false);
+}
+
+/* ==================== 3. 填空题判分 ==================== */
+group('填空题判分');
+{
+  const R = boot({});
+  const B = R('gradeBlank');
+  const N = R('normQ');
+
+  ok('填空完全匹配', B(N({ type: 'blank', answer: ['北京'] }), ['北京']).ok === true);
+  ok('填空忽略大小写',
+     B(N({ type: 'blank', answer: ['O(nlogn)'] }), ['o(nlogn)']).ok === true);
+  ok('填空支持多写法（/ 分隔）',
+     B(N({ type: 'blank', answer: ['资源未找到/未找到/找不到'] }), ['找不到']).ok === true);
+  const r = B(N({ type: 'blank', answer: ['北京'] }), ['上海']);
+  ok('填空错误判错', r.ok === false);
+  ok('错误时给出提示详情', /北京/.test(r.detail), r.detail);
+}
+
+/* ==================== 4. 艾宾浩斯遗忘曲线 ==================== */
+group('艾宾浩斯遗忘曲线');
+{
+  const R = boot({});
+  const rec = R('record');
+  const N = R('normQ');
+  const mk = () => N({ type: 'single', stem: 'x', options: ['a', 'b'], answer: 'A' });
+  const dayAdd = R('dayAdd'), today = R('today');
+
+  let q = mk(); rec(q, false);
+  ok('答错进入错题本', !!q.wrong);
+  eq('初始等级 level=0', q.wrong.level, 0);
+  eq('安排 1 天后复习', q.wrong.nextAt, dayAdd(today(), 1));
+
+  q = mk(); rec(q, false); rec(q, true);
+  ok('复习答对后升级', !!q.wrong && q.wrong.level === 1);
+  eq('升级后 2 天后复习', q.wrong.nextAt, dayAdd(today(), 2));
+
+  q = mk(); rec(q, false); rec(q, false);
+  eq('再次答错重置为 level 0', q.wrong.level, 0);
+  eq('错误计数累加', q.wrong.cnt, 2);
+
+  q = mk(); rec(q, true);
+  ok('首次答对不进错题本', q.wrong === null);
+}
+
+/* ==================== 5. 练习列表构建 ==================== */
+group('练习列表构建');
+{
+  const R = boot({});
+  const bl = R('buildList');
+  R('S.banks[0].questions = [normQ({type:"single",stem:"a"}), normQ({type:"judge",stem:"b"}), normQ({type:"blank",stem:"c",answer:["x"]})]');
+  const id = R('S.banks[0].id');
+
+  eq('默认返回全部', bl({ bank: id, order: 'seq', type: '', limit: 0 }).length, 3);
+  eq('按题型筛单选', bl({ bank: id, order: 'seq', type: 'single', limit: 0 }).length, 1);
+  eq('只做新题（都未练）', bl({ bank: id, order: 'new', type: '', limit: 0 }).length, 3);
+  eq('题量限制生效', bl({ bank: id, order: 'seq', type: '', limit: 2 }).length, 2);
+
+  R('S.banks[0].questions[0].st.seen = 5');
+  eq('已练题被排除', bl({ bank: id, order: 'new', type: '', limit: 0 }).length, 2);
+}
+
+/* ==================== 6. AI 接口与密钥 ==================== */
+group('AI 接口与密钥');
+{
+  const R1 = boot({ localKey: 'sk-abcdef0123456789abcdef0123456789' });
+  eq('密钥从 apikey.local.js 带入', R1('S.ai.key'), 'sk-abcdef0123456789abcdef0123456789');
+
+  const R2 = boot({});
+  eq('无密钥文件时留空', R2('S.ai.key'), '');
+  ok('默认模型为 deepseek-chat', R2('S.ai.model') === 'deepseek-chat');
+  ok('默认 Endpoint 指向 DeepSeek',
+     R2('S.ai.endpoint') === 'https://api.deepseek.com/chat/completions');
+}
+
+/* ==================== 7. 跨域自动回落 ==================== */
+(async () => {
+  group('跨域自动回落本地代理');
+  {
+    const calls = [];
+    const R = boot({
+      fetchImpl: async url => {
+        calls.push(url);
+        if (url.indexOf('127.0.0.1') >= 0 || url.indexOf('localhost') >= 0) {
+          return mockOk('{"questions":[{"type":"judge","stem":"t","answer":"T"}]}');
+        }
+        return failNet();
+      }
+    });
+    const qs = R('parseQuestions')(await R('callAI')('x'));
+    ok('代理兜底成功且可解析', qs.length === 1 && qs[0].answer === 'T');
+    ok('优先尝试直连', calls[0].indexOf('deepseek') >= 0, calls[0]);
+    ok('最终落到代理', calls[calls.length - 1].indexOf('127.0.0.1') >= 0, calls[calls.length - 1]);
+    eq('代理只调用一次', calls.filter(u => u.indexOf('127.0.0.1') >= 0).length, 1);
+  }
+
+  group('业务错误原样抛出、不重试');
+  {
+    const calls = [];
+    const R = boot({
+      fetchImpl: async () => { calls.push(1); return mockErr(402, 'Insufficient Balance'); }
+    });
+    let msg = '';
+    try { await R('callAI')('x'); } catch (e) { msg = e.message; }
+    ok('402 带出详细信息', /402/.test(msg) && /Insufficient Balance/.test(msg), msg);
+    eq('不重试代理', calls.length, 1);
+  }
+
+  report();
+})();
