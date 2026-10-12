@@ -1828,16 +1828,35 @@ function gradeChoice(q, picked) {
   // 答案为空（待补充）时一律判错，且返回严格布尔值
   return { ok: !!std && std === got };
 }
+// 同一个空可能有多种可接受写法，约定用 / 分隔。
+// 但纯数字片段（如 1/2、2024/10/12）通常是分数或日期，不应拆开。
+function splitAlts(raw) {
+  const s = String(raw == null ? '' : raw);
+  if (s.indexOf('/') < 0) return [s];
+  const parts = s.split('/').map(x => x.trim()).filter(Boolean);
+  if (parts.length < 2) return [s];
+  if (parts.some(p => p.length < 2)) return [s];
+  if (parts.every(p => /^\d+$/.test(p))) return [s]; // 全数字 → 视作单个答案
+  return parts;
+}
+
 function gradeBlank(q, inputs) {
   const std = Array.isArray(q.answer) ? q.answer : [q.answer];
-  const norm = s => String(s).toLowerCase().replace(/\s|，|,|。|、|\.|\(|\)|（|）/g, '');
+  const norm = s => String(s == null ? '' : s).toLowerCase().replace(/[\s，,。、.()（）]/g, '');
   let allOk = true, detail = [];
   for (let i = 0; i < inputs.length; i++) {
-    const exp = std[i] || '';
-    // 支持一个空有多个可接受写法：用 / 分隔
-    const alts = String(exp).split('/').map(norm);
-    const ok = alts.some(a => a && (norm(inputs[i]) === a || (a.length >= 2 && norm(inputs[i]).includes(a))));
-    if (!ok) { allOk = false; detail.push('空' + (i + 1) + ' 应为「' + String(exp).split('/')[0] + '」'); }
+    const exp = std[i] == null ? '' : std[i];
+    const alts = splitAlts(exp).map(norm);
+    const u = norm(inputs[i]);
+    // 完全相等直接算对；否则只允许「用户输入是标准答案的核心部分」这一种包含关系，
+    // 且长度差 ≤ 1。原实现是「用户输入包含答案就算对」，导致"不共享"能蒙对
+    // "共享"、"130" 能蒙对 "30"，错了还显示对，会记成错误记忆。
+    const ok = alts.some(a => a && (u === a ||
+      (a.length >= 2 && u.length >= 2 && a.length - u.length <= 1 && a.indexOf(u) >= 0)));
+    if (!ok) {
+      allOk = false;
+      detail.push('空' + (i + 1) + ' 应为「' + String(exp).split('/')[0] + '」');
+    }
   }
   return { ok: allOk, detail: detail.join('；') };
 }
