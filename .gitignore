@@ -26,3 +26,6 @@ desktop.ini
 # 临时文件
 *.tmp
 *.log
+
+# 本地生成的仓库概览页（仅用于双击查看，非项目产物）
+git-overview.html
