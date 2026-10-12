@@ -595,14 +595,36 @@ function save() {
   }
 }
 function load() {
+  let d = null;
   try {
     const raw = localStorage.getItem(LS);
-    if (raw) { const d = JSON.parse(raw); S = Object.assign(S, d); }
-  } catch (e) { console.warn(e); }
+    if (raw) d = JSON.parse(raw);
+  } catch (e) {
+    console.warn('本地存档解析失败，将以干净状态启动：', e);
+  }
+  const defaults = S;
+  if (d && typeof d === 'object' && !Array.isArray(d)) {
+    // 逐字段合并，而不是整体 Object.assign：
+    // 浅合并会整块覆盖 S.ai，一旦存档里 ai 字段不全，
+    // endpoint / model 的默认值就丢了，调用时报"还没配置 API Endpoint"。
+    S.ai = Object.assign({}, defaults.ai, (d.ai && typeof d.ai === 'object') ? d.ai : {});
+    S.log = (d.log && typeof d.log === 'object' && !Array.isArray(d.log)) ? d.log : {};
+    if (d.theme === 'dark' || d.theme === 'light') S.theme = d.theme;
+    if (Array.isArray(d.sources)) S.sources = d.sources;
+    // 题目逐条重跑 normQ，补齐新版本新增的字段（st / wrong / group 等）。
+    // 旧存档里的题目没有 st，渲染时 q.st.seen 会抛 TypeError 直接白屏。
+    S.banks = (Array.isArray(d.banks) ? d.banks : []).map(b => makeBank(
+      String((b && b.name) || '未命名题库'),
+      ((b && Array.isArray(b.questions)) ? b.questions : []),
+      (b && b.cat) || ''
+    ));
+  }
   // 本地没存过 Key 时，用代码里预置的值兜底（方便提前配好，开箱即用）
   if (!S.ai.key && AI_KEY_PRESET) S.ai.key = AI_KEY_PRESET;
-  if (!S.banks.length) { S.banks.push(makeBank('示例题库', demoQuestions())); S.activeBank = S.banks[0].id; save(); }
+  // 兜底：保证至少有一个题库，且 activeBank 始终指向存在的题库
+  if (!S.banks.length) S.banks.push(makeBank('示例题库', demoQuestions()));
   if (!S.activeBank || !S.banks.find(b => b.id === S.activeBank)) S.activeBank = S.banks[0].id;
+  save();
 }
 function makeBank(name, qs, cat) {
   return { id: uid(), name: name, cat: cat || '', created: Date.now(), questions: (qs || []).map(normQ) };

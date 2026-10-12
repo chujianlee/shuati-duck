@@ -262,6 +262,38 @@ group('AI 接口与密钥');
     eq('不重试代理', calls.length, 1);
   }
 
+  /* ==================== 7b. 旧数据兼容 ==================== */
+  group('旧数据兼容（不白屏）');
+  {
+    // 旧版本存档：题目缺 st / wrong 字段
+    const R1 = boot({
+      storage: {
+        shuati_duck_v1: JSON.stringify({
+          banks: [{ id: 'b1', name: '旧题库', created: 1,
+            questions: [{ id: 'q1', type: 'single', stem: 'x', options: ['a', 'b'], answer: 'A' }] }],
+          activeBank: 'b1', ai: { preset: 'qwen', model: 'qwen-max' },
+          log: {}, theme: 'light', sources: []
+        })
+      }
+    });
+    eq('旧题库数量保留', R1('S.banks.length'), 1);
+    eq('题库名保留', R1('S.banks[0].name'), '旧题库');
+    eq('缺失的 st 被补齐', R1('S.banks[0].questions[0].st.seen'), 0);
+    ok('缺失的 wrong 被补为 null', R1('S.banks[0].questions[0].wrong') === null);
+    eq('存档里的 model 保留', R1('S.ai.model'), 'qwen-max');
+    ok('存档缺 endpoint 时用默认值补上',
+       R1('S.ai.endpoint') === 'https://api.deepseek.com/chat/completions');
+
+    // 损坏数据：banks 为 null
+    const R2 = boot({
+      storage: { shuati_duck_v1: JSON.stringify({ banks: null }) }
+    });
+    ok('banks 为 null 时不崩溃', R2('S.banks.length') >= 1);
+    ok('自动回落到示例题库', R2('S.banks[0].questions.length') > 0);
+    ok('activeBank 指向存在的题库',
+       !!R2('S.banks.find(b => b.id === S.activeBank)'));
+  }
+
   /* ==================== 8. 日期计算（时区正确性） ==================== */
   group('日期计算·时区正确性');
   {
