@@ -1,0 +1,28 @@
+# 本地密钥文件（含 API Key，务必不要入库）
+apikey.local.js
+
+# WorkBuddy 本地工作区数据（记忆笔记、临时文件，不入库）
+.workbuddy/
+
+# 导出的题库备份（体积大且含个人数据）
+刷题鸭备份_*.json
+*备份*.json
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# 编辑器 / IDE
+.vscode/
+.idea/
+*.swp
+
+# 系统文件
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# 临时文件
+*.tmp
+*.log

@@ -1,0 +1,11 @@
+/* 密钥文件模板
+ *
+ * 用法：把本文件复制一份，改名为 apikey.local.js，
+ *       再把下面引号里的内容换成你自己的 DeepSeek API Key，保存后刷新刷题鸭即可。
+ *
+ * 获取 Key：platform.deepseek.com → 左侧 API Keys → 创建 API Key
+ *
+ * 说明：apikey.local.js 已被 .gitignore 排除，不会进入版本库，
+ *       所以可以放心把密钥写在里面。本模板文件本身不含任何密钥，会正常提交。
+ */
+window.AI_KEY_LOCAL = '';
