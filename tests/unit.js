@@ -552,5 +552,76 @@ group('AI 接口与密钥');
     eq('已答后点跳过不再累加 seen', R('P.list[1].st.seen'), seen1);
   }
 
+  /* ==================== 12. 导出文件名清洗 ==================== */
+  group('导出·文件名安全化');
+  {
+    const R = boot({});
+    const safe = R('safeFileName');
+
+    // 干净的名字原样保留
+    eq('普通中文名不变', safe('期末冲刺题库', '题库'), '期末冲刺题库');
+    eq('带空格和连字符的名字不变', safe('Chapter 1 - 力学', '题库'), 'Chapter 1 - 力学');
+
+    // Windows 非法字符：/ \ : * ? " < > |
+    eq('斜杠被替换', safe('期末/冲刺', '题库'), '期末 冲刺');
+    eq('反斜杠被替换', safe('期末\\冲刺', '题库'), '期末 冲刺');
+    eq('冒号被替换', safe('期末:冲刺', '题库'), '期末 冲刺');
+    eq('星号被替换', safe('期末*冲刺', '题库'), '期末 冲刺');
+    eq('问号被替换', safe('期末?冲刺', '题库'), '期末 冲刺');
+    eq('引号被替换', safe('期末"冲刺', '题库'), '期末 冲刺');
+    eq('尖括号被替换', safe('期末<冲刺>', '题库'), '期末 冲刺');
+    eq('竖线被替换', safe('期末|冲刺', '题库'), '期末 冲刺');
+    eq('多种非法字符混合', safe('a/b\\c:d*e?f"g<h>i|j', '题库'), 'a b c d e f g h i j');
+
+    // 控制字符
+    eq('换行与制表符被清除', safe('期末\n冲刺\t题库', '题库'), '期末 冲刺 题库');
+
+    // 首尾的点和空格
+    eq('首尾空格被去掉', safe('  期末冲刺  ', '题库'), '期末冲刺');
+    eq('开头的点被去掉', safe('...期末冲刺', '题库'), '期末冲刺');
+    eq('结尾的点被去掉', safe('期末冲刺...', '题库'), '期末冲刺');
+    eq('连续空格被压缩', safe('期末    冲刺', '题库'), '期末 冲刺');
+
+    // 退化情况
+    eq('空串回退到默认名', safe('', '题库'), '题库');
+    eq('纯空格回退到默认名', safe('    ', '题库'), '题库');
+    eq('纯点号回退到默认名', safe('....', '题库'), '题库');
+    eq('null 回退到默认名', safe(null, '题库'), '题库');
+    eq('undefined 回退到默认名', safe(undefined, '题库'), '题库');
+
+    // Windows 设备保留名
+    eq('CON 被加前缀', safe('CON', '题库'), '_CON');
+    eq('NUL 被加前缀', safe('nul', '题库'), '_nul');
+    eq('COM1 被加前缀', safe('COM1', '题库'), '_COM1');
+    eq('LPT9 被加前缀', safe('lpt9', '题库'), '_lpt9');
+    ok('普通名不会被误加前缀', safe('COMB', '题库') === 'COMB');
+
+    // 超长截断
+    const long = safe('题'.repeat(200), '题库');
+    ok('超长名字被截断', long.length <= 80);
+    ok('截断后不以点或空格结尾', !/[.\s]$/.test(long));
+
+    // 集成：真的点导出按钮，看落下去的文件名
+    const q = { id: 'x', type: 'single', stem: '1+1', options: ['2', '3'], answer: 'A',
+                explanation: '', tags: [], difficulty: 1, source: '', needAnswer: false, star: false,
+                st: { seen: 0, ok: 0, no: 0, last: '' }, wrong: { level: 0, nextAt: '', cnt: 0, last: '' } };
+    R(`
+      S.banks = [makeBank('期末/冲刺:重点?', [${JSON.stringify(q)}])];
+      S.activeBank = S.banks[0].id;
+      filters.cat = '';
+    `);
+    const fileName = () => R('document._elements[document._elements.length - 1].download');
+
+    R("document.querySelector('#btn-export-json').onclick()");
+    eq('导出 JSON 的文件名已清洗', fileName(), '期末 冲刺 重点.json');
+    R("document.querySelector('#btn-export-csv').onclick()");
+    eq('导出 CSV 的文件名已清洗', fileName(), '期末 冲刺 重点.csv');
+
+    // 全非法字符的题库名不会导出成 ".json" 这种怪文件
+    R("S.banks = [makeBank('///', [P.list[0] || " + JSON.stringify(q) + "])]; S.activeBank = S.banks[0].id;");
+    R("document.querySelector('#btn-export-json').onclick()");
+    eq('全非法字符时用回退名', fileName(), '题库.json');
+  }
+
   report();
 })();

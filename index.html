@@ -551,6 +551,23 @@ function loadScript(src) {
     document.head.appendChild(s);
   });
 }
+/* 题库名是用户随便填的，可能带 / \ : * ? " < > | 这类在 Windows 上非法的字符，
+   直接拼进下载文件名会导致保存失败，或文件被存到别的目录里（比如名字含 "/"）。
+   导出前统一清洗一遍。 */
+const BAD_FILENAME_CHARS = /[\\/:*?"<>|\x00-\x1F]/g;
+const WIN_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+function safeFileName(name, fallback) {
+  let s = String(name == null ? '' : name)
+    .replace(BAD_FILENAME_CHARS, ' ')  // 换成空格而不是删掉，免得两个词粘一起
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^\.+/, '')              // 开头的点会让文件变成隐藏文件
+    .replace(/[.\s]+$/, '');          // 结尾的点/空格 Windows 会悄悄吞掉
+  if (!s) s = String(fallback || '未命名');
+  if (WIN_RESERVED.test(s)) s = '_' + s;   // CON / NUL / COM1 等是设备保留名
+  if (s.length > 80) s = s.slice(0, 80).replace(/[.\s]+$/, '');
+  return s;
+}
 function download(name, content, type) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([content], { type: type || 'application/json;charset=utf-8' }));
@@ -1582,7 +1599,8 @@ function exportScope() {
 }
 $('#btn-export-json').onclick = () => {
   const b = exportScope();
-  download(b.name + '.json', JSON.stringify({ name: b.name, cat: b.cat || '', questions: b.questions }, null, 2));
+  download(safeFileName(b.name, '题库') + '.json',
+    JSON.stringify({ name: b.name, cat: b.cat || '', questions: b.questions }, null, 2));
 };
 $('#btn-export-csv').onclick = () => {
   const b = exportScope();
@@ -1593,7 +1611,7 @@ $('#btn-export-csv').onclick = () => {
     q.explanation, q.tags.join('|'), q.difficulty
   ]));
   const csv = '\ufeff' + rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n');
-  download(b.name + '.csv', csv, 'text/csv;charset=utf-8');
+  download(safeFileName(b.name, '题库') + '.csv', csv, 'text/csv;charset=utf-8');
 };
 
 /* ---------- Word（DOCX）导出 ----------
@@ -1687,7 +1705,7 @@ async function exportDocx(mode) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = b.name + (mode === 'quiz' ? '_默写版' : '_完整版') + '.docx';
+    a.download = safeFileName(b.name, '题库') + (mode === 'quiz' ? '_默写版' : '_完整版') + '.docx';
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast('✅ 已导出 ' + b.questions.length + ' 题到 Word');

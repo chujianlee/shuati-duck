@@ -73,12 +73,15 @@ function boot(o) {
 
   const cache = {};
   const listeners = {};
+  const created = [];
   const sb = {
     console,
     document: {
       body: { nodeType: 1, tagName: 'BODY', isContentEditable: false, parentElement: null, dataset: {} },
       head: { appendChild() {} },
-      createElement: () => mkEl('created'),
+      /* 记录新建的元素，测试可查 download() 实际写进去的文件名 */
+      createElement: () => { const e = mkEl('created'); created.push(e); return e; },
+      _elements: created,
       /* 记录监听器，测试可用 document._fire(type, evt) 触发，做事件级集成断言 */
       addEventListener(t, fn) { (listeners[t] = listeners[t] || []).push(fn); },
       _listeners: listeners,
