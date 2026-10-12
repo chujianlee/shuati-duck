@@ -186,5 +186,35 @@ group('AI 接口与密钥');
     eq('不重试代理', calls.length, 1);
   }
 
+  /* ==================== 8. 日期计算（时区正确性） ==================== */
+  group('日期计算·时区正确性');
+  {
+    const R = boot({});
+    const today = R('today');
+    const dayAdd = R('dayAdd');
+
+    // 独立参考实现：基于本地日历逐日推算，不受 UTC 转换影响
+    function refDay(offset) {
+      const d = new Date();
+      d.setDate(d.getDate() + offset);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return y + '-' + m + '-' + dd;
+    }
+    const tz = -new Date().getTimezoneOffset() / 60;
+    console.log('  （当前时区 UTC' + (tz >= 0 ? '+' : '') + tz + '）');
+
+    eq('today() 应是本地日期', today(), refDay(0));
+    eq('dayAdd(today,0) 应等于今天', dayAdd(today(), 0), refDay(0));
+    eq('dayAdd(today,1) 应等于明天', dayAdd(today(), 1), refDay(1));
+    eq('dayAdd(today,7) 应等于 7 天后', dayAdd(today(), 7), refDay(7));
+    eq('dayAdd(today,30) 应等于 30 天后', dayAdd(today(), 30), refDay(30));
+
+    // 跨月边界
+    eq('跨月：12-31 加 1 天', dayAdd('2026-12-31', 1), '2027-01-01');
+    eq('闰年：2028-02-28 加 1 天', dayAdd('2028-02-28', 1), '2028-02-29');
+  }
+
   report();
 })();
