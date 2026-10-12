@@ -113,6 +113,11 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
 /* ---------- practice ---------- */
 .pbar{height:6px;background:var(--surface-2);border-radius:99px;overflow:hidden;border:1px solid var(--border)}
 .pbar i{display:block;height:100%;background:var(--grad);transition:width .3s;border-radius:99px}
+/* 题目切换入场过渡，提升流畅度 */
+#p-card.q-anim{animation:qIn .26s cubic-bezier(.22,.61,.36,1)}
+@keyframes qIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+/* 收藏按钮 */
+.btn.star.on{background:var(--warn-soft);color:var(--warn);border-color:var(--warn-soft)}
 .stem-box{font-size:16px;line-height:1.75;font-weight:600;margin-bottom:16px;word-break:break-word}
 .opt{display:flex;gap:11px;align-items:flex-start;padding:12px 14px;border:1.5px solid var(--border);
   border-radius:var(--r-sm);cursor:pointer;background:var(--surface-2);transition:.15s;margin-bottom:9px;width:100%;
@@ -332,6 +337,7 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
             <option value="single">单选</option><option value="multiple">多选</option>
             <option value="judge">判断</option><option value="blank">填空</option><option value="essay">简答</option></select>
           <label class="chip"><input type="checkbox" id="f-need" /> 只看待补答案</label>
+          <label class="chip"><input type="checkbox" id="f-star" /> ⭐ 只看收藏</label>
           <button class="btn sm" id="f-clear" style="display:none">✕ 清除筛选</button>
         </div>
       </div>
@@ -384,6 +390,7 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
           <span class="chip b" id="p-idx">1 / 10</span>
           <span class="chip ok" id="p-ok">✓ 0</span>
           <span class="chip err" id="p-no">✗ 0</span>
+          <button class="btn sm star" id="btn-star" title="收藏本题">☆ 收藏</button>
           <div class="grow"></div>
           <button class="btn sm ghost" id="btn-quit">结束</button>
         </div>
@@ -405,6 +412,7 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
         <div class="row">
           <h3 style="margin:0">🔥 今日到期 <span class="chip err" id="w-due">0</span></h3>
           <div class="grow"></div>
+          <button class="btn sm" id="btn-review-all">重练全部错题</button>
           <button class="btn primary sm" id="btn-review">开始重练</button>
         </div>
         <div id="w-due-list" style="margin-top:12px"></div>
@@ -1519,20 +1527,21 @@ $('#bank-del').onclick = () => {
 };
 function refreshBankUI() { renderBankSel(); renderLibrary(); }
 
-let filters = { kw: '', type: '', need: false, cat: '' };
+let filters = { kw: '', type: '', need: false, cat: '', star: false };
 $('#q-search').oninput = e => { filters.kw = e.target.value.trim().toLowerCase(); renderQList(); syncFilterClear(); };
 $('#f-type').onchange = e => { filters.type = e.target.value; renderQList(); syncFilterClear(); };
 $('#f-need').onchange = e => { filters.need = e.target.checked; renderQList(); syncFilterClear(); };
+$('#f-star').onchange = e => { filters.star = e.target.checked; renderQList(); syncFilterClear(); };
 $('#f-clear').onclick = () => {
-  filters = { kw: '', type: '', need: false, cat: '' };
-  $('#q-search').value = ''; $('#f-type').value = ''; $('#f-need').checked = false;
+  filters = { kw: '', type: '', need: false, cat: '', star: false };
+  $('#q-search').value = ''; $('#f-type').value = ''; $('#f-need').checked = false; $('#f-star').checked = false;
   renderCatBar(); renderQList(); syncFilterClear();
 };
 // 有任意筛选生效时显示「清除筛选」
 function syncFilterClear() {
   const b = $('#f-clear');
   if (!b) return;
-  const active = !!(filters.kw || filters.type || filters.need || filters.cat);
+  const active = !!(filters.kw || filters.type || filters.need || filters.cat || filters.star);
   b.style.display = active ? '' : 'none';
 }
 
@@ -1546,6 +1555,7 @@ function filtered() {
   return qs.filter(q => {
     if (filters.type && q.type !== filters.type) return false;
     if (filters.need && !q.needAnswer) return false;
+    if (filters.star && !q.star) return false;
     if (filters.kw) {
       const hay = (q.stem + ' ' + q.explanation + ' ' + q.tags.join(' ') + ' ' +
         (Array.isArray(q.answer) ? q.answer.join(' ') : q.answer) + ' ' + q.options.join(' ')).toLowerCase();
@@ -1571,6 +1581,7 @@ function qItemHTML(q, i, pendingMode) {
         (q.tags.length ? '<span class="chip">🏷 ' + esc(q.tags.join(' / ')) + '</span>' : '') +
         (q.source ? '<span class="chip">📄 ' + esc(q.source) + '</span>' : '') +
         (q.needAnswer ? '<span class="chip warn">⚠ 待补答案</span>' : '') +
+        (q.star ? '<span class="chip" style="color:var(--warn)">⭐ 收藏</span>' : '') +
         (q.st.seen ? '<span class="chip ' + (acc >= 70 ? 'ok' : 'err') + '">正确率 ' + acc + '%</span>' : '<span class="chip">未练</span>') +
         (q.wrong ? '<span class="chip err">错 ' + q.wrong.cnt + ' 次</span>' : '') +
       '</div>' +
@@ -2059,6 +2070,9 @@ function renderQ() {
 
   h += '<div id="fb-slot"></div>';
   $('#p-card').innerHTML = h;
+  // 同步收藏按钮状态
+  const sb = $('#btn-star');
+  if (sb) { sb.classList.toggle('on', !!q.star); sb.textContent = q.star ? '★ 已收藏' : '☆ 收藏'; }
 
   $$('#p-card [data-opt]').forEach(b => b.onclick = () => {
     if (P.answered) return;
@@ -2137,6 +2151,20 @@ function selfAssess(q, isOk) {
   record(q, isOk);
   return true;
 }
+
+// 收藏/取消收藏（标星），纯函数式更新，便于单测
+function toggleStar(q) {
+  if (!q) return false;
+  q.star = !q.star;
+  save();
+  return q.star;
+}
+$('#btn-star').onclick = () => {
+  const q = P.list[P.idx];
+  const on = toggleStar(q);
+  renderQ();
+  toast(on ? '⭐ 已收藏' : '已取消收藏');
+};
 
 function gradeChoice(q, picked) {
   const std = Array.isArray(q.answer) ? q.answer.slice().sort().join('') : String(q.answer || '');
@@ -2225,6 +2253,10 @@ function next() {
   P.idx++;
   if (P.idx >= P.list.length) return finishPractice();
   P.answered = false; P.picked = null; P.selfDone = false; renderQ();
+  // 重新触发题目入场过渡动画（移除 class → 强制回流 → 再加回）
+  const card = $('#p-card');
+  card.classList.remove('q-anim'); try { void card.offsetWidth; } catch (e) {}
+  card.classList.add('q-anim');
 }
 function finishPractice() {
   $('#p-run').style.display = 'none';
@@ -2283,15 +2315,24 @@ function renderWrong() {
   bindQList($('#w-list'), false);
   updateDue();
 }
-$('#btn-review').onclick = () => {
-  const qs = shuffle(dueQs());
-  if (!qs.length) return toast('今天没有到期要复习的错题');
+// 错题重练名单：all=true 取全部错题；否则先取「今日到期」，
+// 到期为空时回落到全部错题，避免「今天没到期」就完全没题可练。
+function buildWrongList(all) {
+  if (all) return wrongQs();
+  const due = dueQs();
+  return due.length ? due : wrongQs();
+}
+function startWrongPractice(all) {
+  const qs = shuffle(buildWrongList(all));
+  if (!qs.length) return toast('错题本是空的，先去刷点题');
   go('practice'); // 会重置到设置页并隐藏 p-run / p-done
   P = { list: qs, idx: 0, ok: 0, no: 0, answered: false, review: true, picked: null, selfDone: false };
   $('#p-setup').style.display = 'none';
   $('#p-run').style.display = '';
   renderQ();
-};
+}
+$('#btn-review').onclick = () => startWrongPractice(false);
+$('#btn-review-all').onclick = () => startWrongPractice(true);
 $('#btn-clear-wrong').onclick = () => modal('清空错题本',
   '<p>会清除所有错题的复习计划（题目本身保留在题库里）。</p>', () => {
     allQ().forEach(q => (q.wrong = null)); save(); renderWrong(); toast('已清空');

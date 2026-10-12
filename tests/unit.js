@@ -116,6 +116,40 @@ group('分类完成情况统计（catOverview）');
   eq('待补为 0 时正确率为满分', c1.q - c1.need, 2);
 }
 
+/* ==================== 1d. 练习体验：收藏与错题重练 ==================== */
+group('练习体验·收藏与错题重练');
+{
+  const mkStorage = (dueQ2) => ({ [LS_KEY]: JSON.stringify({
+    banks: [{ id: 'b1', name: '库', cat: '', questions: [
+      { id: 'q1', type: 'single', stem: 'a', options: ['1'], answer: 'A', star: true, wrong: null, st: { seen: 1, ok: 1, no: 0, last: null } },
+      { id: 'q2', type: 'single', stem: 'b', options: ['1'], answer: 'A', star: false, wrong: { level: 0, nextAt: dueQ2 ? '2000-01-01' : '2999-12-31', cnt: 1 }, st: { seen: 1, ok: 0, no: 1, last: null } },
+      { id: 'q3', type: 'single', stem: 'c', options: ['1'], answer: 'A', star: false, wrong: { level: 0, nextAt: '2999-12-31', cnt: 1 }, st: { seen: 1, ok: 0, no: 1, last: null } }
+    ]}]
+  }) });
+
+  const R = boot({ storage: mkStorage(true) });
+  const T = R('toggleStar');
+  const S = R('S');
+  const q1 = S.banks[0].questions[0];
+  ok('初始 q1 已收藏', q1.star === true);
+  eq('toggleStar 取反', T(q1), false);
+  eq('toggleStar 再次取反', T(q1), true);
+
+  const B = R('buildWrongList');
+  eq('到期重练只含到期错题', B(false).length, 1);
+  eq('全部重练含所有错题', B(true).length, 2);
+
+  // 无到期时，到期重练应回落到全部错题
+  const R2 = boot({ storage: mkStorage(false) });
+  eq('无到期时回落到全部错题', R2('buildWrongList')(false).length, 2);
+
+  // 收藏筛选：只看收藏只返回 star 为真的题
+  const F = R('filters'); F.star = true;
+  eq('只看收藏仅返回收藏题', R('filtered')().length, 1);
+  F.star = false;
+  eq('取消收藏筛选返回全部', R('filtered')().length, 3);
+}
+
 /* ==================== 2. 客观题判分 ==================== */
 group('客观题判分');
 {
