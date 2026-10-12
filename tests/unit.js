@@ -54,6 +54,33 @@ group('题目解析');
   let threw = false;
   try { P('这不是JSON'); } catch (e) { threw = true; }
   ok('非法输入应当抛错', threw);
+
+  // 多分类格式 {"cats":[{"cat":"第一章","questions":[...]}]}
+  const cats = P(JSON.stringify({ cats: [
+    { cat: '第一章', questions: [{ type: 'single', stem: 'a', options: ['1', '2'], answer: 'A' }] },
+    { cat: '第二章', questions: [{ type: 'judge', stem: 'b', answer: 'T' }] }
+  ]}));
+  eq('多分类格式解析出 2 题', cats.length, 2);
+  eq('多分类题目带 _cat 标签', cats[1]._cat, '第二章');
+  ok('多分类首题归属正确分类', cats[0]._cat === '第一章');
+}
+
+/* ==================== 1b. 生成错误提示 ==================== */
+group('生成错误提示（genErrHint）');
+{
+  const R = boot({});
+  const H = R('genErrHint');
+
+  const netErr = new Error('Failed to fetch'); netErr.netFail = true;
+  ok('网络/CORS 失败给出代理提示', /本地代理|跨域|CORS/.test(H(netErr)));
+
+  const badParam = new Error('response_format unsupported'); badParam.badParam = true;
+  ok('JSON 模式不支持给出模型名提示', /模型名/.test(H(badParam)));
+
+  ok('401 提示 Key 无效', /Key/.test(H(new Error('HTTP 401 unauthorized'))));
+  ok('429 提示额度/频率', /额度|频率|限/.test(H(new Error('HTTP 429 too many requests'))));
+  ok('404 提示 Endpoint 路径', /Endpoint|chat\/completions|路径/.test(H(new Error('HTTP 404 not found'))));
+  ok('未知错误给兜底提示', /设置|Key|提示词|网络|模型/.test(H(new Error('something else'))));
 }
 
 /* ==================== 2. 客观题判分 ==================== */

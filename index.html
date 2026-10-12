@@ -131,6 +131,10 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
 .feedback.ok{background:var(--ok-soft);color:var(--ok);border:1px solid rgba(0,184,148,.2)}
 .feedback.err{background:var(--err-soft);color:var(--err);border:1px solid rgba(225,112,85,.2)}
 .feedback .ans{font-weight:700}
+/* 解析/生成就绪后的操作提示条 */
+.banner{display:flex;align-items:center;gap:8px;border-radius:var(--r-sm);padding:10px 13px;margin-bottom:12px;font-size:13px}
+.banner.ok{background:var(--ok-soft);color:var(--ok);border:1px solid rgba(0,184,148,.25)}
+.banner b{font-weight:700}
 .expl{margin-top:12px;padding:14px 16px;background:var(--surface-2);border-left:3px solid var(--brand-2);
   border-radius:0 var(--r-sm) var(--r-sm) 0;font-size:13.5px;line-height:1.7}
 .expl b{color:var(--brand)}
@@ -1120,6 +1124,19 @@ function buildCatsPrompt(srcs, opts) {
   ).join('\n\n');
 }
 
+// 根据错误类型给出针对性的排查提示（纯函数，便于单测）
+function genErrHint(err) {
+  const msg = (err && err.message) || '';
+  if (err && err.netFail) return '多半是浏览器跨域（CORS）被拦：运行项目里的 本地代理.py，'
+    + 'Endpoint 填 http://127.0.0.1:8787/v1/chat/completions；或改用「生成提示词」路线。';
+  if (err && err.badParam) return '该接口不支持 JSON 强制输出，已自动回退普通模式仍失败，'
+    + '通常是模型名填错或接口不兼容，请核对。';
+  if (/401|403/.test(msg)) return 'API Key 无效或没有权限，去设置里检查一遍。';
+  if (/429/.test(msg)) return '触发了频率限制或额度不足，稍等再试或换个模型。';
+  if (/404/.test(msg)) return 'Endpoint 路径不对，确认末尾是 /v1/chat/completions。';
+  return '请检查网络、模型名与 Key，必要时改用「生成提示词」路线。';
+}
+
 async function callOnce(url, cfg, prompt, useJsonMode) {
   const headers = { 'Content-Type': 'application/json' };
   if (cfg.key) headers['Authorization'] = 'Bearer ' + cfg.key;
@@ -1229,7 +1246,10 @@ $('#btn-gen').onclick = async () => {
   const opts = getGenOpts();
   const arch = $('#q-arch').value; // cat = 按分类归档 / cur = 全部并入当前题库
   const btn = $('#btn-gen');
-  btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 生成中…';
+  const btnPrompt = $('#btn-prompt');
+  const total = srcs.length;
+  btn.disabled = true; btnPrompt.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> 生成中… ' + total + ' 份资料';
   const got = [];
   try {
     // 按分类分批：同一分类的题目最后会进同一个题库
@@ -1243,12 +1263,23 @@ $('#btn-gen').onclick = async () => {
     for (const [cat, arr] of Array.from(groups.entries())) {
       for (let i = 0; i < arr.length; i++) {
         done++;
-        btn.innerHTML = '<span class="spin"></span> 生成中 ' + done + '/' + srcs.length + (cat ? '（' + cat + '）' : '');
+        const pct = Math.round(done / total * 100);
+        btn.innerHTML = '<span class="spin"></span> 生成中 ' + done + '/' + total
+          + '（' + pct + '%）' + (cat ? ' · ' + cat : '');
         const txt = await callAI(buildPrompt(arr[i], opts));
         const qs = parseQuestions(txt, cat);
         qs.forEach(q => { q.source = arr[i].name; q._cat = cat; });
         got.push(...qs);
       }
+    }
+    if (!got.length) {
+      modal('没生成出题目',
+        '<div class="feedback err">模型这次没返回有效题目。</div>' +
+        '<p style="margin-top:12px;font-size:13px;line-height:1.8">可以试试：<br>' +
+        '1. 调低题量或难度，让单次请求更稳<br>' +
+        '2. 检查资料里是否有足够文字内容<br>' +
+        '3. 改用「生成提示词」路线，把结果粘回来手动解析</p>', null, '知道了');
+      return;
     }
     pending = got;
     renderPending();
@@ -1257,11 +1288,10 @@ $('#btn-gen').onclick = async () => {
   } catch (err) {
     console.error(err);
     modal('生成失败', '<div class="feedback err">' + esc(err.message) + '</div>' +
-      '<p style="margin-top:12px;font-size:13px;line-height:1.8">常见原因：<br>' +
-      '1. 浏览器 CORS 限制 → 运行项目里的 <b>本地代理.py</b>，Endpoint 填 <b>http://127.0.0.1:8787/v1/chat/completions</b><br>' +
-      '2. API Key 无效或额度不足<br>3. 模型名填错（如 qwen-plus 写成 qwen-max）</p>', null, '知道了');
+      '<p style="margin-top:12px;font-size:13px;line-height:1.8">' + esc(genErrHint(err)) + '</p>', null, '知道了');
+  } finally {
+    btn.disabled = false; btnPrompt.disabled = false; btn.textContent = '✨ 一键生成题目';
   }
-  btn.disabled = false; btn.textContent = '✨ 一键生成题目';
 };
 
 function getGenOpts() {
@@ -1282,7 +1312,11 @@ $('#btn-parse').onclick = () => {
     pending = parseQuestions(raw, defCat);
     renderPending();
     toast('解析出 ' + pending.length + ' 道题');
-  } catch (e) { $('#parse-out').innerHTML = '<div class="feedback err">' + esc(e.message) + '</div>'; }
+  } catch (e) {
+    $('#parse-out').innerHTML = '<div class="feedback err">解析失败：' + esc(e.message) + '</div>'
+      + '<p style="margin-top:10px;font-size:12.5px;color:var(--muted)">小提示：确认是纯 JSON（可带 {"questions":[...]} 或多分类 {"cats":[...]}），'
+      + '去掉前后多余的说明文字；若仍失败，可让 AI 重新生成。</p>';
+  }
 };
 
 // 把待入库题目按分类分别写入对应题库
@@ -1319,7 +1353,8 @@ $('#btn-add').onclick = () => {
 
 function renderPending() {
   const cats = Array.from(new Set(pending.map(q => q._cat || '')));
-  let h = '<h3 style="font-size:14px">预览（' + pending.length + ' 题' +
+  let h = '<div class="banner ok">✅ 已就绪 <b>' + pending.length + '</b> 题，确认无误后点「确认加入题库」</div>';
+  h += '<h3 style="font-size:14px">预览（' + pending.length + ' 题' +
     (cats.filter(Boolean).length ? ' · ' + cats.filter(Boolean).map(c => '📁 ' + esc(c)).join(' / ') : '') + '）</h3>';
   if (cats.length > 1) {
     cats.forEach(c => {
