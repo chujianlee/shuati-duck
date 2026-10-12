@@ -171,6 +171,19 @@ group('艾宾浩斯遗忘曲线');
 
   q = mk(); rec(q, true);
   ok('首次答对不进错题本', q.wrong === null);
+
+  // 简答题：提交时不应计数，只在自评时计一次，且重复自评要忽略
+  R('S.banks[0].questions = [normQ({type:"essay",stem:"q",answer:"a"})]');
+  R('P = { list: S.banks[0].questions, idx: 0, ok: 0, no: 0, answered: false, review: false, picked: null, selfDone: false }');
+  const e = R('S.banks[0].questions[0]');
+  R('submit()');
+  eq('简答题提交后 seen 不增加', e.st.seen, 0);
+  ok('首次自评生效', R('selfAssess')(e, true) === true);
+  eq('自评后 seen=1', e.st.seen, 1);
+  eq('自评后 ok=1', e.st.ok, 1);
+  ok('重复自评被忽略', R('selfAssess')(e, true) === false);
+  eq('重复点击后 seen 仍为 1', e.st.seen, 1);
+  eq('重复点击后 ok 仍为 1', e.st.ok, 1);
 }
 
 /* ==================== 5. 练习列表构建 ==================== */

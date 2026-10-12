@@ -1689,7 +1689,7 @@ $('#btn-wipe').onclick = () => modal('清空所有数据',
   }, '确认清空');
 
 /* ==================== 练习引擎 ==================== */
-let P = { list: [], idx: 0, ok: 0, no: 0, answered: false, review: false, picked: null };
+let P = { list: [], idx: 0, ok: 0, no: 0, answered: false, review: false, picked: null, selfDone: false };
 
 function buildList(cfg) {
   let qs;
@@ -1712,7 +1712,7 @@ $('#btn-start').onclick = () => {
     type: $('#p-type').value, limit: +$('#p-limit').value || 0
   });
   if (!qs.length) return toast('这个条件下没有可刷的题，换个筛选试试');
-  P = { list: qs, idx: 0, ok: 0, no: 0, answered: false, review: false, picked: null };
+  P = { list: qs, idx: 0, ok: 0, no: 0, answered: false, review: false, picked: null, selfDone: false };
   $('#p-setup').style.display = 'none';
   $('#p-run').style.display = '';
   renderQ();
@@ -1819,9 +1819,10 @@ function submit() {
     res = gradeBlank(q, inputs);
     P.picked = inputs;
   } else if (q.type === 'essay') {
+    // 简答题不在这里计数：交给 selfAssess() 在用户自评时统一 record()，
+    // 否则 seen 会被加两次（这里一次 + record() 里一次）。
     P.answered = true;
     showEssayReview(q);
-    q.st.seen++; save();
     return;
   } else {
     res = gradeChoice(q, P.picked);
@@ -1848,12 +1849,23 @@ function showEssayReview(q) {
     '<div class="row" style="margin-top:12px"><span class="muted" style="font-size:12.5px">自评：</span>' +
       '<button class="btn primary sm" data-self="1">😎 会了</button>' +
       '<button class="btn sm danger" data-self="0">😵 还要练</button></div>';
-  $$('#fb-slot [data-self]').forEach(b => b.onclick = () => {
-    record(q, b.dataset.self === '1');
+  const btns = $$('#fb-slot [data-self]');
+  btns.forEach(b => b.onclick = () => {
+    if (!selfAssess(q, b.dataset.self === '1')) return; // 已评过，忽略重复点击
+    btns.forEach(x => (x.disabled = true));              // 评完禁用，避免脏数据
     $('#p-ok').textContent = '✓ ' + P.ok;
     $('#p-no').textContent = '✗ ' + P.no;
     toast(b.dataset.self === '1' ? '👍 记下了' : '📌 已加入错题本');
   });
+}
+
+// 简答题自评。幂等：同一题重复调用只会计数一次，
+// 防止用户连点按钮导致 ok/no/错题本被灌水。
+function selfAssess(q, isOk) {
+  if (P.selfDone) return false;
+  P.selfDone = true;
+  record(q, isOk);
+  return true;
 }
 
 function gradeChoice(q, picked) {
@@ -1924,7 +1936,7 @@ function record(q, ok) {
 function next() {
   P.idx++;
   if (P.idx >= P.list.length) return finishPractice();
-  P.answered = false; P.picked = null; renderQ();
+  P.answered = false; P.picked = null; P.selfDone = false; renderQ();
 }
 function finishPractice() {
   $('#p-run').style.display = 'none';
@@ -1985,7 +1997,7 @@ $('#btn-review').onclick = () => {
   const qs = shuffle(dueQs());
   if (!qs.length) return toast('今天没有到期要复习的错题');
   go('practice'); // 会重置到设置页并隐藏 p-run / p-done
-  P = { list: qs, idx: 0, ok: 0, no: 0, answered: false, review: true, picked: null };
+  P = { list: qs, idx: 0, ok: 0, no: 0, answered: false, review: true, picked: null, selfDone: false };
   $('#p-setup').style.display = 'none';
   $('#p-run').style.display = '';
   renderQ();
