@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>刷题鸭 · 学习文档</title>
+<style>
+  :root{
+    --brand:#6c5ce7;--brand-2:#a29bfe;--brand-soft:#efedff;
+    --grad:linear-gradient(135deg,#6c5ce7,#a29bfe);
+    --ok:#00b894;--err:#e17055;--warn:#f0932b;
+    --bg:#f6f7fb;--surface:#fff;--text:#1f2330;--muted:#7b8094;
+    --border:#ececf3;--r:16px;--sh:0 10px 30px rgba(40,40,80,.08);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    background:var(--bg);color:var(--text);line-height:1.75;font-size:15px}
+  .wrap{max-width:880px;margin:0 auto;padding:34px 20px 80px}
+  header{background:var(--grad);color:#fff;border-radius:22px;padding:34px 30px;box-shadow:var(--sh);margin-bottom:26px}
+  header h1{margin:0 0 6px;font-size:30px}
+  header p{margin:0;opacity:.92}
+  .badge{display:inline-block;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);
+    padding:3px 11px;border-radius:99px;font-size:12.5px;margin-top:12px}
+  h2{margin:34px 0 10px;font-size:21px;display:flex;align-items:center;gap:10px}
+  h2::before{content:"";width:8px;height:22px;background:var(--grad);border-radius:6px;display:inline-block}
+  h3{margin:20px 0 6px;font-size:16.5px;color:var(--brand)}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+    padding:18px 20px;box-shadow:var(--sh);margin:14px 0}
+  .steps{counter-reset:s;display:flex;flex-direction:column;gap:12px}
+  .step{counter-increment:s;display:flex;gap:14px;align-items:flex-start}
+  .step::before{content:counter(s);flex:none;width:30px;height:30px;border-radius:50%;
+    background:var(--brand-soft);color:var(--brand);font-weight:700;display:grid;place-items:center}
+  .step b{color:var(--text)}
+  code{background:var(--brand-soft);color:var(--brand);padding:2px 7px;border-radius:6px;font-size:13px;
+    font-family:"SFMono-Regular",Consolas,monospace}
+  pre{background:#23263a;color:#e6e8f5;padding:14px 16px;border-radius:12px;overflow:auto;font-size:13px;line-height:1.6}
+  pre .k{color:#a29bfe}.pre .c{color:#8a90a8}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0}
+  th,td{border:1px solid var(--border);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--brand-soft);color:var(--brand)}
+  .tip{background:#fef4e6;border:1px solid #fde7c8;color:#9a6a17;border-radius:12px;padding:12px 14px;font-size:13.5px}
+  .ok{background:#e6f9f4;border:1px solid #c7efe4;color:#0a7d63;border-radius:12px;padding:12px 14px;font-size:13.5px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .pill{display:inline-block;background:var(--brand-soft);color:var(--brand);border-radius:8px;padding:2px 9px;font-size:12.5px;margin:2px 4px 2px 0}
+  ul{margin:8px 0;padding-left:20px}
+  li{margin:4px 0}
+  .foot{margin-top:40px;color:var(--muted);font-size:12.5px;text-align:center}
+  @media(max-width:620px){.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>🦆 刷题鸭 · 学习文档</h1>
+  <p>本地单文件刷题工具：导入资料 → AI 出题 → 按遗忘曲线刷错题。双击即用，数据不出本机。</p>
+  <span class="badge">版本：单文件 index.html</span>
+  <span class="badge">数据：浏览器 localStorage</span>
+</header>
+
+<h2>一、三步上手</h2>
+<div class="card steps">
+  <div class="step"><div><b>导入资料</b><br>把 PDF / PPT / DOCX / 文件夹拖进「导入 &amp; 出题」，按子文件夹自动分好类（每个分类一个题库）。</div></div>
+  <div class="step"><div><b>生成题目</b><br>勾选资料 → 设题量/难度/题型 → 要么「一键生成」（填了 Key），要么「生成提示词」复制到 AI 网页版再把 JSON 粘回来。</div></div>
+  <div class="step"><div><b>开始刷题</b><br>进「开始练习」选范围与顺序开刷；答错的题自动进错题本，按 1/2/4/7/15/30 天间隔提醒重练。</div></div>
+</div>
+
+<h2>二、两种出题方式</h2>
+<div class="grid2">
+  <div class="card">
+    <h3>① 一键生成（需 API Key）</h3>
+    <p>在设置里填好 DeepSeek 的 Key（DeepSeek 原生支持跨域，<b>不用跑本地代理</b>）。勾资料 → 点「✨ 一键生成题目」，进度条带百分比，结束在预览区「确认加入题库」。</p>
+    <p class="tip">没 Key 也能用：走下面②的提示词路线，效果一样。</p>
+  </div>
+  <div class="card">
+    <h3>② 生成提示词 + 粘贴</h3>
+    <p>点「📋 生成提示词并复制」→ 粘到通义千问 / DeepSeek 网页版 → 把返回的 JSON 粘进「粘贴 AI 返回的 JSON」→「解析预览」→「确认加入题库」。</p>
+    <p class="ok">解析成功会显示「✅ 已就绪 N 题」绿色提示条；失败会告诉你是 JSON 格式问题。</p>
+  </div>
+</div>
+
+<h2>三、题型与答案格式速查</h2>
+<p>这一节是给“想自己写/改 JSON”或配合 <b>shuati-duck 出题技能</b> 用的人看的。刷题鸭接受两种 JSON 外形：</p>
+<pre><span class="k">单题库</span>：
+{ "questions": [ { "type":"single","stem":"...","options":["A","B","C","D"],"answer":"B" } ] }
+
+<span class="k">多分类</span>（每个分类 → 一个题库）：
+{ "cats": [ { "cat":"第一章","questions":[ ... ] }, { "cat":"第二章","questions":[ ... ] } ] }</pre>
+
+<table>
+  <tr><th>题型 type</th><th>options</th><th>answer 写法</th><th>示例</th></tr>
+  <tr><td>single 单选</td><td>需，A–F</td><td>单个大写字母</td><td><code>"B"</code></td></tr>
+  <tr><td>multiple 多选</td><td>需，A–F</td><td>大写字母数组</td><td><code>["A","C"]</code></td></tr>
+  <tr><td>judge 判断</td><td>不需要</td><td><code>"T"</code> / <code>"F"</code></td><td><code>"T"</code></td></tr>
+  <tr><td>blank 填空</td><td>不需要</td><td>字符串数组，每空一个</td><td><code>["北京","1949"]</code></td></tr>
+  <tr><td>essay 简答</td><td>不需要</td><td>参考答案字符串</td><td><code>"先求导再代入"</code></td></tr>
+</table>
+
+<div class="tip">
+  <b>填空题的 <code>/</code> 坑：</b>一个空多种可接受答案用 <code>/</code> 分隔，例如 <code>["北京/北京市","红/红色"]</code>。
+  但 <code>1/2</code>（分数）、<code>2024/10/12</code>（日期）是<b>单个答案</b>，<b>不要拆开</b>，直接写成一个串。
+</div>
+<p class="ok">选项不用带 <code>A.</code> 前缀；<code>difficulty</code> 1–5（缺省 3）；<code>tags</code> 是章节标签数组；<code>explanation</code> 建议填，复习时有解析。</p>
+
+<h2>四、分类、归集与筛选</h2>
+<ul>
+  <li><b>自动分类</b>：导入整个文件夹时，按一级子目录名自动拆成分类，每个分类一个题库，可整类一起刷。</li>
+  <li><b>批量归集</b>：题库管理页点「🔲 批量归集」→ 勾选多道题 → 选目标题库/分类 → 一键移动（去重、不丢题）。</li>
+  <li><b>完成情况总览</b>：分类栏下方显示每个分类的题库数 / 题数 / 待补答案数，一眼看清哪里还空着。</li>
+  <li><b>筛选</b>：搜索框、题型、<code>⭐ 只看收藏</code>、<code>只看待补答案</code>，任意生效时出现「✕ 清除筛选」。</li>
+</ul>
+
+<h2>五、错题本与遗忘曲线</h2>
+<div class="card">
+  <p>答错的题自动进错题本，按艾宾浩斯间隔 <span class="pill">1天</span><span class="pill">2天</span><span class="pill">4天</span><span class="pill">7天</span><span class="pill">15天</span><span class="pill">30天</span> 安排重练。</p>
+  <ul>
+    <li><b>开始重练</b>：优先练「今日到期」的错题；若今天没到期，自动回落到全部错题，不会无题可练。</li>
+    <li><b>重练全部错题</b>：错题本页点「重练全部错题」一次性过一遍。</li>
+    <li>答对 → 间隔顺延；答错 → 重置；到达最高级后视为「已掌握」移出错题本。</li>
+  </ul>
+</div>
+
+<h2>六、收藏与练习体验</h2>
+<ul>
+  <li><b>收藏</b>：练习时题目上方点「☆ 收藏」，之后在题库页用「⭐ 只看收藏」单独筛出来。</li>
+  <li><b>过渡动画</b>：切下一题有平滑入场动画；键盘 <code>A–D</code> 选选项、<code>回车</code> 提交/下一题（输入框聚焦时不会误触）。</li>
+  <li><b>跳过</b>：点「跳过」也算刷过（计入今日刷题数），但不算对错、不进错题本。</li>
+</ul>
+
+<h2>七、常见问题</h2>
+<div class="card">
+  <p><b>Q：双击 HTML 提示跨域 / 生成失败？</b><br>
+  A：用 DeepSeek 时浏览器可直连，无需代理。若换其他厂商（如通义千问 DashScope 通常不开 CORS），运行项目里的 <code>本地代理.py</code>，并把 Endpoint 填 <code>http://127.0.0.1:8787/v1/chat/completions</code>。</p>
+  <p><b>Q：扫描件 / 图片型 PDF 取不到字？</b><br>
+  A：纯图片扫描件无法 OCR 取字，需先转成可复制文字，或用文字版 PDF / PPT。</p>
+  <p><b>Q：数据会丢吗？</b><br>
+  A：数据存浏览器 localStorage，清缓存/换电脑会丢。重要时务必用「导出备份」存一份 JSON，新环境「恢复备份」即可。</p>
+  <p><b>Q：第一题就弹 Key 配置？</b><br>
+  A：首次打开会自动弹引导，粘入 Key 即写入本地 <code>apikey.local.js</code>（不进 Git）。随时可在设置页「🔑 粘贴 Key」重配。</p>
+</div>
+
+<h2>八、配合 shuati-duck 出题技能</h2>
+<p>在 WorkBuddy 里加载 <b>shuati-duck</b> 技能后，把笔记 / 资料文本丢给 AI，说「按第一章、第二章分类出 20 道题」，技能会：</p>
+<ul>
+  <li>按上面的 schema 生成题目，直接兼容刷题鸭导入；</li>
+  <li>用内置 <code>validate_questions.py</code> 自校验格式，确保零手工修正；</li>
+  <li>多分类时一次出整套（<code>cats</code> 格式），不用逐章反复。</li>
+</ul>
+<p>拿到 JSON 后：导入 &amp; 出题 → 粘贴 JSON → 解析预览 → 确认加入题库，即可开刷。</p>
+
+<div class="foot">刷题鸭 · 本地优先 · 数据不出本机&nbsp;|&nbsp;本学习文档可离线双击查看</div>
+</div>
+</body>
+</html>

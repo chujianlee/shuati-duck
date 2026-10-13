@@ -324,11 +324,13 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
           <button class="btn sm danger" id="bank-del">🗑 删除</button>
           <div class="grow"></div>
           <button class="btn sm" id="btn-manual">＋ 手动加题</button>
+          <button class="btn sm" id="btn-import-bank">⬆ 导入题库</button>
           <button class="btn sm" id="btn-export-docx">⬇ Word</button>
           <button class="btn sm" id="btn-export-quiz">⬇ 默写版 Word</button>
           <button class="btn sm" id="btn-export-json">⬇ JSON</button>
           <button class="btn sm" id="btn-export-csv">⬇ CSV</button>
         </div>
+        <input type="file" id="import-bank-file" accept=".json,.csv,.txt" style="display:none" />
         <div class="row" id="cat-bar" style="margin-top:12px"></div>
         <div id="cat-overview"></div>
         <div class="row" style="margin-top:12px">
@@ -1935,6 +1937,178 @@ $('#btn-wipe').onclick = () => modal('清空所有数据',
     S.banks.push(makeBank('示例题库', demoQuestions()));
     S.activeBank = S.banks[0].id; save(); refreshBankUI(); toast('已清空');
   }, '确认清空');
+
+/* ==================== 导入他人题库（JSON / CSV 合并去重） ==================== */
+
+// 题干指纹：判断重复题（去所有空白 + 转小写）
+function stemKey(s) { return String(s == null ? '' : s).replace(/\s+/g, '').toLowerCase(); }
+
+// 最小状态机 CSV 解析：支持引号包裹、"" 转义、BOM、CRLF/LF
+function parseCsvRows(text) {
+  const src = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (q) {
+      if (c === '"') { if (src[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  row.push(cell); rows.push(row);
+  return rows.filter(r => r.some(x => String(x).trim() !== ''));
+}
+
+// CSV（自家导出格式：type,stem,options,answer,explanation,tags,difficulty）→ 题目数组
+function csvToQuestions(text) {
+  const rows = parseCsvRows(text);
+  if (rows.length < 2) return [];
+  const head = rows[0].map(h => String(h).trim().toLowerCase());
+  const col = n => head.indexOf(n);
+  const iT = col('type'), iS = col('stem'), iO = col('options'),
+    iA = col('answer'), iE = col('explanation'), iG = col('tags'), iD = col('difficulty');
+  if (iS < 0) throw new Error('CSV 缺少 stem（题干）列');
+  const out = [];
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r];
+    const stem = String(row[iS] == null ? '' : row[iS]).trim();
+    if (!stem) continue;
+    const type = row[iT] != null && String(row[iT]).trim() ? String(row[iT]).trim() : 'single';
+    const rawAns = row[iA] == null ? '' : String(row[iA]);
+    // 数组型答案（多选/填空）在导出时用 | 分隔；空格内的多种写法用 / 分隔，不能动
+    const split = (type === 'multiple' || type === 'blank');
+    const answer = split ? rawAns.split('|').map(s => s.trim()).filter(Boolean) : rawAns.trim();
+    out.push(normQ({
+      type: type, stem: stem,
+      options: iO >= 0 ? String(row[iO] || '').split('|').map(s => s.trim()).filter(Boolean) : [],
+      answer: answer,
+      explanation: iE >= 0 ? String(row[iE] || '') : '',
+      tags: iG >= 0 ? String(row[iG] || '').split('|').map(s => s.trim()).filter(Boolean) : [],
+      difficulty: iD >= 0 ? (+String(row[iD]).trim() || 3) : 3
+    }));
+  }
+  return out;
+}
+
+// 从任意 JSON 结构取题目：{name,cat,questions} / {questions} / {cats:[…]} / 顶层数组
+function extractQuestions(data) {
+  if (Array.isArray(data)) return { name: '', cat: '', questions: data.map(q => normQ(q)).filter(q => q.stem) };
+  if (!data || typeof data !== 'object') throw new Error('文件内容不是有效的题库数据');
+  const name = String(data.name || '').trim(), cat = String(data.cat || '').trim();
+  if (Array.isArray(data.cats) && data.cats.length) {
+    const out = [];
+    data.cats.forEach(c => {
+      const cn = String((c && (c.cat || c.category || c.name)) || '').trim();
+      ((c && c.questions) || []).forEach(q => {
+        const nq = normQ(q);
+        if (cn) nq._cat = cn;
+        out.push(nq);
+      });
+    });
+    return { name: name, cat: cat, questions: out.filter(q => q.stem) };
+  }
+  const arr = data.questions || data.data;
+  if (!Array.isArray(arr)) throw new Error('JSON 里没找到题目数组');
+  return { name: name, cat: cat, questions: arr.map(q => normQ(q)).filter(q => q.stem) };
+}
+
+// 按题干去重：返回 { add, skip }
+function dedupByStem(qs, existing) {
+  const seen = new Set((existing || []).map(q => stemKey(q.stem)));
+  const add = [], skip = [];
+  (qs || []).forEach(q => {
+    const k = stemKey(q.stem);
+    if (!k || seen.has(k)) { skip.push(q); return; }
+    seen.add(k); add.push(q);
+  });
+  return { add: add, skip: skip };
+}
+
+// 入口：文件名 + 文本 → { name, cat, questions }
+function parseBankFile(fname, text) {
+  const raw = String(text || '').trim();
+  if (!raw) throw new Error('文件内容为空');
+  const tryCsv = () => {
+    const qs = csvToQuestions(raw);
+    if (!qs.length) throw new Error('没解析出题目');
+    return { name: String(fname || '').replace(/\.(csv|txt|json)$/i, ''), cat: '', questions: qs };
+  };
+  if (/\.csv$/i.test(String(fname || ''))) return tryCsv();
+  try {
+    const s = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+    return extractQuestions(JSON.parse(s));
+  } catch (e) {
+    return tryCsv(); // 有人把 CSV 存成 .txt / .json，退回按 CSV 解析
+  }
+}
+
+$('#btn-import-bank').onclick = () => $('#import-bank-file').click();
+$('#import-bank-file').onchange = async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  let pack;
+  try { pack = parseBankFile(f.name, await f.text()); }
+  catch (err) { return toast('解析失败：' + err.message, 'long'); }
+  if (!pack.questions.length) return toast('这个文件里没解析出题目');
+  openImportModal(pack, f.name);
+};
+
+function openImportModal(pack, fname) {
+  const defName = pack.name || String(fname || '').replace(/\.(json|csv|txt)$/i, '') || '导入的题库';
+  const opts = S.banks.map(b => '<option value="' + b.id + '">' + esc(b.name) +
+    (b.cat ? '（📁 ' + esc(b.cat) + '）' : '') + '</option>').join('');
+  modal('导入题库（' + pack.questions.length + ' 题）',
+    '<p style="font-size:13px;color:var(--muted);margin-bottom:12px">从「' + esc(fname) +
+      '」解析出 <b>' + pack.questions.length + '</b> 道题。</p>' +
+    '<label class="fld">导入方式</label><select id="im-mode">' +
+      '<option value="new">新建题库（' + esc(defName) + '）</option>' +
+      '<option value="exist">合并到已有题库</option></select>' +
+    '<div style="margin-top:10px"><label class="fld">目标题库（选「合并到已有」时生效）</label>' +
+      '<select id="im-bank">' + opts + '</select></div>' +
+    '<label class="chip" style="margin-top:12px;display:inline-flex">' +
+      '<input type="checkbox" id="im-dedup" checked /> 跳过与现有题库重复的题（按题干）</label>',
+    () => {
+      const mode = $('#im-mode').value;
+      const dedup = $('#im-dedup').checked;
+      let add = pack.questions, skipped = 0;
+      if (dedup) { const r = dedupByStem(pack.questions, allQ()); add = r.add; skipped = r.skip.length; }
+      if (!add.length) { toast('全是重复题，没有导入'); return false; }
+
+      const buckets = new Map();
+      if (mode === 'new') {
+        const hasCat = add.some(q => q._cat);
+        if (hasCat) {
+          // 带分类的题库：按分类分别落地（复用 ensureCatBank，同名分类合并）
+          add.forEach(q => {
+            const c = q._cat || defName;
+            if (!buckets.has(c)) buckets.set(c, { b: ensureCatBank(c), qs: [] });
+            buckets.get(c).qs.push(q);
+          });
+        } else {
+          const nb = makeBank(pack.name || defName, [], pack.cat || '');
+          S.banks.push(nb);
+          buckets.set('__one', { b: nb, qs: add });
+        }
+      } else {
+        const t = S.banks.find(b => b.id === $('#im-bank').value) || bank();
+        buckets.set('__one', { b: t, qs: add });
+      }
+      const names = [];
+      buckets.forEach(o => {
+        o.qs.forEach(q => delete q._cat);
+        o.b.questions.push(...o.qs);
+        names.push(o.b.name + '（' + o.qs.length + ' 题）');
+      });
+      S.activeBank = Array.from(buckets.values())[0].b.id;
+      filters.cat = '';
+      save(); refreshBankUI();
+      toast('导入 ' + add.length + ' 题到：' + names.join('、') +
+        (skipped ? '　· 跳过重复 ' + skipped + ' 题' : ''), 'long');
+    }, '导入');
+}
 
 /* ==================== 练习引擎 ==================== */
 let P = { list: [], idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null, selfDone: false };

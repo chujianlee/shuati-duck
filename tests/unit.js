@@ -150,6 +150,65 @@ group('练习体验·收藏与错题重练');
   eq('取消收藏筛选返回全部', R('filtered')().length, 3);
 }
 
+/* ==================== 1e. 导入他人题库 ==================== */
+group('导入他人题库（JSON / CSV 合并去重）');
+{
+  const R = boot({});
+  const parseCsvRows = R('parseCsvRows');
+  const csvToQuestions = R('csvToQuestions');
+  const extractQuestions = R('extractQuestions');
+  const dedupByStem = R('dedupByStem');
+  const parseBankFile = R('parseBankFile');
+
+  // CSV 基础解析（引号包裹、逗号、BOM、CRLF）
+  eq('CSV 行数（含表头）', parseCsvRows('a,b\n1,2\n').length, 2);
+  eq('引号内的逗号不被切分', parseCsvRows('a\n"含,逗号"\n')[1][0], '含,逗号');
+  eq('BOM 与 CRLF 被容忍', parseCsvRows('\ufeffa\r\n1\r\n')[0][0], 'a');
+
+  // CSV → 题目（自家导出格式）
+  const csv = 'type,stem,options,answer,explanation,tags,difficulty\n'
+    + 'single,"1+1=?","1|2|3|4","B","算术","数学|基础",1\n'
+    + 'multiple,"选质数","2|4|5","A|C","","数学",2\n'
+    + 'blank,"中国的首都是______","","北京","","地理",1\n'
+    + 'judge,"地球是圆的","","T","","",1\n';
+  const qs = csvToQuestions(csv);
+  eq('CSV 解析出 4 题', qs.length, 4);
+  eq('单选答案为单个字母', qs[0].answer, 'B');
+  ok('多选答案为数组', Array.isArray(qs[1].answer) && qs[1].answer.join('') === 'AC');
+  ok('填空答案为数组', Array.isArray(qs[2].answer) && qs[2].answer[0] === '北京');
+  eq('判断题答案为 T', qs[3].answer, 'T');
+  eq('选项按 | 拆开', qs[0].options.length, 4);
+  eq('标签按 | 拆开', qs[0].tags.length, 2);
+
+  // JSON：自家导出格式 { name, cat, questions }
+  const j = extractQuestions({ name: '他人题库', cat: '第一章', questions: [
+    { type: 'single', stem: 'a', options: ['1', '2'], answer: 'A' }
+  ]});
+  eq('导出格式 JSON 取到 1 题', j.questions.length, 1);
+  eq('保留题库名', j.name, '他人题库');
+
+  // JSON：多分类 cats 格式
+  const c = extractQuestions({ cats: [
+    { cat: '第一章', questions: [{ type: 'judge', stem: 'x', answer: 'T' }] }
+  ]});
+  eq('cats 格式取到 1 题', c.questions.length, 1);
+  eq('cats 格式打上 _cat', c.questions[0]._cat, '第一章');
+
+  // 按题干去重（忽略空白与大小写）
+  const existing = [{ stem: '1+1=?' }, { stem: ' 地球 是圆的 ' }];
+  const d = dedupByStem([{ stem: '1+1=?' }, { stem: '新题' }, { stem: '地球是圆的' }], existing);
+  eq('去重后新增 1 题', d.add.length, 1);
+  eq('去重后跳过 2 题', d.skip.length, 2);
+  eq('新增的是那道新题', d.add[0].stem, '新题');
+
+  // 入口按扩展名分流
+  eq('扩展名 .csv 走 CSV 解析', parseBankFile('x.csv', csv).questions.length, 4);
+  eq('扩展名 .json 走 JSON 解析',
+     parseBankFile('x.json', JSON.stringify({ questions: [
+       { type: 'single', stem: 'z', options: ['1'], answer: 'A' }
+     ]})).questions.length, 1);
+}
+
 /* ==================== 2. 客观题判分 ==================== */
 group('客观题判分');
 {
