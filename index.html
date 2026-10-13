@@ -393,6 +393,8 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
           <span class="chip ok" id="p-ok">✓ 0</span>
           <span class="chip err" id="p-no">✗ 0</span>
           <button class="btn sm star" id="btn-star" title="收藏本题">☆ 收藏</button>
+          <button class="btn sm" id="btn-prev" title="上一题（←）">← 上一题</button>
+          <select id="p-jump" style="width:auto;min-width:104px" title="跳到某一题"></select>
           <div class="grow"></div>
           <button class="btn sm ghost" id="btn-quit">结束</button>
         </div>
@@ -2111,7 +2113,7 @@ function openImportModal(pack, fname) {
 }
 
 /* ==================== 练习引擎 ==================== */
-let P = { list: [], idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null, selfDone: false };
+let P = { list: [], idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null, selfDone: false, results: {} };
 
 function buildList(cfg) {
   let qs;
@@ -2134,10 +2136,11 @@ $('#btn-start').onclick = () => {
     type: $('#p-type').value, limit: +$('#p-limit').value || 0
   });
   if (!qs.length) return toast('这个条件下没有可刷的题，换个筛选试试');
-  P = { list: qs, idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null, selfDone: false };
+  P = { list: qs, idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null, selfDone: false, results: {} };
   $('#p-setup').style.display = 'none';
   $('#p-run').style.display = '';
   renderQ();
+  syncJump();
 };
 $('#btn-quit').onclick = finishPractice;
 $('#btn-skip').onclick = () => { if (!P.answered) skipQ(); next(); };
@@ -2179,6 +2182,8 @@ document.addEventListener('keydown', e => {
   const q = P.list[P.idx]; if (!q) return;
   const k = String((e && e.key) || '');
   if (k === 'Enter') { e.preventDefault(); $('#btn-next').click(); return; }
+  if (k === 'ArrowLeft') { e.preventDefault(); prevQ(); return; }
+  if (k === 'ArrowRight') { e.preventDefault(); $('#btn-next').click(); return; }
   if (P.answered) return;
   const up = k.toUpperCase();
   if (!['A', 'B', 'C', 'D'].includes(up)) return;
@@ -2287,26 +2292,40 @@ function submit() {
   }
   P.answered = true;
   record(q, res.ok);
+  // 记下本题结果：回看（上一题 / 跳题）时靠它复现反馈，且不会重复计数
+  P.results[P.idx] = { picked: P.picked, ok: res.ok, detail: res.detail || '' };
   renderQ(); // 锁定选项 / 回填已填答案 / 更新按钮文案
+  $('#fb-slot').innerHTML = objFeedbackHTML(q, res);
+  $('#p-ok').textContent = '✓ ' + P.ok;
+  $('#p-no').textContent = '✗ ' + P.no;
+  syncJump();
+}
+
+// 客观题反馈（答对/答错 + 正确答案 + 解析），回看已答题目时复用
+function objFeedbackHTML(q, res) {
   const rightTxt = fmtAnswer(q);
-  $('#fb-slot').innerHTML =
-    '<div class="feedback ' + (res.ok ? 'ok' : 'err') + '">' +
+  return '<div class="feedback ' + (res.ok ? 'ok' : 'err') + '">' +
       (res.ok ? '✅ 答对了！' : '❌ 答错了') +
       '　正确答案：<span class="ans">' + nl2br(rightTxt) + '</span>' +
       (res.detail ? '<div style="margin-top:4px;font-size:12.5px">' + esc(res.detail) + '</div>' : '') +
     '</div>' +
     (q.explanation ? '<div class="expl"><b>解析：</b>' + nl2br(q.explanation) + '</div>' : '');
-  $('#p-ok').textContent = '✓ ' + P.ok;
-  $('#p-no').textContent = '✗ ' + P.no;
 }
 
 function showEssayReview(q) {
+  const done = !!P.selfDone;
+  const r = P.results[P.idx];
   $('#fb-slot').innerHTML =
     '<div class="expl"><b>参考答案：</b>' + nl2br(q.answer || '（暂无，可在题库管理里补充）') + '</div>' +
     (q.explanation ? '<div class="expl"><b>评分要点：</b>' + nl2br(q.explanation) + '</div>' : '') +
-    '<div class="row" style="margin-top:12px"><span class="muted" style="font-size:12.5px">自评：</span>' +
-      '<button class="btn primary sm" data-self="1">😎 会了</button>' +
-      '<button class="btn sm danger" data-self="0">😵 还要练</button></div>';
+    (done
+      // 回看已自评过的题：显示结论，不再给按钮，避免重复计数
+      ? '<div class="row" style="margin-top:12px"><span class="chip ' + (r && r.ok ? 'ok' : 'err') + '">' +
+          (r && r.ok ? '已自评：😎 会了' : '已自评：😵 还要练') + '</span></div>'
+      : '<div class="row" style="margin-top:12px"><span class="muted" style="font-size:12.5px">自评：</span>' +
+          '<button class="btn primary sm" data-self="1">😎 会了</button>' +
+          '<button class="btn sm danger" data-self="0">😵 还要练</button></div>');
+  if (done) return;
   const btns = $$('#fb-slot [data-self]');
   btns.forEach(b => b.onclick = () => {
     if (!selfAssess(q, b.dataset.self === '1')) return; // 已评过，忽略重复点击
@@ -2323,6 +2342,8 @@ function selfAssess(q, isOk) {
   if (P.selfDone) return false;
   P.selfDone = true;
   record(q, isOk);
+  P.results[P.idx] = { picked: P.picked, ok: isOk, essay: true };
+  syncJump();
   return true;
 }
 
@@ -2423,15 +2444,53 @@ function record(q, ok) {
   }
   save(); updateDue();
 }
+// 跳到第 i 题。已作答过的题从 P.results 复现状态：锁定选项、重放反馈，
+// 且不会再 record() 一次（seen / ok / 错题本都不会被重复灌水）。
+function gotoQ(i) {
+  if (i < 0 || i >= P.list.length) return;
+  P.idx = i;
+  const r = P.results[i];
+  P.answered = !!r;
+  P.picked = r ? r.picked : null;
+  P.selfDone = !!(r && r.essay);
+  renderQ();
+  if (r) {
+    const q = P.list[i];
+    if (r.essay) showEssayReview(q);
+    else $('#fb-slot').innerHTML = objFeedbackHTML(q, { ok: r.ok, detail: r.detail || '' });
+  }
+  syncJump();
+}
+function prevQ() {
+  if (P.idx <= 0) return toast('已经是第一题');
+  gotoQ(P.idx - 1);
+  playQAnim();
+}
 function next() {
-  P.idx++;
-  if (P.idx >= P.list.length) return finishPractice();
-  P.answered = false; P.picked = null; P.selfDone = false; renderQ();
-  // 重新触发题目入场过渡动画（移除 class → 强制回流 → 再加回）
+  if (P.idx + 1 >= P.list.length) return finishPractice();
+  gotoQ(P.idx + 1);
+  playQAnim();
+}
+// 重新触发题目入场过渡动画（移除 class → 强制回流 → 再加回）
+function playQAnim() {
   const card = $('#p-card');
   card.classList.remove('q-anim'); try { void card.offsetWidth; } catch (e) {}
   card.classList.add('q-anim');
 }
+// 题号跳转下拉：已答的题标 ✓ / ✗
+function syncJump() {
+  const sel = $('#p-jump');
+  if (!sel) return;
+  let h = '';
+  for (let i = 0; i < P.list.length; i++) {
+    const r = P.results[i];
+    h += '<option value="' + i + '"' + (i === P.idx ? ' selected' : '') + '>第 ' + (i + 1) + ' 题' +
+      (r ? (r.ok ? ' ✓' : ' ✗') : '') + '</option>';
+  }
+  sel.innerHTML = h;
+}
+$('#btn-prev').onclick = prevQ;
+$('#p-jump').onchange = e => { gotoQ(+e.target.value); playQAnim(); };
 function finishPractice() {
   $('#p-run').style.display = 'none';
   $('#p-setup').style.display = '';
@@ -2500,10 +2559,11 @@ function startWrongPractice(all) {
   const qs = shuffle(buildWrongList(all));
   if (!qs.length) return toast('错题本是空的，先去刷点题');
   go('practice'); // 会重置到设置页并隐藏 p-run / p-done
-  P = { list: qs, idx: 0, ok: 0, no: 0, answered: false, review: true, picked: null, selfDone: false };
+  P = { list: qs, idx: 0, ok: 0, no: 0, answered: false, review: true, picked: null, selfDone: false, results: {} };
   $('#p-setup').style.display = 'none';
   $('#p-run').style.display = '';
   renderQ();
+  syncJump();
 }
 $('#btn-review').onclick = () => startWrongPractice(false);
 $('#btn-review-all').onclick = () => startWrongPractice(true);

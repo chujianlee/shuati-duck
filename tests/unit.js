@@ -209,6 +209,42 @@ group('导入他人题库（JSON / CSV 合并去重）');
      ]})).questions.length, 1);
 }
 
+/* ==================== 1f. 练习导航：上一题 / 跳转 ==================== */
+group('练习导航（回看已答题不重复计数）');
+{
+  const R = boot({ storage: { [LS_KEY]: JSON.stringify({
+    banks: [{ id: 'b1', name: '库', cat: '', questions: [
+      { id: 'q1', type: 'single', stem: '1+1', options: ['1', '2'], answer: 'B', st: { seen: 0, ok: 0, no: 0, last: null }, wrong: null },
+      { id: 'q2', type: 'single', stem: '2+2', options: ['3', '4'], answer: 'B', st: { seen: 0, ok: 0, no: 0, last: null }, wrong: null }
+    ]}]
+  }) } });
+  const S = R('S');
+  const q1 = S.banks[0].questions[0];
+
+  R('P = { list: S.banks[0].questions.slice(), idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null, selfDone: false, results: {} }');
+  R('P.picked = "B"');
+  R('submit')();
+  eq('答对后 seen=1', q1.st.seen, 1);
+  eq('答对后本轮 ok=1', R('P').ok, 1);
+  ok('本题结果已记录', !!R('P').results[0]);
+
+  R('gotoQ')(1);
+  eq('可跳到第 2 题', R('P').idx, 1);
+  ok('第 2 题处于未作答', R('P').answered === false);
+  eq('越界跳转被忽略', (R('gotoQ')(99), R('P').idx), 1);
+
+  R('gotoQ')(0);
+  eq('可跳回第 1 题', R('P').idx, 0);
+  ok('回到已答题时置为已作答', R('P').answered === true);
+  ok('回答内容被复现', R('P').picked === 'B');
+
+  // 关键：回看后再点提交，不能重复计数（seen/ok/错题本都不该被灌水）
+  R('submit')();
+  eq('回看后再提交 seen 不变', q1.st.seen, 1);
+  eq('回看后再提交 ok 不变', R('P').ok, 1);
+  eq('题目未被记入错题本', q1.wrong, null);
+}
+
 /* ==================== 2. 客观题判分 ==================== */
 group('客观题判分');
 {
@@ -340,7 +376,7 @@ group('艾宾浩斯遗忘曲线');
 
   // 简答题：提交时不应计数，只在自评时计一次，且重复自评要忽略
   R('S.banks[0].questions = [normQ({type:"essay",stem:"q",answer:"a"})]');
-  R('P = { list: S.banks[0].questions, idx: 0, ok: 0, no: 0, answered: false, review: false, picked: null, selfDone: false }');
+  R('P = { list: S.banks[0].questions, idx: 0, ok: 0, no: 0, answered: false, review: false, picked: null, selfDone: false, results: {} }');
   const e = R('S.banks[0].questions[0]');
   R('submit()');
   eq('简答题提交后 seen 不增加', e.st.seen, 0);
