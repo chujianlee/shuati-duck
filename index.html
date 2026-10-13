@@ -322,6 +322,9 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
           <button class="btn sm" id="bank-new">＋ 新题库</button>
           <button class="btn sm" id="bank-rename">✎ 重命名</button>
           <button class="btn sm danger" id="bank-del">🗑 删除</button>
+          <button class="btn sm" id="btn-merge" title="把另一个题库并进来">⇄ 合并</button>
+          <button class="btn sm" id="bank-up" title="上移">↑</button>
+          <button class="btn sm" id="bank-down" title="下移">↓</button>
           <div class="grow"></div>
           <button class="btn sm" id="btn-manual">＋ 手动加题</button>
           <button class="btn sm" id="btn-import-bank">⬆ 导入题库</button>
@@ -1509,6 +1512,60 @@ $('#bank-new').onclick = () => {
     const b = makeBank(n, [], $('#nb-cat').value.trim());
     S.banks.push(b); S.activeBank = b.id; filters.cat = ''; save(); refreshBankUI();
   });
+};
+// 把 srcId 题库并入 dstId 题库，按题干去重（重复的自动跳过）；
+// delSrc 为真时合并后删掉源题库。返回 { added, skipped }
+function mergeBanks(srcId, dstId, delSrc) {
+  const src = S.banks.find(b => b.id === srcId);
+  const dst = S.banks.find(b => b.id === dstId);
+  if (!src || !dst || src === dst) return { added: 0, skipped: 0 };
+  // 去重基准要排除源题库自身，否则源题库的题全被当成重复
+  // 去重基准要排除源题库自身，否则源题库的题全被当成重复
+  const srcSet = new Set(src.questions);
+  const existing = allQ().filter(q => !srcSet.has(q));
+  const r = dedupByStem(src.questions, existing);
+  r.add.forEach(q => { delete q._cat; if (!q.source) q.source = src.name; });
+  dst.questions.push(...r.add);
+  if (delSrc) S.banks = S.banks.filter(b => b.id !== srcId);
+  S.activeBank = dst.id;
+  save();
+  return { added: r.add.length, skipped: r.skip.length };
+}
+// 调整题库顺序：dir = -1 上移 / +1 下移
+function moveBank(id, dir) {
+  const i = S.banks.findIndex(b => b.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= S.banks.length) return false;
+  const t = S.banks[i]; S.banks[i] = S.banks[j]; S.banks[j] = t;
+  save();
+  return true;
+}
+$('#btn-merge').onclick = () => {
+  if (S.banks.length < 2) return toast('至少要两个题库才能合并');
+  const cur = bank();
+  const opts = S.banks.filter(b => b.id !== cur.id).map(b =>
+    '<option value="' + b.id + '">' + esc(b.name) + '（' + b.questions.length + ' 题）</option>').join('');
+  modal('合并题库到「' + esc(cur.name) + '」',
+    '<label class="fld">选择要并入的题库</label><select id="mg-src">' + opts + '</select>' +
+    '<div class="muted" style="font-size:12px;margin-top:8px">题干重复的题会自动跳过，不会重复入库。</div>' +
+    '<label class="chip" style="margin-top:12px;display:inline-flex">' +
+      '<input type="checkbox" id="mg-del" /> 合并后删除源题库</label>',
+    () => {
+      const del = $('#mg-del').checked;
+      const srcId = $('#mg-src').value;
+      const src = S.banks.find(b => b.id === srcId);
+      const n = mergeBanks(srcId, cur.id, del);
+      if (!n.added) { toast('没有可合并的新题（可能全是重复题）'); return false; }
+      refreshBankUI();
+      toast('已合并 ' + n.added + ' 题' + (n.skipped ? '，跳过重复 ' + n.skipped + ' 题' : '') +
+        (del && src ? '，已删除「' + src.name + '」' : ''), 'long');
+    }, '合并');
+};
+$('#bank-up').onclick = () => {
+  if (moveBank(S.activeBank, -1)) refreshBankUI(); else toast('已经在最前面');
+};
+$('#bank-down').onclick = () => {
+  if (moveBank(S.activeBank, 1)) refreshBankUI(); else toast('已经在最后面');
 };
 $('#bank-rename').onclick = () => {
   const b = bank();

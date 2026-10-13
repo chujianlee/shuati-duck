@@ -265,6 +265,69 @@ group('错题本单题管理（标记已掌握）');
   eq('空题目安全返回 false', R('clearWrong')(null), false);
 }
 
+/* ==================== 1h. 题库合并与排序 ==================== */
+group('题库合并与排序');
+{
+  const R = boot({ storage: { [LS_KEY]: JSON.stringify({
+    banks: [
+      { id: 'b1', name: '目标库', cat: '', questions: [
+        { id: 'q1', type: 'single', stem: '甲', options: ['1'], answer: 'A' }
+      ]},
+      { id: 'b2', name: '他人库', cat: '', questions: [
+        { id: 'q2', type: 'single', stem: '乙', options: ['1'], answer: 'A' },
+        { id: 'q3', type: 'single', stem: '甲', options: ['1'], answer: 'A' },   // 与目标库重复
+        { id: 'q4', type: 'judge', stem: '丙', answer: 'T' }
+      ]}
+    ]
+  }) } });
+  const S = R('S');
+  // 注意：load() 会重新生成题库 id，测试里必须取真实 id，不能用 storage 里写的
+  const id1 = S.banks[0].id, id2 = S.banks[1].id;
+  const merge = R('mergeBanks');
+
+  // 关键：源题库自己的题不能被判成重复（否则一道都合并不进来）
+  const n = merge(id2, id1, false);
+  eq('合并进来 2 题', n.added, 2);
+  eq('跳过重复 1 题', n.skipped, 1);
+  eq('目标库共 3 题', S.banks[0].questions.length, 3);
+  eq('源题库保留（未勾选删除）', S.banks.length, 2);
+  eq('合并后目标库无重复题干',
+     new Set(S.banks[0].questions.map(q => q.stem)).size, 3);
+
+  // 合并并删除源题库
+  const R2 = boot({ storage: { [LS_KEY]: JSON.stringify({
+    banks: [
+      { id: 'b1', name: '目标库', cat: '', questions: [{ id: 'q1', type: 'single', stem: '甲', options: ['1'], answer: 'A' }] },
+      { id: 'b2', name: '他人库', cat: '', questions: [{ id: 'q2', type: 'single', stem: '乙', options: ['1'], answer: 'A' }] }
+    ]
+  }) } });
+  const S2 = R2('S');
+  const d1 = S2.banks[0].id, d2 = S2.banks[1].id;
+  R2('mergeBanks')(d2, d1, true);
+  eq('删除源题库后只剩 1 个题库', S2.banks.length, 1);
+  eq('题目已并入', S2.banks[0].questions.length, 2);
+  eq('当前题库切到目标库', S2.activeBank, d1);
+
+  // 排序：上移 / 下移 / 边界安全
+  const R3 = boot({ storage: { [LS_KEY]: JSON.stringify({
+    banks: [
+      { id: 'a', name: 'A', cat: '', questions: [] },
+      { id: 'b', name: 'B', cat: '', questions: [] },
+      { id: 'c', name: 'C', cat: '', questions: [] }
+    ]
+  }) } });
+  const S3 = R3('S');
+  const mv = R3('moveBank');
+  const a = S3.banks[0].id, b = S3.banks[1].id, c = S3.banks[2].id;
+  eq('下移成功', mv(a, 1), true);
+  eq('A 下移后排第二', S3.banks[1].id, a);
+  eq('上移成功', mv(a, -1), true);
+  eq('A 回到第一位', S3.banks[0].id, a);
+  eq('首位再上移返回 false', mv(a, -1), false);
+  eq('末位再下移返回 false', mv(c, 1), false);
+  eq('顺序未被越界操作破坏', S3.banks[0].id === a && S3.banks[1].id === b && S3.banks[2].id === c, true);
+}
+
 /* ==================== 2. 客观题判分 ==================== */
 group('客观题判分');
 {
