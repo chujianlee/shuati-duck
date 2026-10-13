@@ -1569,7 +1569,7 @@ function filtered() {
   });
 }
 
-function qItemHTML(q, i, pendingMode) {
+function qItemHTML(q, i, pendingMode, wrongMode) {
   const acc = q.st.seen ? Math.round(q.st.ok / q.st.seen * 100) : 0;
   const ansTxt = Array.isArray(q.answer) ? q.answer.join('、') : q.answer;
   const pick = selecting ? '<input type="checkbox" class="q-pick" data-q="' + q.id + '"' +
@@ -1592,6 +1592,7 @@ function qItemHTML(q, i, pendingMode) {
     '</div>' +
     '<div class="acts">' +
       (selecting ? '' :
+        (wrongMode ? '<button class="iconbtn" data-mastered="' + q.id + '" title="标记为已掌握（移出错题复习计划，题目保留）">✅</button>' : '') +
         '<button class="iconbtn" data-edit="' + q.id + '" title="编辑">✎</button>' +
         '<button class="iconbtn" data-ai="' + q.id + '" title="AI 补全答案解析">🤖</button>' +
         '<button class="iconbtn" data-delq="' + q.id + '" title="删除">🗑</button>') +
@@ -1633,6 +1634,12 @@ function bindQList(box, pendingMode) {
     refreshAfterEdit(pendingMode);
   });
   $$('[data-ai]', box).forEach(b => b.onclick = () => aiFillAnswer(pool().find(q => q.id === b.dataset.ai), pendingMode));
+  $$('[data-mastered]', box).forEach(b => b.onclick = () => {
+    const q = pool().find(x => x.id === b.dataset.mastered);
+    if (!clearWrong(q)) return;
+    toast('✅ 已标记为掌握，移出错题复习计划');
+    refreshAfterEdit(pendingMode); updateDue();
+  });
   $$('.q-pick', box).forEach(c => c.onclick = () => {
     const id = c.dataset.q;
     if (c.checked) picked.add(id); else picked.delete(id);
@@ -2531,6 +2538,13 @@ function renderPracticeOverview() {
 }
 
 /* ==================== 错题本 ==================== */
+// 单题标记为已掌握：清掉复习计划（q.wrong），题目本身留在题库里
+function clearWrong(q) {
+  if (!q) return false;
+  q.wrong = null;
+  save();
+  return true;
+}
 function wrongQs() { return allQ().filter(q => q.wrong); }
 function dueQs() { const t = today(); return wrongQs().filter(q => q.wrong.nextAt <= t); }
 
@@ -2539,10 +2553,10 @@ function renderWrong() {
   $('#w-due').textContent = due.length;
   $('#w-all').textContent = all.length;
   $('#w-due-list').innerHTML = due.length
-    ? due.slice(0, 20).map((q, i) => qItemHTML(q, i)).join('')
+    ? due.slice(0, 20).map((q, i) => qItemHTML(q, i, false, true)).join('')
     : '<div class="empty" style="padding:26px"><div class="big">✨</div><div>今天没有到期要复习的错题</div></div>';
   $('#w-list').innerHTML = all.length
-    ? all.map((q, i) => qItemHTML(q, i)).join('')
+    ? all.map((q, i) => qItemHTML(q, i, false, true)).join('')
     : '<div class="empty"><div class="big">🎯</div><div>错题本是空的，说明你很稳</div></div>';
   bindQList($('#w-due-list'), false);
   bindQList($('#w-list'), false);

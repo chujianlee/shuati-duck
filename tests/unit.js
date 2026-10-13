@@ -245,6 +245,26 @@ group('练习导航（回看已答题不重复计数）');
   eq('题目未被记入错题本', q1.wrong, null);
 }
 
+/* ==================== 1g. 错题本单题管理 ==================== */
+group('错题本单题管理（标记已掌握）');
+{
+  const R = boot({ storage: { [LS_KEY]: JSON.stringify({
+    banks: [{ id: 'b1', name: '库', cat: '', questions: [
+      { id: 'q1', type: 'single', stem: 'a', options: ['1'], answer: 'A', st: { seen: 1, ok: 0, no: 1, last: null }, wrong: { level: 0, nextAt: '2000-01-01', cnt: 1 } }
+    ]}]
+  }) } });
+  const S = R('S');
+  const q = S.banks[0].questions[0];
+  ok('初始在错题本里', !!q.wrong);
+  eq('错题数为 1', R('wrongQs')().length, 1);
+
+  eq('标记已掌握返回 true', R('clearWrong')(q), true);
+  eq('复习计划被清除', q.wrong, null);
+  eq('错题本清空', R('wrongQs')().length, 0);
+  eq('题目本身仍保留在题库', S.banks[0].questions.length, 1);
+  eq('空题目安全返回 false', R('clearWrong')(null), false);
+}
+
 /* ==================== 2. 客观题判分 ==================== */
 group('客观题判分');
 {
