@@ -1165,7 +1165,8 @@ function buildPrompt(src, opts) {
     '5. 题干表述清晰，选项要有合理的干扰性（客观题）。',
     (opts.extra ? '6. 补充要求：' + opts.extra : ''),
     '',
-    '【输出格式】只输出一个 JSON 对象，不要任何解释文字、不要 markdown 代码块标记，格式如下：',
+    '【输出格式】只输出一个 JSON 对象，不要任何解释文字、不要 markdown 代码块标记。',
+    '务必用紧凑格式：不要换行、不要缩进；explanation 一两句话即可，防止输出过长被截断。格式如下：',
     '{"questions":[',
     ...FMT_LINES,
     ']}',
@@ -1196,7 +1197,8 @@ function buildCatsPrompt(srcs, opts) {
     '5. 题干表述清晰，选项要有合理的干扰性（客观题）。',
     (opts.extra ? '6. 补充要求：' + opts.extra : ''),
     '',
-    '【输出格式】只输出一个 JSON 对象，不要任何解释文字、不要 markdown 代码块标记，格式如下：',
+    '【输出格式】只输出一个 JSON 对象，不要任何解释文字、不要 markdown 代码块标记。',
+    '务必用紧凑格式：不要换行、不要缩进；explanation 一两句话即可，防止输出过长被截断。格式如下：',
     '{"cats":[{"cat":"' + sample + '","questions":[',
     ...FMT_LINES,
     ']}]}',
@@ -1229,15 +1231,21 @@ function genErrHint(err) {
   return '请检查网络、模型名与 Key，必要时改用「生成提示词」路线。';
 }
 
+// 请求体构建（独立纯函数，便于单测）：max_tokens 拉到 8192，防止长 JSON 被截断
+function buildPayload(cfg, prompt, useJsonMode) {
+  const payload = {
+    model: cfg.model || 'deepseek-chat', temperature: 0.7,
+    max_tokens: 8192,
+    messages: [{ role: 'user', content: prompt }]
+  };
+  if (useJsonMode) payload.response_format = { type: 'json_object' };
+  return payload;
+}
+
 async function callOnce(url, cfg, prompt, useJsonMode) {
   const headers = { 'Content-Type': 'application/json' };
   if (cfg.key) headers['Authorization'] = 'Bearer ' + cfg.key;
-  const payload = {
-    model: cfg.model || 'deepseek-chat', temperature: 0.7,
-    messages: [{ role: 'user', content: prompt }]
-  };
-  // DeepSeek / OpenAI 支持 JSON 强制输出，能显著提高解析成功率
-  if (useJsonMode) payload.response_format = { type: 'json_object' };
+  const payload = buildPayload(cfg, prompt, useJsonMode);
   let res;
   try {
     res = await fetch(url, {
@@ -1282,6 +1290,43 @@ async function callAI(prompt) {
   throw new Error('网络请求失败（多半是浏览器跨域限制）。运行项目里的 本地代理.py 后再试，或改用「生成提示词」路线。');
 }
 
+// 修复被截断的 JSON（模型输出超长被 max_tokens 掐断，报「Expected ',' or ']'」）：
+// 扫描括号栈与字符串状态，找到最后一个「完整闭合的数组元素」边界，截断后补齐右括号。
+// 完整的 JSON 传进来会原样返回；救不回来返回 null。
+function repairJson(s) {
+  const stack = [];
+  let inStr = false, esc = false, lastSafe = -1;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (c === '\\') esc = true;
+      else if (c === '"') inStr = false;
+      continue;
+    }
+    if (c === '"') { inStr = true; continue; }
+    if (c === '{' || c === '[') { stack.push(c); continue; }
+    if (c === '}' || c === ']') {
+      stack.pop();
+      // 刚闭合的是某个数组里的对象元素 → 这里是安全的截断点
+      if (c === '}' && stack.length && stack[stack.length - 1] === '[') lastSafe = i + 1;
+    }
+  }
+  if (lastSafe <= 0) return null;
+  let out = s.slice(0, lastSafe);
+  const st = []; let inS = false, esc2 = false;
+  for (let i = 0; i < out.length; i++) {
+    const c = out[i];
+    if (inS) { if (esc2) esc2 = false; else if (c === '\\') esc2 = true; else if (c === '"') inS = false; continue; }
+    if (c === '"') { inS = true; continue; }
+    if (c === '{' || c === '[') st.push(c);
+    else if (c === '}' || c === ']') st.pop();
+  }
+  if (inS || esc2) return null;
+  while (st.length) out += st.pop() === '{' ? '}' : ']';
+  return out;
+}
+
 // defCat：AI 没带分类信息时，题目归属的默认分类（'' = 当前题库）
 function parseQuestions(text, defCat) {
   let str = String(text).trim();
@@ -1292,8 +1337,17 @@ function parseQuestions(text, defCat) {
   const b = Math.max(str.lastIndexOf('}'), str.lastIndexOf(']'));
   if (a < 0 || b <= a) throw new Error('没找到 JSON 内容，请检查粘贴的内容');
   let data;
-  try { data = JSON.parse(str.slice(a, b + 1)); }
-  catch (e) { throw new Error('JSON 解析失败：' + e.message + '。可以让 AI 重新生成，或手动修正后重试。'); }
+  const body = str.slice(a, b + 1);
+  try { data = JSON.parse(body); }
+  catch (e1) {
+    // 输出被截断（大题量常见）：尝试自动抢救——保留已完整闭合的题目，补齐右括号
+    const fixed = repairJson(body);
+    let d2 = null;
+    if (fixed) { try { d2 = JSON.parse(fixed); } catch (e2) { /* 抢救失败，走下面的原始报错 */ } }
+    if (!d2) throw new Error('JSON 解析失败：' + e1.message
+      + '。多半是单次题量太大导致输出被截断，可以把题量调小些重试，或让 AI 重新生成。');
+    data = d2;
+  }
   const out = [];
   // 多分类格式：{"cats":[{"cat":"第一章","questions":[...]}]}
   if (!Array.isArray(data) && Array.isArray(data.cats)) {
@@ -1352,16 +1406,24 @@ $('#btn-gen').onclick = async () => {
       groups.get(g).push(s);
     });
     let done = 0;
+    const CHUNK = 25; // 单次要太多题，模型输出会被 max_tokens 截断 → 自动分批
     for (const [cat, arr] of Array.from(groups.entries())) {
       for (let i = 0; i < arr.length; i++) {
         done++;
-        const pct = Math.round(done / total * 100);
-        btn.innerHTML = '<span class="spin"></span> 生成中 ' + done + '/' + total
-          + '（' + pct + '%）' + (cat ? ' · ' + cat : '');
-        const txt = await callAI(buildPrompt(arr[i], opts));
-        const qs = parseQuestions(txt, cat);
-        qs.forEach(q => { q.source = arr[i].name; q._cat = cat; });
-        got.push(...qs);
+        let gotSrc = [];
+        for (let off = 0; off < opts.count; off += CHUNK) {
+          const n = Math.min(CHUNK, opts.count - off);
+          const batch = Math.floor(off / CHUNK) + 1;
+          const batches = Math.ceil(opts.count / CHUNK);
+          const pct = Math.round(done / total * 100);
+          btn.innerHTML = '<span class="spin"></span> 生成中 ' + done + '/' + total
+            + '（' + pct + '%）' + (cat ? ' · ' + cat : '') + ' · 第 ' + batch + '/' + batches + ' 批';
+          const o2 = Object.assign({}, opts, { count: n });
+          const txt = await callAI(buildPrompt(arr[i], o2));
+          gotSrc.push(...parseQuestions(txt, cat));
+        }
+        gotSrc.forEach(q => { q.source = arr[i].name; q._cat = cat; });
+        got.push(...gotSrc);
       }
     }
     if (!got.length) {

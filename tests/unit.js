@@ -375,6 +375,46 @@ group('题型标注（避免单选/多选混淆）');
   ok('单选选项不带 multi 标记（圆圈）', !/opt multi/.test(hs));
 }
 
+/* ==================== 1k. 截断 JSON 抢救与大题量分批 ==================== */
+group('截断 JSON 抢救（大题量防截断）');
+{
+  const R = boot({});
+  const RJ = R('repairJson');
+  const P = R('parseQuestions');
+  const BP = R('buildPayload');
+
+  // 完整 JSON 原样返回（repair 不破坏正常输出）
+  const good = '{"questions":[{"type":"judge","stem":"a","answer":"T"}]}';
+  eq('完整 JSON 原样返回', RJ(good), good);
+
+  // 在第二个对象中途截断 → 抢救出第一题
+  const t1 = '{"questions":[{"type":"judge","stem":"a","answer":"T"},{"type":"judge","stem":"b","ans';
+  const f1 = RJ(t1);
+  ok('截断可修复', typeof f1 === 'string');
+  eq('抢救出 1 题', JSON.parse(f1).questions.length, 1);
+
+  // 第二个完整、第三个刚开头就断 → 抢救出 2 题
+  const t2 = '{"questions":[{"type":"judge","stem":"a","answer":"T"},{"type":"judge","stem":"b","answer":"F"},{"type":"sing';
+  eq('抢救出 2 题', JSON.parse(RJ(t2)).questions.length, 2);
+
+  // cats 格式截断 → 抢救出完整的第一个分类
+  const t3 = '{"cats":[{"cat":"第一章","questions":[{"type":"judge","stem":"x","answer":"T"}]},{"cat":"第二章","qu';
+  const f3 = RJ(t3);
+  eq('cats 截断抢救出 1 个分类', JSON.parse(f3).cats.length, 1);
+  eq('分类名完整', JSON.parse(f3).cats[0].cat, '第一章');
+
+  // 一个完整元素都没有 → 返回 null（走原始报错）
+  eq('无可抢救内容返回 null', RJ('{"questions":[{"type":"judge","stem":"a","ans'), null);
+
+  // parseQuestions 集成：截断文本直接解析成功，不再抛错
+  eq('parseQuestions 自动抢救', P(t2, '').length, 2);
+
+  // 请求体：max_tokens=8192 防截断；JSON 模式开关仍在
+  eq('max_tokens 拉到 8192', BP({}, 'p', false).max_tokens, 8192);
+  ok('JSON 模式带 response_format', !!BP({}, 'p', true).response_format);
+  ok('普通模式不带 response_format', !BP({}, 'p', false).response_format);
+}
+
 /* ==================== 2. 客观题判分 ==================== */
 group('客观题判分');
 {
