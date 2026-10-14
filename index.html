@@ -1150,6 +1150,15 @@ const FMT_LINES = [
 ];
 
 // 单份资料（一键生成时逐份调用，AI 只需出这一份的题）
+// 「避免重复」提示块：把已出过的题干交给模型，让它换考点，避免分批/多次生成时撞题。
+// 最多取 60 条、每条截到 60 字，控制提示词体积（太长会挤占输出、还可能被截断）。
+function avoidBlock(avoid) {
+  if (!avoid || !avoid.length) return '';
+  return '【避免重复】下面这些题已经出过了，请不要再出一模一样的题' +
+    '（可以换考点、换角度，但不要重复）：\n' +
+    avoid.slice(0, 60).map(s => '- ' + String(s).replace(/\s+/g, ' ').slice(0, 60)).join('\n');
+}
+
 function buildPrompt(src, opts) {
   const typeDesc = opts.types.map(t => TYPES[t]).join('、');
   const body = clipText(src.text, 6000);
@@ -1164,6 +1173,7 @@ function buildPrompt(src, opts) {
     '4. 每道题都要给出准确的答案和通俗易懂的解析。',
     '5. 题干表述清晰，选项要有合理的干扰性（客观题）。',
     (opts.extra ? '6. 补充要求：' + opts.extra : ''),
+    avoidBlock(opts.avoid),
     '',
     '【输出格式】只输出一个 JSON 对象，不要任何解释文字、不要 markdown 代码块标记。',
     '务必用紧凑格式：不要换行、不要缩进；explanation 一两句话即可，防止输出过长被截断。格式如下：',
@@ -1196,6 +1206,7 @@ function buildCatsPrompt(srcs, opts) {
     '4. 每道题都要给出准确的答案和通俗易懂的解析。',
     '5. 题干表述清晰，选项要有合理的干扰性（客观题）。',
     (opts.extra ? '6. 补充要求：' + opts.extra : ''),
+    avoidBlock(opts.avoid),
     '',
     '【输出格式】只输出一个 JSON 对象，不要任何解释文字、不要 markdown 代码块标记。',
     '务必用紧凑格式：不要换行、不要缩进；explanation 一两句话即可，防止输出过长被截断。格式如下：',
@@ -1371,6 +1382,8 @@ $('#btn-prompt').onclick = async () => {
   const srcs = selectedSources();
   if (!srcs.length) return toast('先勾选至少一个资料文件');
   const opts = getGenOpts();
+  // 同样带上「已出过的题」，避免网页版 AI 又出一遍重样的
+  opts.avoid = allQ().map(q => q.stem).filter(Boolean);
   const all = buildCatsPrompt(srcs, opts);
   try {
     await navigator.clipboard.writeText(all);
@@ -1407,7 +1420,14 @@ $('#btn-gen').onclick = async () => {
     });
     let done = 0;
     const CHUNK = 25; // 单次要太多题，模型输出会被 max_tokens 截断 → 自动分批
+    const archBankId = $('#q-arch-bank').value;
     for (const [cat, arr] of Array.from(groups.entries())) {
+      // 先把「目标范围里已有的题」作为避重清单，再随生成不断累加
+      let scopeArr;
+      if (arch === 'bank') { const b = S.banks.find(x => x.id === archBankId); scopeArr = b ? b.questions : []; }
+      else if (arch === 'cat') scopeArr = banksOfCat(cat).reduce((a, b) => a.concat(b.questions), []);
+      else scopeArr = bank().questions;
+      const avoid = scopeArr.map(q => q.stem).filter(Boolean);
       for (let i = 0; i < arr.length; i++) {
         done++;
         let gotSrc = [];
@@ -1418,9 +1438,11 @@ $('#btn-gen').onclick = async () => {
           const pct = Math.round(done / total * 100);
           btn.innerHTML = '<span class="spin"></span> 生成中 ' + done + '/' + total
             + '（' + pct + '%）' + (cat ? ' · ' + cat : '') + ' · 第 ' + batch + '/' + batches + ' 批';
-          const o2 = Object.assign({}, opts, { count: n });
+          const o2 = Object.assign({}, opts, { count: n, avoid: avoid.slice() });
           const txt = await callAI(buildPrompt(arr[i], o2));
-          gotSrc.push(...parseQuestions(txt, cat));
+          const qs = parseQuestions(txt, cat);
+          qs.forEach(q => { if (q.stem) avoid.push(q.stem); }); // 本批出的题，下一批要避开
+          gotSrc.push(...qs);
         }
         gotSrc.forEach(q => { q.source = arr[i].name; q._cat = cat; });
         got.push(...gotSrc);
@@ -1482,9 +1504,14 @@ $('#btn-parse').onclick = () => {
 // 把待入库题目按分类分别写入对应题库
 $('#btn-add').onclick = () => {
   if (!pending.length) return toast('没有待加入的题目');
+  // 自动跳过与现有题库重复的题（题干相同）：分多次生成时最容易撞题
+  const dr = dedupByStem(pending, allQ());
+  const skipped = dr.skip.length;
+  const list = dr.add;
+  if (!list.length) return toast('这些题都已经在题库里了（题干重复），没有重复添加', 'long');
   const v = $('#paste-bank').value || 'auto';
   const buckets = new Map();
-  pending.forEach(q => {
+  list.forEach(q => {
     let b;
     if (v === 'auto') b = q._cat ? ensureCatBank(q._cat) : bank();
     else if (v.indexOf('cat:') === 0) b = ensureCatBank(v.slice(4));
@@ -1503,7 +1530,8 @@ $('#btn-add').onclick = () => {
   if (first) S.activeBank = first.b.id;
   filters.cat = '';
   save();
-  toast('已加入：' + names.join('、'), 'long');
+  toast('已加入：' + names.join('、') +
+    (skipped ? '　· 跳过重复 ' + skipped + ' 题' : ''), 'long');
   pending = [];
   $('#paste-json').value = '';
   $('#parse-out').innerHTML = '';

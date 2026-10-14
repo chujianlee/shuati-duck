@@ -415,6 +415,33 @@ group('截断 JSON 抢救（大题量防截断）');
   ok('普通模式不带 response_format', !BP({}, 'p', false).response_format);
 }
 
+/* ==================== 1l. 分批/多次生成防重复 ==================== */
+group('分批与多次生成防重复');
+{
+  const R = boot({});
+  const AB = R('avoidBlock');
+  const BP2 = R('buildPrompt');
+  const DS = R('dedupByStem');
+
+  eq('没出过题时不加避重块', AB([]), '');
+  ok('有已出题时给出避重说明', /避免重复/.test(AB(['甲', '乙'])));
+  ok('避重块带上题干', /甲/.test(AB(['甲', '乙'])) && /乙/.test(AB(['甲', '乙'])));
+  eq('避重清单最多 60 条', AB(Array.from({ length: 100 }, (_, i) => '题' + i)).split('\n').length, 61);
+
+  const pr = BP2({ name: '资料', group: '第一章', text: '内容' },
+    { count: 5, types: ['single'], diff: 0, extra: '', avoid: ['已有题目A'] });
+  ok('提示词带上避重清单', /避免重复/.test(pr) && /已有题目A/.test(pr));
+  const pr2 = BP2({ name: '资料', group: '第一章', text: '内容' },
+    { count: 5, types: ['single'], diff: 0, extra: '' });
+  ok('未出过题时提示词无避重块', !/避免重复/.test(pr2));
+
+  // 入库去重：同一批里撞题、以及和已有题撞，都要被跳过
+  const existing = [{ stem: '1+1=?' }];
+  const d = DS([{ stem: '1+1=?' }, { stem: '1+1=?' }, { stem: '新题' }], existing);
+  eq('入库时只留 1 道新题', d.add.length, 1);
+  eq('跳过 2 道重复（含同批自撞）', d.skip.length, 2);
+}
+
 /* ==================== 2. 客观题判分 ==================== */
 group('客观题判分');
 {
