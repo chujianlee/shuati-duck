@@ -167,6 +167,12 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
 .modal .ft{padding:14px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:9px}
 #toast-root{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:200;display:flex;
   flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+/* 沙箱环境（数据不可保存）顶部提示条 */
+#storage-warn{position:fixed;top:0;left:0;right:0;z-index:300;display:flex;align-items:center;gap:12px;
+  justify-content:center;padding:10px 16px;font-size:13px;background:var(--warn-soft);color:var(--warn);
+  border-bottom:1px solid rgba(240,147,43,.35)}
+#storage-warn button{flex:none;border:1px solid currentColor;background:transparent;color:inherit;
+  border-radius:8px;padding:3px 10px;cursor:pointer;font-size:12px}
 .toast{background:var(--text);color:var(--bg);padding:9px 18px;border-radius:99px;font-size:13px;
   box-shadow:0 8px 24px rgba(0,0,0,.2);animation:fade .2s}
 .spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;
@@ -252,7 +258,7 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
         <div class="grid2">
           <div>
             <label class="fld">每种资料生成题量</label>
-            <input type="number" id="q-count" value="8" min="1" max="50" />
+            <input type="number" id="q-count" value="8" min="1" max="200" />
           </div>
           <div>
             <label class="fld">难度</label>
@@ -285,7 +291,9 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
           <select id="q-arch">
             <option value="cat">按资料分类 → 每个分类一个题库（推荐）</option>
             <option value="cur">全部并入当前题库</option>
+            <option value="bank">指定题库（自己选，如：四级 / 计算机）</option>
           </select>
+          <select id="q-arch-bank" style="display:none;width:auto;min-width:160px;margin-left:10px"></select>
         </div>
         <div class="row end" style="margin-top:16px">
           <button class="btn" id="btn-prompt">📋 生成提示词并复制</button>
@@ -293,6 +301,7 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
         </div>
         <div class="muted" style="font-size:11.5px;margin-top:9px">
           「一键生成」需要在设置里填 API Key；没填就用「生成提示词」，复制到通义千问等 AI 网页版，再把结果粘回来。
+          知识点多可以把题量调大（上限 200）；单次太多模型可能偷懒，建议一科一科来。
         </div>
       </div>
 
@@ -620,6 +629,39 @@ function download(name, content, type) {
 
 /* ==================== 状态 ==================== */
 const LS = 'shuati_duck_v1';
+
+// 安全存储：IDE 内置预览等沙箱环境会禁用 localStorage（报 allow-same-origin 错）。
+// 这里探测一次：可用就用真 localStorage；不可用退化为内存存储——
+// 应用照常能用，但刷新不保存，页面顶部只提示一次，绝不在每次保存时弹错误。
+const store = (() => {
+  try {
+    const t = '__shuati_probe__';
+    localStorage.setItem(t, '1');
+    localStorage.removeItem(t);
+    return localStorage;
+  } catch (e) { return null; }
+})();
+const STORAGE_OK = !!store;
+const storage = store || {
+  _d: {},
+  getItem(k) { return Object.prototype.hasOwnProperty.call(this._d, k) ? this._d[k] : null; },
+  setItem(k, v) { this._d[k] = String(v); },
+  removeItem(k) { delete this._d[k]; }
+};
+let storageBannerShown = false;
+function showStorageBanner() {
+  if (storageBannerShown) return;
+  storageBannerShown = true;
+  const bar = document.createElement('div');
+  bar.id = 'storage-warn';
+  bar.innerHTML = '<span>⚠ 当前在受限预览里打开，<b>数据无法保存</b>（刷新就没了）。'
+    + '请退出预览，直接双击 index.html 用浏览器打开，即可正常保存。</span>'
+    + '<button id="storage-warn-x">知道了</button>';
+  document.body.appendChild(bar);
+  const x = $('#storage-warn-x');
+  if (x) x.onclick = () => bar.remove();
+}
+
 const TYPES = { single: '单选', multiple: '多选', judge: '判断', blank: '填空', essay: '简答' };
 const INTERVALS = [1, 2, 4, 7, 15, 30]; // 艾宾浩斯间隔（天）
 const PRESETS = {
@@ -647,7 +689,7 @@ let S = {
 };
 
 function save() {
-  try { localStorage.setItem(LS, JSON.stringify(S)); }
+  try { storage.setItem(LS, JSON.stringify(S)); }
   catch (e) {
     const quota = e && /quota|exceed/i.test(String(e.name) + String(e.message));
     toast(quota ? '本机存储空间满了：一次导入的资料太多，建议移除已导入的资料或分批导入'
@@ -657,7 +699,7 @@ function save() {
 function load() {
   let d = null;
   try {
-    const raw = localStorage.getItem(LS);
+    const raw = storage.getItem(LS);
     if (raw) d = JSON.parse(raw);
   } catch (e) {
     console.warn('本地存档解析失败，将以干净状态启动：', e);
@@ -1310,6 +1352,12 @@ $('#btn-gen').onclick = async () => {
     }
     pending = got;
     renderPending();
+    // 选了「指定题库」：把下方「归属题库」直接指过去，确认加入时不再手动挑
+    if (arch === 'bank') {
+      const bid = $('#q-arch-bank').value;
+      const sel = $('#paste-bank');
+      if (bid && sel) sel.value = 'bank:' + bid;
+    }
     toast('生成了 ' + got.length + ' 道题' +
       (arch === 'cat' ? ' · 按 ' + groups.size + ' 个分类归档' : '') + '，确认后加入题库', 'long');
   } catch (err) {
@@ -1323,7 +1371,7 @@ $('#btn-gen').onclick = async () => {
 
 function getGenOpts() {
   return {
-    count: Math.max(1, Math.min(50, +$('#q-count').value || 8)),
+    count: Math.max(1, Math.min(200, +$('#q-count').value || 8)),
     diff: +$('#q-diff').value || 0,
     types: $$('#q-types input:checked').map(i => i.value),
     extra: $('#q-extra').value.trim()
@@ -1437,7 +1485,20 @@ function renderBankSel() {
   renderPasteBank();
   renderCatBar();
   renderCatOverview();
+  renderArchBanks();
 }
+
+// 「指定题库」归档的下拉：随题库列表刷新，仅在选中该项时显示
+function renderArchBanks() {
+  const sel = $('#q-arch-bank');
+  if (!sel) return;
+  const keep = sel.value;
+  sel.innerHTML = S.banks.map(b => '<option value="' + b.id + '">' + esc(b.name) +
+    (b.cat ? '（📁 ' + esc(b.cat) + '）' : '') + '</option>').join('');
+  if (keep && Array.from(sel.options).some(o => o.value === keep)) sel.value = keep;
+  sel.style.display = $('#q-arch').value === 'bank' ? '' : 'none';
+}
+$('#q-arch').onchange = () => renderArchBanks();
 
 // 粘贴 JSON 后的归属选择
 function renderPasteBank() {
@@ -1988,7 +2049,7 @@ $('#restore-file').onchange = async e => {
     // 先落盘，再重置内存状态后走统一的 load()：
     // 这样空题库、缺字段、主题缺失等全部复用同一套兜底逻辑，
     // 不会出现「恢复空备份后 bank() 返回 undefined 导致白屏」。
-    localStorage.setItem(LS, JSON.stringify(d));
+    storage.setItem(LS, JSON.stringify(d));
     const theme = (d.theme === 'dark' || d.theme === 'light') ? d.theme : S.theme;
     S = { banks: [], activeBank: null, ai: { preset: AI_PRESET_NAME, endpoint: AI_ENDPOINT_PRESET, model: AI_MODEL_PRESET, key: AI_KEY_PRESET }, log: {}, theme: theme, sources: [] };
     load();
@@ -1998,7 +2059,7 @@ $('#restore-file').onchange = async e => {
 };
 $('#btn-wipe').onclick = () => modal('清空所有数据',
   '<p>这会删除全部题库、错题记录和统计，<b>无法恢复</b>。建议先导出备份。</p>', () => {
-    localStorage.removeItem(LS);
+    storage.removeItem(LS);
     S = { banks: [], activeBank: null, ai: S.ai, log: {}, theme: S.theme, sources: [] };
     S.banks.push(makeBank('示例题库', demoQuestions()));
     S.activeBank = S.banks[0].id; save(); refreshBankUI(); toast('已清空');
@@ -2785,8 +2846,10 @@ renderBankSel();
 renderPracticeOverview();
 updateDue();
 renderQList();
+// 沙箱预览（数据不可保存）只提示一次，且不再弹 API 配置框——弹了也存不住
+if (!STORAGE_OK) showStorageBanner();
 // 没配过 Key 就引导一次，之后不再打扰
-if (!S.ai.key && !S.apiSetupSeen) showApiSetup();
+if (STORAGE_OK && !S.ai.key && !S.apiSetupSeen) showApiSetup();
 </script>
 </body>
 </html>

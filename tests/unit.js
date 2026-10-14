@@ -328,6 +328,16 @@ group('题库合并与排序');
   eq('顺序未被越界操作破坏', S3.banks[0].id === a && S3.banks[1].id === b && S3.banks[2].id === c, true);
 }
 
+/* ==================== 1i. 沙箱环境降级 ==================== */
+group('沙箱环境降级（localStorage 不可用）');
+{
+  const R = boot({ noStorage: true });
+  eq('探测结果：不可用', R('STORAGE_OK'), false);
+  ok('退化为内存存储', typeof R('storage').getItem === 'function' && typeof R('storage').setItem === 'function');
+  ok('save() 不再抛错（不会反复弹保存失败）', (() => { R('save')(); return true; })());
+  ok('启动时创建顶部提示条（只提示一次）', R('document._elements').some(e => e.id === 'storage-warn'));
+}
+
 /* ==================== 2. 客观题判分 ==================== */
 group('客观题判分');
 {

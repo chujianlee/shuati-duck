@@ -77,7 +77,8 @@ function boot(o) {
   const sb = {
     console,
     document: {
-      body: { nodeType: 1, tagName: 'BODY', isContentEditable: false, parentElement: null, dataset: {} },
+      body: { nodeType: 1, tagName: 'BODY', isContentEditable: false, parentElement: null, dataset: {},
+              appendChild(c) { (this.children = this.children || []).push(c); } },
       head: { appendChild() {} },
       /* 记录新建的元素，测试可查 download() 实际写进去的文件名 */
       createElement: () => { const e = mkEl('created'); created.push(e); return e; },
@@ -89,7 +90,9 @@ function boot(o) {
       querySelector(s) { return cache[s] || (cache[s] = mkEl(s)); },
       querySelectorAll(s) { const k = 'a' + s; return cache[k] || (cache[k] = []); }
     },
-    localStorage: makeStorage(o.storage),
+    localStorage: o.noStorage
+      ? { setItem() { throw new Error('denied'); }, getItem() { throw new Error('denied'); }, removeItem() { throw new Error('denied'); } }
+      : makeStorage(o.storage),
     navigator: { clipboard: { writeText: async () => {} } },
     fetch: o.fetchImpl || (() => { throw new TypeError('测试环境禁止真实网络请求'); }),
     URL: { createObjectURL: () => 'blob:mock', revokeObjectURL() {} },
