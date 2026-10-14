@@ -1072,5 +1072,136 @@ group('AI 接口与密钥');
     ok('可进入选择模式', R('selecting') === true);
   }
 
+  /* ==================== 1m. 填空题「不会，直接看答案」 ==================== */
+  group('填空题直接看答案（不用填也能过）');
+  {
+    const R = boot({ storage: { [LS_KEY]: JSON.stringify({
+      banks: [{ id: 'b1', name: '库', cat: '', questions: [
+        { id: 'q1', type: 'blank', stem: '中国的首都是______', answer: ['北京'],
+          st: { seen: 0, ok: 0, no: 0, last: null }, wrong: null },
+        { id: 'q2', type: 'single', stem: '1+1', options: ['1', '2'], answer: 'B',
+          st: { seen: 0, ok: 0, no: 0, last: null }, wrong: null }
+      ]}]
+    }) } });
+    const S = R('S');
+    const q1 = S.banks[0].questions[0];
+    R('P = { list: S.banks[0].questions.slice(), idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null, selfDone: false, results: {} }');
+
+    eq('没填任何空也能看答案', R('peekAnswer')(), true);
+    eq('立即置为已作答', R('P').answered, true);
+    eq('算刷过一次', q1.st.seen, 1);
+    eq('按答错记录', q1.st.no, 1);
+    eq('本轮错误 +1', R('P').no, 1);
+    ok('已进错题本（有重练计划）', !!q1.wrong);
+    ok('回填了正确答案', Array.isArray(R('P').picked) && R('P').picked[0] === '北京');
+    ok('结果被记下，回看可复现', !!R('P').results[0] && R('P').results[0].peek === true);
+    eq('重复点不会二次计数', (R('peekAnswer')(), q1.st.seen), 1);
+
+    // 回看时不要再把它判一遍
+    R('P.idx = 1; P.answered = false; P.picked = null; P.results = {}');
+    R('P.no = 0; P.ok = 0');
+    R('P = { list: S.banks[0].questions.slice(), idx: 0, ok: 0, no: 0, done: 0, answered: true, review: false, picked: null, selfDone: false, results: {} }');
+    eq('已作答后再点无效', R('peekAnswer')(), false);
+
+    // 非填空题不该有这个入口
+    R('P = { list: S.banks[0].questions.slice(), idx: 1, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null, selfDone: false, results: {} }');
+    eq('选择题不触发直接看答案', R('peekAnswer')(), false);
+    eq('选择题未被误判错', S.banks[0].questions[1].st.seen, 0);
+
+    // 反馈首行文案要区分「直接看答案」和「答错了」
+    const fb = R('objFeedbackHTML')(q1, { ok: false, detail: '' }, '🙈 直接看答案');
+    ok('自定义首行文案生效', fb.indexOf('直接看答案') > 0 && fb.indexOf('答错了') < 0);
+    ok('不传时回落到默认文案', R('objFeedbackHTML')(q1, { ok: false, detail: '' }).indexOf('答错了') > 0);
+    ok('填空按钮默认文案', R('peekBtnHTML')().indexOf('不会，直接看答案') > 0);
+    ok('简答按钮可换文案', R('peekBtnHTML')('🙈 不会，直接看参考答案').indexOf('参考答案') > 0);
+
+    // 简答题同样支持一键看参考答案
+    const R2 = boot({ storage: { [LS_KEY]: JSON.stringify({
+      banks: [{ id: 'b1', name: '库', cat: '', questions: [
+        { id: 'e1', type: 'essay', stem: '简述 TCP 三次握手', answer: '参考答案X', explanation: '要点',
+          st: { seen: 0, ok: 0, no: 0, last: null }, wrong: null }
+      ]}]
+    }) } });
+    const S2 = R2('S');
+    const e1 = S2.banks[0].questions[0];
+    R2('P = { list: S.banks[0].questions.slice(), idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null, selfDone: false, results: {} }');
+    eq('简答也能直接看参考答案', R2('peekAnswer')(), true);
+    eq('简答按未掌握记录', e1.st.no, 1);
+    ok('简答进了错题本', !!e1.wrong);
+    eq('不会再弹自评按钮', R2('P').selfDone, true);
+    eq('自评被短路（不重复计数）', R2('selfAssess')(e1, true), false);
+    eq('简答只被记一次', e1.st.seen, 1);
+    eq('简答本轮错误 +1', R2('P').no, 1);
+  }
+
+  /* ==================== 1n. 合并改造：多选源 + 新建并命名 ==================== */
+  group('题库合并（多选源 / 新建命名 / 预演）');
+  {
+    const R = boot({ storage: { [LS_KEY]: JSON.stringify({
+      banks: [
+        { id: 'b1', name: '四级·听力', cat: '四级', questions: [
+          { id: 'q1', type: 'single', stem: '甲', options: ['1'], answer: 'A' },
+          { id: 'q2', type: 'single', stem: '乙', options: ['1'], answer: 'A' }
+        ]},
+        { id: 'b2', name: '四级·阅读', cat: '四级', questions: [
+          { id: 'q3', type: 'single', stem: '丙', options: ['1'], answer: 'A' },
+          { id: 'q4', type: 'single', stem: '甲', options: ['1'], answer: 'A' }   // 与 b1 重复
+        ]},
+        { id: 'b3', name: '计算机', cat: '计算机', questions: [
+          { id: 'q5', type: 'single', stem: '丁', options: ['1'], answer: 'A' }
+        ]}
+      ]
+    }) } });
+    const S = R('S');
+    const b1 = S.banks[0].id, b2 = S.banks[1].id, b3 = S.banks[2].id;
+
+    // 预演：纯函数，不改动数据
+    const p = R('mergePlan')([b1, b2], '');
+    eq('预演可合 3 题', p.add, 3);
+    eq('预演跳过重复 1 题', p.skip, 1);
+    eq('预演覆盖 2 个题库', p.banks, 2);
+    eq('预演不改动题库数据', S.banks.length, 3);
+    eq('预演不改动题目', S.banks[0].questions.length, 2);
+
+    // 默认命名：同分类用分类名，避免合出来一个「未分类」
+    eq('默认名取共同分类', R('mergeSuggestName')([b1, b2], ''), '四级');
+    ok('跨分类默认名是合集名', R('mergeSuggestName')([b1, b3], '').indexOf('+') > 0);
+    eq('单选时也给默认名', R('mergeSuggestName')([b1], ''), '四级');
+    eq('空数组返回空串', R('mergeSuggestName')([], ''), '');
+
+    // 合并到新建题库
+    const nb = R('makeBank')('四级合集', [], '四级');
+    S.banks.push(nb);
+    const r = R('mergeMany')([b1, b2], nb.id, false);
+    eq('合并成功 3 题', r.added, 3);
+    eq('跳过重复 1 题', r.skipped, 1);
+    eq('新题库共 3 题', nb.questions.length, 3);
+    eq('新题库带分类（不会落进未分类）', nb.cat, '四级');
+    eq('源题库保留', S.banks.length, 4);
+    eq('当前题库切到新库', S.activeBank, nb.id);
+    eq('新库内无重复题干', new Set(nb.questions.map(q => q.stem)).size, 3);
+
+    // 合并并删除源题库
+    const r2 = R('mergeMany')([b3], nb.id, true);
+    eq('再合进 1 题', r2.added, 1);
+    eq('删除源后剩 3 个题库', S.banks.length, 3);
+    eq('新库共 4 题', nb.questions.length, 4);
+
+    // 边界：目标就是源 / 目标不存在
+    eq('目标即源 → 不合任何题', R('mergePlan')([b1], b1).add, 0);
+    eq('目标不存在 → 安全返回 0', R('mergeMany')([b1], 'nope', false).added, 0);
+    eq('源列表为空 → 安全返回 0', R('mergeMany')([], nb.id, false).added, 0);
+
+    // 弹窗结构
+    const html = R('mergeBodyHTML')(b1);
+    eq('列出所有题库供勾选', (html.match(/class="mg-src"/g) || []).length, S.banks.length);
+    ok('默认勾上当前题库', html.indexOf('value="' + b1 + '" checked') > 0);
+    ok('提供新建命名输入框', html.indexOf('id="mg-name"') > 0);
+    ok('提供分类输入框', html.indexOf('id="mg-cat"') > 0);
+    ok('提供并入已有题库的下拉', html.indexOf('id="mg-dst"') > 0);
+    ok('提供删除源题库开关', html.indexOf('id="mg-del"') > 0);
+    ok('提供预演区', html.indexOf('id="mg-preview"') > 0);
+  }
+
   report();
 })();

@@ -212,6 +212,21 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
 .ov-bar i{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .3s}
 .ov-need{flex:none;width:78px;text-align:right;color:var(--ok)}
 .ov-need.has{color:var(--warn)}
+/* 合并题库弹窗：可勾选多个源 + 自选目标（新建并命名 / 并入已有） */
+.mg-list{max-height:190px;overflow:auto;border:1px solid var(--border);border-radius:var(--r-sm);
+  padding:6px;background:var(--surface-2);display:flex;flex-direction:column;gap:2px}
+.mg-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:13px}
+.mg-row:hover{background:var(--surface-3)}
+.mg-row input[type=checkbox],.mg-row input[type=radio]{flex:none;margin:0;cursor:pointer}
+.mg-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mg-meta{color:var(--muted);font-size:11.5px;margin-left:6px}
+.mg-hintbox{margin-top:10px;padding:8px 10px;border-radius:var(--r-sm);background:var(--surface-2);
+  border:1px solid var(--border);font-size:12.5px;color:var(--muted)}
+/* 题库管理页按钮分组：标出每组是干嘛的，中间加竖线隔开 */
+.grp-lab{flex:none;font-size:11.5px;color:var(--muted);letter-spacing:.5px}
+.grp-sep{flex:none;width:1px;height:20px;background:var(--border);margin:0 2px}
+.kbd-hint{font-size:11.5px;white-space:nowrap}
+@media (max-width:760px){.kbd-hint{display:none}}
 .cat-chip:hover{border-color:var(--brand-2);color:var(--brand)}
 .preview-box{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-sm);
   padding:12px 14px;max-height:220px;overflow:auto;font-size:12.5px;white-space:pre-wrap;line-height:1.65}
@@ -336,17 +351,24 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
     <section class="view" id="view-library">
       <div class="page-head"><h2>题库管理</h2><p>查看、编辑、补充答案，或手动加题</p></div>
       <div class="card">
+        <!-- 第一行：当前题库是谁 + 对它做什么 -->
         <div class="row">
+          <span class="grp-lab">当前题库</span>
           <select id="bank-sel" style="width:auto;min-width:180px"></select>
-          <button class="btn sm" id="bank-new">＋ 新题库</button>
+          <button class="btn sm" id="bank-new">＋ 新建</button>
           <button class="btn sm" id="bank-rename">✎ 重命名</button>
+          <button class="btn sm" id="btn-merge" title="勾选多个题库合并成一个，可自己起名">⇄ 合并</button>
           <button class="btn sm danger" id="bank-del">🗑 删除</button>
-          <button class="btn sm" id="btn-merge" title="把另一个题库并进来">⇄ 合并</button>
+          <span class="grp-sep"></span>
           <button class="btn sm" id="bank-up" title="上移">↑</button>
           <button class="btn sm" id="bank-down" title="下移">↓</button>
-          <div class="grow"></div>
+          <span class="grp-sep"></span>
           <button class="btn sm" id="btn-manual">＋ 手动加题</button>
-          <button class="btn sm" id="btn-import-bank">⬆ 导入题库</button>
+        </div>
+        <!-- 第二行：导入导出，跟题库操作分开，免得手滑点错 -->
+        <div class="row" style="margin-top:10px">
+          <span class="grp-lab">导入导出</span>
+          <button class="btn sm" id="btn-import-bank">⬆ 导入题库（JSON / CSV）</button>
           <button class="btn sm" id="btn-export-docx">⬇ Word</button>
           <button class="btn sm" id="btn-export-quiz">⬇ 默写版 Word</button>
           <button class="btn sm" id="btn-export-json">⬇ JSON</button>
@@ -418,6 +440,7 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
           <button class="btn sm" id="btn-prev" title="上一题（←）">← 上一题</button>
           <select id="p-jump" style="width:auto;min-width:104px" title="跳到某一题"></select>
           <div class="grow"></div>
+          <span class="muted kbd-hint">A–D 选择 · Enter 提交 · ← → 切换 · H 看答案</span>
           <button class="btn sm ghost" id="btn-quit">结束</button>
         </div>
         <div class="pbar" style="margin-bottom:16px"><i id="p-bar" style="width:0"></i></div>
@@ -1694,7 +1717,6 @@ function mergeBanks(srcId, dstId, delSrc) {
   const dst = S.banks.find(b => b.id === dstId);
   if (!src || !dst || src === dst) return { added: 0, skipped: 0 };
   // 去重基准要排除源题库自身，否则源题库的题全被当成重复
-  // 去重基准要排除源题库自身，否则源题库的题全被当成重复
   const srcSet = new Set(src.questions);
   const existing = allQ().filter(q => !srcSet.has(q));
   const r = dedupByStem(src.questions, existing);
@@ -1704,6 +1726,117 @@ function mergeBanks(srcId, dstId, delSrc) {
   S.activeBank = dst.id;
   save();
   return { added: r.add.length, skipped: r.skip.length };
+}
+/* 合并预演（纯函数，不改动数据）：算一算这次能合进来多少题、会跳过多少重复题。
+   源题库自身之间也去重，两个库里有同一道题只保留一份。 */
+function mergePlan(srcIds, dstId) {
+  const ids = (srcIds || []).map(String);
+  const srcs = S.banks.filter(b => ids.indexOf(b.id) >= 0 && b.id !== dstId);
+  const srcSet = new Set(srcs.reduce((a, b) => a.concat(b.questions), []));
+  // 基准 = 全部题目 − 所有源题库的题（含目标库自身的题，所以并入已有库时也能去重）
+  const seen = new Set(allQ().filter(q => !srcSet.has(q)).map(q => stemKey(q.stem)));
+  let add = 0, skip = 0;
+  srcs.forEach(s => s.questions.forEach(q => {
+    const k = stemKey(q.stem);
+    if (!k || seen.has(k)) { skip++; return; }
+    seen.add(k); add++;
+  }));
+  return { add: add, skip: skip, banks: srcs.length };
+}
+/* 真正的合并：把 srcIds 这些题库并进 dstId。delSrc 为真时删掉源题库。
+   返回 { added, skipped, banks } */
+function mergeMany(srcIds, dstId, delSrc) {
+  const dst = S.banks.find(b => b.id === dstId);
+  const ids = (srcIds || []).map(String);
+  if (!dst) return { added: 0, skipped: 0, banks: 0 };
+  const srcs = S.banks.filter(b => ids.indexOf(b.id) >= 0 && b !== dst);
+  if (!srcs.length) return { added: 0, skipped: 0, banks: 0 };
+  const srcSet = new Set(srcs.reduce((a, b) => a.concat(b.questions), []));
+  // 用题干 key 累加去重，而不是每批重算 allQ()：
+  // 合进目标库的是同一批对象引用，重算基准会把刚合进来的题又当成「源题库的题」滤掉，
+  // 于是两个源库里的同一道题会被合并两次。
+  const seen = new Set(allQ().filter(q => !srcSet.has(q)).map(q => stemKey(q.stem)));
+  let added = 0, skipped = 0;
+  srcs.forEach(src => {
+    src.questions.forEach(q => {
+      const k = stemKey(q.stem);
+      if (!k || seen.has(k)) { skipped++; return; }
+      seen.add(k);
+      delete q._cat;
+      if (!q.source) q.source = src.name;
+      dst.questions.push(q);
+      added++;
+    });
+  });
+  if (delSrc) S.banks = S.banks.filter(b => ids.indexOf(b.id) < 0 || b === dst);
+  S.activeBank = dst.id;
+  save();
+  return { added: added, skipped: skipped, banks: srcs.length };
+}
+/* 新建目标的默认命名：源题库同属一个分类就用分类名（如「四级」），
+   否则拼一个「A + B」的合集名，避免合出来一堆「未分类」。 */
+function mergeSuggestName(srcIds, dstId) {
+  const ids = (srcIds || []).map(String);
+  const srcs = S.banks.filter(b => ids.indexOf(b.id) >= 0 && b.id !== dstId);
+  if (!srcs.length) return '';
+  const cats = Array.from(new Set(srcs.map(b => b.cat).filter(Boolean)));
+  if (cats.length === 1) return cats[0];
+  return srcs.slice(0, 2).map(b => b.name).join(' + ') + (srcs.length > 2 ? ' 等' + srcs.length + '库' : ' 合集');
+}
+// 合并弹窗主体（纯字符串拼装，便于单测）
+function mergeBodyHTML(curId) {
+  const cur = S.banks.find(b => b.id === curId) || bank();
+  const rows = S.banks.map(b =>
+    '<label class="mg-row"><input type="checkbox" class="mg-src" value="' + b.id + '"' +
+      (b.id === cur.id ? ' checked' : '') + ' />' +
+      '<span class="mg-name">' + esc(b.name) +
+      '<span class="mg-meta">' + b.questions.length + ' 题 · ' +
+      (b.cat ? '📁 ' + esc(b.cat) : '未分类') + '</span></span></label>').join('');
+  const opts = S.banks.map(b =>
+    '<option value="' + b.id + '"' + (b.id === cur.id ? ' selected' : '') + '>' +
+      esc(b.name) + '（' + b.questions.length + ' 题）</option>').join('');
+  return '<div class="fld">① 勾选要合并的题库（可多选）</div>' +
+    '<div class="mg-list">' + rows + '</div>' +
+    '<div class="fld" style="margin-top:14px">② 合并到哪儿</div>' +
+    '<label class="mg-row"><input type="radio" name="mg-mode" value="new" checked />' +
+      '<span class="mg-name">新建题库（自己起名，推荐）</span></label>' +
+    '<div class="row" style="margin:6px 0 0 26px">' +
+      '<input type="text" id="mg-name" class="grow" placeholder="如：四级冲刺合集" />' +
+      '<input type="text" id="mg-cat" placeholder="分类（可留空）" style="width:160px" /></div>' +
+    '<label class="mg-row" style="margin-top:6px">' +
+      '<input type="radio" name="mg-mode" value="exist" />' +
+      '<span class="mg-name" style="flex:none">并入已有题库</span>' +
+      '<select id="mg-dst" style="width:auto;min-width:170px">' + opts + '</select></label>' +
+    '<label class="chip" style="margin-top:12px;display:inline-flex">' +
+      '<input type="checkbox" id="mg-del" /> 合并后删除源题库</label>' +
+    '<div class="mg-hintbox" id="mg-preview">题干重复的题会自动跳过，不会重复入库。</div>';
+}
+// 弹窗里的实时预演：勾了哪些、能合多少题、跳过多少重复
+function syncMergePreview() {
+  const box = $('#mg-preview');
+  if (!box) return;
+  const ids = $$('.mg-src').filter(c => c.checked).map(c => c.value);
+  const mode = ($$('[name=mg-mode]').find(r => r.checked) || {}).value || 'new';
+  const dstId = mode === 'new' ? '' : String(($('#mg-dst') || {}).value || '');
+  if (ids.length < 2) {
+    box.innerHTML = '至少勾选 <b>2</b> 个题库才能合并。';
+    return;
+  }
+  if (mode === 'exist' && ids.indexOf(dstId) >= 0) {
+    box.innerHTML = '⚠ 目标题库不能同时被勾选为源题库，请取消勾选它。';
+    return;
+  }
+  const p = mergePlan(ids, dstId);
+  const nm = $('#mg-name');
+  if (mode === 'new' && nm && !String(nm.value || '').trim()) nm.value = mergeSuggestName(ids, dstId);
+  const ct = $('#mg-cat');
+  if (mode === 'new' && ct && !String(ct.value || '').trim()) {
+    const cats = Array.from(new Set(S.banks.filter(b => ids.indexOf(b.id) >= 0 && b.cat).map(b => b.cat)));
+    if (cats.length === 1) ct.value = cats[0];
+  }
+  box.innerHTML = '预计合并 <b>' + p.add + '</b> 题' +
+    (p.skip ? '，跳过重复 <b>' + p.skip + '</b> 题' : '') +
+    '（共 ' + p.banks + ' 个题库）';
 }
 // 调整题库顺序：dir = -1 上移 / +1 下移
 function moveBank(id, dir) {
@@ -1716,25 +1849,44 @@ function moveBank(id, dir) {
 }
 $('#btn-merge').onclick = () => {
   if (S.banks.length < 2) return toast('至少要两个题库才能合并');
-  const cur = bank();
-  const opts = S.banks.filter(b => b.id !== cur.id).map(b =>
-    '<option value="' + b.id + '">' + esc(b.name) + '（' + b.questions.length + ' 题）</option>').join('');
-  modal('合并题库到「' + esc(cur.name) + '」',
-    '<label class="fld">选择要并入的题库</label><select id="mg-src">' + opts + '</select>' +
-    '<div class="muted" style="font-size:12px;margin-top:8px">题干重复的题会自动跳过，不会重复入库。</div>' +
-    '<label class="chip" style="margin-top:12px;display:inline-flex">' +
-      '<input type="checkbox" id="mg-del" /> 合并后删除源题库</label>',
-    () => {
-      const del = $('#mg-del').checked;
-      const srcId = $('#mg-src').value;
-      const src = S.banks.find(b => b.id === srcId);
-      const n = mergeBanks(srcId, cur.id, del);
-      if (!n.added) { toast('没有可合并的新题（可能全是重复题）'); return false; }
-      refreshBankUI();
-      toast('已合并 ' + n.added + ' 题' + (n.skipped ? '，跳过重复 ' + n.skipped + ' 题' : '') +
-        (del && src ? '，已删除「' + src.name + '」' : ''), 'long');
-    }, '合并');
+  modal('合并题库', mergeBodyHTML(S.activeBank), () => {
+    const ids = $$('.mg-src').filter(c => c.checked).map(c => c.value);
+    if (ids.length < 2) { toast('至少勾选两个题库'); return false; }
+    const mode = ($$('[name=mg-mode]').find(r => r.checked) || {}).value || 'new';
+    const del = !!($('#mg-del') || {}).checked;
+    let dstId;
+    if (mode === 'new') {
+      const n = String(($('#mg-name') || {}).value || '').trim();
+      if (!n) { toast('给合并后的题库起个名'); return false; }
+      const cat = String(($('#mg-cat') || {}).value || '').trim();
+      // 先预演：一道题都合不进来就别留个空题库
+      if (!mergePlan(ids, '').add) { toast('没有可合并的新题（可能全是重复题）'); return false; }
+      const b = makeBank(n, [], cat);
+      S.banks.push(b);
+      dstId = b.id;
+    } else {
+      dstId = String(($('#mg-dst') || {}).value || '');
+      if (ids.indexOf(dstId) >= 0) { toast('目标题库不能同时是源题库'); return false; }
+      if (!mergePlan(ids, dstId).add) { toast('没有可合并的新题（可能全是重复题）'); return false; }
+    }
+    const r = mergeMany(ids, dstId, del);
+    refreshBankUI();
+    const dst = S.banks.find(b => b.id === dstId);
+    toast('已合并 ' + r.added + ' 题' + (r.skipped ? '，跳过重复 ' + r.skipped + ' 题' : '') +
+      ' →「' + (dst ? dst.name : '') + '」' + (del ? '，源题库已删除' : ''), 'long');
+  }, '合并');
+  // modal() 只负责填 HTML，渲染完再补一次预演（顺带填上默认命名）
+  setTimeout(syncMergePreview, 0);
 };
+// 弹窗内勾选源题库 / 切换目标时实时刷新预演和默认命名
+document.addEventListener('change', e => {
+  const t = e && e.target;
+  if (!t) return;
+  const isSrc = !!(t.classList && t.classList.contains('mg-src'));
+  const isMode = t.name === 'mg-mode';
+  const isDst = t.id === 'mg-dst';
+  if (isSrc || isMode || isDst) syncMergePreview();
+});
 $('#bank-up').onclick = () => {
   if (moveBank(S.activeBank, -1)) refreshBankUI(); else toast('已经在最前面');
 };
@@ -1747,9 +1899,10 @@ $('#bank-rename').onclick = () => {
     '<div style="margin-top:10px"><label class="fld">分类（可留空）</label>' +
     '<input type="text" id="rb-cat" value="' + esc(b.cat || '') + '" placeholder="如：第一章" /></div>', () => {
     const n = $('#rb-name').value.trim();
-    if (!n) return false;
+    if (!n) { toast('名字不能为空'); return false; }   // 不提示的话点了没反应，像「改不了名」
     b.name = n; b.cat = ($('#rb-cat').value || '').trim();
     save(); refreshBankUI();
+    toast('已改名为「' + n + '」' + (b.cat ? '，分类：' + b.cat : ''));
   });
 };
 $('#bank-del').onclick = () => {
@@ -2423,6 +2576,7 @@ document.addEventListener('keydown', e => {
   if (k === 'Enter') { e.preventDefault(); $('#btn-next').click(); return; }
   if (k === 'ArrowLeft') { e.preventDefault(); prevQ(); return; }
   if (k === 'ArrowRight') { e.preventDefault(); $('#btn-next').click(); return; }
+  if (k === 'h' || k === 'H') { e.preventDefault(); peekAnswer(); return; } // 不会就直接看答案
   if (P.answered) return;
   const up = k.toUpperCase();
   if (!['A', 'B', 'C', 'D'].includes(up)) return;
@@ -2483,9 +2637,12 @@ function renderQ() {
       '<div class="row" style="margin-bottom:10px"><span class="chip b">空 ' + (i + 1) +
       '</span><input type="text" class="blank-in" data-i="' + i + '" placeholder="填写答案…" value="' +
       esc(keep[i] || '') + '"' + (P.answered ? ' disabled' : '') + ' /></div>').join('');
+    // 不会就别硬填：直接给答案，并按答错记进错题本，之后仍会安排重练
+    if (!P.answered) h += peekBtnHTML();
   } else {
     h += '<textarea id="essay-in" rows="5" placeholder="先自己写一遍答案，再对照参考答案…"' +
       (P.answered ? ' disabled' : '') + '>' + esc(P.picked || '') + '</textarea>';
+    if (!P.answered) h += peekBtnHTML('🙈 不会，直接看参考答案');
   }
 
   // 多选题实时提示已选几项，防止漏选/误以为只能选一个
@@ -2499,6 +2656,8 @@ function renderQ() {
   // 同步收藏按钮状态
   const sb = $('#btn-star');
   if (sb) { sb.classList.toggle('on', !!q.star); sb.textContent = q.star ? '★ 已收藏' : '☆ 收藏'; }
+  const pk = $('#btn-peek');
+  if (pk) pk.onclick = () => peekAnswer();
 
   $$('#p-card [data-opt]').forEach(b => b.onclick = () => {
     if (P.answered) return;
@@ -2548,18 +2707,55 @@ function submit() {
   syncJump();
 }
 
+// 填空题 / 简答题在作答前的「不会」出口
+function peekBtnHTML(txt) {
+  return '<div class="row" style="margin-top:2px"><button class="btn sm" id="btn-peek">' +
+    esc(txt || '🙈 不会，直接看答案') + '</button></div>';
+}
+/* 填空 / 简答「不会，直接看答案」：
+   不要求先填，直接把答案摊开给你看，同时按「答错」记一次
+   —— 只有这样它才会进错题本、按遗忘曲线安排重练，否则看完就忘。
+   已作答 / 其它题型直接忽略，避免重复计数。 */
+function peekAnswer() {
+  const q = P.list[P.idx];
+  if (!q || P.answered || (q.type !== 'blank' && q.type !== 'essay')) return false;
+  P.answered = true;
+  record(q, false);
+  if (q.type === 'essay') {
+    P.selfDone = true;                       // 已按未掌握记账，别再弹自评按钮
+    P.results[P.idx] = { picked: P.picked || '', ok: false, essay: true, peek: true };
+    renderQ();                               // 重建 #p-card（含空 #fb-slot）后再填反馈
+    showEssayReview(q, '🙈 直接看答案（已记未掌握）');
+  } else {
+    const std = Array.isArray(q.answer) ? q.answer : [q.answer];
+    // 回填输入框，让用户看到「每个空该填什么」，而不是只在反馈区看一行字
+    P.picked = std.map(a => String(a == null ? '' : a).split('/')[0].trim());
+    const res = { ok: false, detail: '已按未掌握记录，会进错题本并安排重练' };
+    P.results[P.idx] = { picked: P.picked, ok: false, detail: res.detail, peek: true };
+    renderQ();
+    $('#fb-slot').innerHTML = objFeedbackHTML(q, res, '🙈 直接看答案（记未掌握）');
+  }
+  $('#p-ok').textContent = '✓ ' + P.ok;
+  $('#p-no').textContent = '✗ ' + P.no;
+  syncJump();
+  toast('📌 已记入错题本，之后会自动安排重练');
+  return true;
+}
+
 // 客观题反馈（答对/答错 + 正确答案 + 解析），回看已答题目时复用
-function objFeedbackHTML(q, res) {
+// head 可自定义首行文案（「直接看答案」时不该写「答错了」）
+function objFeedbackHTML(q, res, head) {
   const rightTxt = fmtAnswer(q);
   return '<div class="feedback ' + (res.ok ? 'ok' : 'err') + '">' +
-      (res.ok ? '✅ 答对了！' : '❌ 答错了') +
+      (head || (res.ok ? '✅ 答对了！' : '❌ 答错了')) +
       '　正确答案：<span class="ans">' + nl2br(rightTxt) + '</span>' +
       (res.detail ? '<div style="margin-top:4px;font-size:12.5px">' + esc(res.detail) + '</div>' : '') +
     '</div>' +
     (q.explanation ? '<div class="expl"><b>解析：</b>' + nl2br(q.explanation) + '</div>' : '');
 }
 
-function showEssayReview(q) {
+// headTxt 用于「直接看答案」这种不是自评产生的结论
+function showEssayReview(q, headTxt) {
   const done = !!P.selfDone;
   const r = P.results[P.idx];
   $('#fb-slot').innerHTML =
@@ -2568,7 +2764,7 @@ function showEssayReview(q) {
     (done
       // 回看已自评过的题：显示结论，不再给按钮，避免重复计数
       ? '<div class="row" style="margin-top:12px"><span class="chip ' + (r && r.ok ? 'ok' : 'err') + '">' +
-          (r && r.ok ? '已自评：😎 会了' : '已自评：😵 还要练') + '</span></div>'
+          esc(headTxt || (r && r.ok ? '已自评：😎 会了' : '已自评：😵 还要练')) + '</span></div>'
       : '<div class="row" style="margin-top:12px"><span class="muted" style="font-size:12.5px">自评：</span>' +
           '<button class="btn primary sm" data-self="1">😎 会了</button>' +
           '<button class="btn sm danger" data-self="0">😵 还要练</button></div>');
