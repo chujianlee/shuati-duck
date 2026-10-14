@@ -341,6 +341,40 @@ group('沙箱环境降级（localStorage 不可用）');
   ok('沙箱里生成失败直接说明是预览所致', /受限预览|双击/.test(R('genErrHint')(new Error('Failed to fetch'))));
 }
 
+/* ==================== 1j. 题型标注（单选/多选不混淆） ==================== */
+group('题型标注（避免单选/多选混淆）');
+{
+  const R = boot({});
+  const N = R('normQ');
+  const H = R('qItemHTML');
+
+  // 题库列表：单选=品牌蓝，多选=警示橙
+  const s = H(N({ type: 'single', stem: 'a', options: ['1', '2'], answer: 'A' }), 0, false);
+  const m = H(N({ type: 'multiple', stem: 'b', options: ['1', '2'], answer: ['A'] }), 1, false);
+  ok('列表里单选为品牌色 chip b', /chip b/.test(s) && /单选/.test(s));
+  ok('列表里多选为警示色 chip warn', /chip warn/.test(m) && /多选/.test(m));
+  ok('两者颜色不同', /chip b/.test(s) && !/chip warn/.test(s) && /chip warn/.test(m));
+
+  // 练习页：徽章写明题型+怎么选；多选选项带 multi（方框），单选不带
+  const mk = (type) => {
+    R('P = { list: [normQ({type:"' + type + '",stem:"x",options:["1","2","3"],answer:' +
+      (type === 'multiple' ? '["A","B"]' : '"A"') + '})], idx:0, ok:0, no:0, done:0, ' +
+      'answered:false, review:false, picked:null, selfDone:false, results:{} }');
+    R('renderQ')();
+    return R('$("#p-card").innerHTML');
+  };
+  const hm = mk('multiple');
+  ok('练习页标出「多选题」徽章', /多选题/.test(hm));
+  ok('多选题说明「可以选多个」', /可以选多个/.test(hm));
+  ok('多选选项带 multi 标记（方框）', /opt multi/.test(hm));
+  ok('多选实时显示已选项数', /已选/.test(hm));
+
+  const hs = mk('single');
+  ok('练习页标出「单选题」徽章', /单选题/.test(hs));
+  ok('单选题说明「只能选 1 个」', /只能选/.test(hs));
+  ok('单选选项不带 multi 标记（圆圈）', !/opt multi/.test(hs));
+}
+
 /* ==================== 2. 客观题判分 ==================== */
 group('客观题判分');
 {

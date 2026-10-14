@@ -132,6 +132,16 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
 .opt.wrongx{border-color:var(--err);background:var(--err-soft)}
 .opt.wrongx .k{background:var(--err);color:#fff;border-color:var(--err)}
 .opt.dis{cursor:default}
+/* 题型徽章：单选 / 多选一眼分清，避免看错题型
+   单选=圆圈，多选=方框（视觉上再区分一层） */
+.tbadge{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13.5px;
+  padding:6px 13px;border-radius:99px;border:1.5px solid transparent}
+.tbadge.single{background:var(--brand-soft);color:var(--brand);border-color:var(--brand)}
+.tbadge.multiple{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}
+.tbadge.judge{background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}
+.tbadge.blank,.tbadge.essay{background:var(--surface-2);color:var(--text-2);border-color:var(--border)}
+.opt .k{border-radius:99px}
+.opt.multi .k{border-radius:5px}
 .feedback{border-radius:var(--r-sm);padding:13px 15px;margin-top:14px;font-size:13.5px}
 .feedback.ok{background:var(--ok-soft);color:var(--ok);border:1px solid rgba(0,184,148,.2)}
 .feedback.err{background:var(--err-soft);color:var(--err);border:1px solid rgba(225,112,85,.2)}
@@ -663,6 +673,14 @@ function showStorageBanner() {
 }
 
 const TYPES = { single: '单选', multiple: '多选', judge: '判断', blank: '填空', essay: '简答' };
+// 题型徽章：练习时把题型和「该怎么选」写明白，避免单选/多选看混
+const TYPE_BADGE = {
+  single:   { cls: 'single',   txt: '🔘 单选题', hint: '只能选 1 个' },
+  multiple: { cls: 'multiple', txt: '☑️ 多选题', hint: '可以选多个' },
+  judge:    { cls: 'judge',    txt: '✅ 判断题', hint: '选正确或错误' },
+  blank:    { cls: 'blank',    txt: '✏️ 填空题', hint: '按空位依次填写' },
+  essay:    { cls: 'essay',    txt: '📝 简答题', hint: '写完后自评' }
+};
 const INTERVALS = [1, 2, 4, 7, 15, 30]; // 艾宾浩斯间隔（天）
 const PRESETS = {
   qwen: { endpoint: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions', model: 'qwen-plus' },
@@ -1703,7 +1721,8 @@ function qItemHTML(q, i, pendingMode, wrongMode) {
     '<div class="body">' +
       '<div class="stem">' + nl2br(q.stem) + '</div>' +
       '<div class="meta">' +
-        '<span class="chip b">' + TYPES[q.type] + '</span>' +
+        // 多选换成警示色，和单选（品牌蓝）区分开
+        '<span class="chip ' + (q.type === 'multiple' ? 'warn' : 'b') + '">' + TYPES[q.type] + '</span>' +
         '<span class="chip">难度 ' + q.difficulty + '</span>' +
         (q.tags.length ? '<span class="chip">🏷 ' + esc(q.tags.join(' / ')) + '</span>' : '') +
         (q.source ? '<span class="chip">📄 ' + esc(q.source) + '</span>' : '') +
@@ -2335,8 +2354,10 @@ function renderQ() {
   $('#p-bar').style.width = (P.idx / P.list.length * 100) + '%';
   $('#btn-next').textContent = P.answered ? (P.idx === P.list.length - 1 ? '查看结果 🎉' : '下一题 →') : '提交答案';
 
-  let h = '<div class="row" style="margin-bottom:12px">' +
-    '<span class="chip b">' + TYPES[q.type] + '</span>' +
+  const tb = TYPE_BADGE[q.type] || { cls: 'blank', txt: TYPES[q.type], hint: '' };
+  let h = '<div class="row" style="margin-bottom:10px">' +
+    '<span class="tbadge ' + tb.cls + '">' + tb.txt + '</span>' +
+    '<span class="muted" style="font-size:12.5px">' + tb.hint + '</span>' +
     '<span class="chip">难度 ' + q.difficulty + '</span>' +
     (q.tags.length ? '<span class="chip">🏷 ' + esc(q.tags.join(' / ')) + '</span>' : '') +
     (q.needAnswer ? '<span class="chip warn">⚠ 答案待补充</span>' : '') +
@@ -2346,7 +2367,7 @@ function renderQ() {
     h += q.options.map((o, i) => {
       const k = 'ABCDEF'[i];
       const sel = q.type === 'single' ? P.picked === k : (Array.isArray(P.picked) && P.picked.includes(k));
-      let cls = 'opt';
+      let cls = 'opt' + (q.type === 'multiple' ? ' multi' : ''); // 多选：选项标记变方框
       if (P.answered) {
         cls += ' dis';
         const right = (Array.isArray(q.answer) ? q.answer : [q.answer]).includes(k);
@@ -2377,6 +2398,12 @@ function renderQ() {
       (P.answered ? ' disabled' : '') + '>' + esc(P.picked || '') + '</textarea>';
   }
 
+  // 多选题实时提示已选几项，防止漏选/误以为只能选一个
+  if (q.type === 'multiple' && !P.answered) {
+    const n = Array.isArray(P.picked) ? P.picked.length : 0;
+    h += '<div class="muted" style="font-size:12.5px;margin-top:8px">☑️ 这是多选题：已选 <b>' + n +
+      '</b> 项' + (n ? '' : '（可多选）') + '，确认后点「提交答案」</div>';
+  }
   h += '<div id="fb-slot"></div>';
   $('#p-card').innerHTML = h;
   // 同步收藏按钮状态
