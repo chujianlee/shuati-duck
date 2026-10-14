@@ -1196,6 +1196,11 @@ function buildCatsPrompt(srcs, opts) {
 // 根据错误类型给出针对性的排查提示（纯函数，便于单测）
 function genErrHint(err) {
   const msg = (err && err.message) || '';
+  // 受限预览里连数据都存不了，对外部 AI 接口的请求同样会被拦——最常见的误因，放最前面
+  if (typeof STORAGE_OK !== 'undefined' && !STORAGE_OK) {
+    return '你当前在「受限预览」里打开：预览不仅不能保存数据，对外部 AI 接口的请求也会被拦截，'
+      + '所以生成必然失败。请退出预览，直接双击 index.html 用浏览器打开，再点「一键生成题目」。';
+  }
   if (err && err.netFail) return '多半是浏览器跨域（CORS）被拦：运行项目里的 本地代理.py，'
     + 'Endpoint 填 http://127.0.0.1:8787/v1/chat/completions；或改用「生成提示词」路线。';
   if (err && err.badParam) return '该接口不支持 JSON 强制输出，已自动回退普通模式仍失败，'

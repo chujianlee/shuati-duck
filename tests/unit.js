@@ -81,6 +81,7 @@ group('生成错误提示（genErrHint）');
   ok('429 提示额度/频率', /额度|频率|限/.test(H(new Error('HTTP 429 too many requests'))));
   ok('404 提示 Endpoint 路径', /Endpoint|chat\/completions|路径/.test(H(new Error('HTTP 404 not found'))));
   ok('未知错误给兜底提示', /设置|Key|提示词|网络|模型/.test(H(new Error('something else'))));
+  ok('正常环境不误报预览提示', !/受限预览/.test(H(new Error('Failed to fetch'))));
 }
 
 /* ==================== 1c. 分类完成情况统计 ==================== */
@@ -336,6 +337,8 @@ group('沙箱环境降级（localStorage 不可用）');
   ok('退化为内存存储', typeof R('storage').getItem === 'function' && typeof R('storage').setItem === 'function');
   ok('save() 不再抛错（不会反复弹保存失败）', (() => { R('save')(); return true; })());
   ok('启动时创建顶部提示条（只提示一次）', R('document._elements').some(e => e.id === 'storage-warn'));
+  // 沙箱里生成失败，报错必须直接指向「预览」这个真因
+  ok('沙箱里生成失败直接说明是预览所致', /受限预览|双击/.test(R('genErrHint')(new Error('Failed to fetch'))));
 }
 
 /* ==================== 2. 客观题判分 ==================== */
