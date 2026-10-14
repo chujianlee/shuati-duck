@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>刷题鸭 · 数据找回工具</title>
+<style>
+  :root{--bg:#f6f7fb;--card:#fff;--text:#1c2033;--muted:#7a8199;--border:#e6e9f2;
+        --brand:#5b6cff;--brand-2:#8b7bff;--ok:#12a150;--warn:#f0932b;--err:#e04a4a;
+        --r:14px;--r-sm:10px}
+  *{box-sizing:border-box}
+  body{margin:0;padding:28px 18px 60px;background:var(--bg);color:var(--text);
+       font:14px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  .wrap{max-width:860px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 6px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 22px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);
+        padding:18px 20px;margin-bottom:16px;box-shadow:0 2px 12px rgba(30,40,80,.05)}
+  h2{font-size:15px;margin:0 0 12px}
+  .btn{border:1px solid var(--border);background:#fff;color:var(--text);border-radius:10px;
+       padding:7px 14px;font-size:13px;cursor:pointer}
+  .btn:hover{border-color:var(--brand);color:var(--brand)}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .btn.primary:hover{background:#4a5af0;color:#fff}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .item{display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid var(--border);
+        border-radius:var(--r-sm);margin-bottom:8px;background:#fbfcff}
+  .item .nm{flex:1;min-width:0}
+  .item .nm b{font-size:13.5px}
+  .item .meta{color:var(--muted);font-size:12px}
+  .tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11.5px;
+       background:#eef1ff;color:var(--brand);margin-left:6px}
+  .tag.g{background:#e6f7ee;color:var(--ok)}
+  .tag.o{background:#fff2e2;color:var(--warn)}
+  .empty{padding:26px;text-align:center;color:var(--muted);font-size:13px}
+  .steps{counter-reset:s;margin:0;padding-left:0;list-style:none}
+  .steps li{counter-increment:s;position:relative;padding-left:30px;margin-bottom:9px;font-size:13px}
+  .steps li::before{content:counter(s);position:absolute;left:0;top:2px;width:20px;height:20px;
+       border-radius:50%;background:var(--brand);color:#fff;font-size:11.5px;
+       display:flex;align-items:center;justify-content:center}
+  code{background:#f0f2fa;padding:1px 6px;border-radius:5px;font-size:12.5px}
+  .warn{background:#fff8ec;border:1px solid #f5d9a8;color:#8a5a12;border-radius:var(--r-sm);
+        padding:12px 14px;font-size:13px;margin-bottom:16px}
+  .ok-box{background:#eafaf1;border:1px solid #b7e6c9;color:#0d6b36;border-radius:var(--r-sm);
+          padding:12px 14px;font-size:13px;margin-bottom:16px}
+  .path{font-size:12px;color:var(--muted);word-break:break-all}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🛟 刷题鸭 · 数据找回工具</h1>
+  <p class="sub">题「不见了」多半不是被删了，而是<b>换了个地方打开</b>：双击打开（file://）和预览窗口（http://127.0.0.1…）
+     用的是两套互不相通的浏览器存档。这个工具能把<b>当前这个位置</b>里残留的存档全部扫出来导出成文件。</p>
+
+  <div class="warn" id="where-box"></div>
+  <div class="card">
+    <h2>① 扫描本机存档</h2>
+    <div class="row">
+      <button class="btn primary" id="btn-scan">🔍 开始扫描</button>
+      <button class="btn" id="btn-all" disabled>⬇ 导出全部（合并去重）</button>
+      <span class="path" id="scan-stat"></span>
+    </div>
+    <div id="list" style="margin-top:14px"></div>
+  </div>
+
+  <div class="card">
+    <h2>② 把导出的文件放回刷题鸭</h2>
+    <ol class="steps">
+      <li>上面导出后会得到一个 <code>.json</code> 文件（默认存在「下载」目录）。</li>
+      <li>打开刷题鸭 <code>index.html</code> → 顶部「设置」→「数据管理」→ <b>⬆ 导入备份</b>，选中它。</li>
+      <li>导入完成后题就回来了。</li>
+      <li>之后建议点一次 <b>⬇ 导出备份文件</b> 存一份，并且<b>固定用同一种方式打开</b>（推荐双击 index.html）。</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>③ 如果这里什么都扫不到</h2>
+    <p style="font-size:13px;margin:0 0 8px">说明你的题存在<b>另一个打开位置</b>里，这个位置读不到它。按顺序试：</p>
+    <ol class="steps">
+      <li>回想加题时是<b>双击 index.html</b> 打开的，还是在 WorkBuddy 的<b>预览窗口</b>里打开的。</li>
+      <li>回到那个方式打开 index.html → 设置 → 数据管理 → 看「📍 当前存档位置」是不是不一样 → 在那里点 <b>⬇ 导出备份文件</b>。</li>
+      <li>再回到你现在要用的打开方式，用 <b>⬆ 导入备份</b> 把文件导进来。</li>
+      <li>以后固定用同一种方式打开，不要再混用。</li>
+    </ol>
+  </div>
+</div>
+
+<script>
+var LS_MAIN = 'shuati_duck_v1';
+var LS_BAK  = 'shuati_duck_v1_bak';
+var LS_SNAP = 'shuati_duck_v1_snaps';
+var LS_ORIGIN = 'shuati_duck_v1_origin';
+var found = [];   // [{key,label,data}]
+
+function $(s){ return document.querySelector(s); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+function originNow(){
+  try {
+    var o = String(location.origin || '');
+    if (o && o !== 'null') return o;
+    return 'file://';
+  } catch(e){ return 'file://'; }
+}
+function originText(o){
+  o = String(o||'');
+  if (o === 'file://') return '双击打开（file://）';
+  if (/^https?:\/\/(127\.0\.0\.1|localhost)/.test(o)) return '预览窗口（' + o + '）';
+  return o || '未知';
+}
+function parseSafe(raw){
+  if (!raw) return null;
+  try {
+    var d = JSON.parse(raw);
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+    return d;
+  } catch(e){ return null; }
+}
+function countQs(d){
+  if (!d || !Array.isArray(d.banks)) return 0;
+  return d.banks.reduce(function(a,b){ return a + ((b && Array.isArray(b.questions)) ? b.questions.length : 0); }, 0);
+}
+function fmtTime(ts){
+  var t = new Date(Number(ts)||0);
+  if (isNaN(t.getTime())) return '';
+  var p = function(n){ return String(n).padStart(2,'0'); };
+  return t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate())+' '+p(t.getHours())+':'+p(t.getMinutes());
+}
+
+function allKeys(){
+  var out = [];
+  try { for (var i=0;i<localStorage.length;i++){ var k = localStorage.key(i); if (k) out.push(k); } }
+  catch(e){}
+  return out;
+}
+
+function scan(){
+  found = [];
+  var keys = allKeys();
+  var seen = {};
+  keys.forEach(function(k){ seen[k] = 1; });
+  [LS_MAIN, LS_BAK, LS_SNAP, LS_ORIGIN].forEach(function(k){ seen[k] = 1; });
+
+  Object.keys(seen).forEach(function(k){
+    var raw = null;
+    try { raw = localStorage.getItem(k); } catch(e){ return; }
+    if (k === LS_SNAP) {
+      var arr = parseSafe(raw);
+      if (Array.isArray(arr)) arr.forEach(function(s, i){
+        if (countQs(s)) found.push({ key: k, idx: i, label: '自动快照 ' + (i+1), data: s, t: s.t||0 });
+      });
+      return;
+    }
+    var d = parseSafe(raw);
+    if (!d) return;
+    var n = countQs(d);
+    var nb = (d && Array.isArray(d.banks)) ? d.banks.length : 0;
+    if (!n && !nb) return;
+    var label = k === LS_MAIN ? '当前存档'
+              : k === LS_BAK  ? '上一次自动备份'
+              : (n || nb) ? ('其它存档（' + k + '）') : k;
+    found.push({ key: k, idx: -1, label: label, data: d, t: d.t||0 });
+  });
+
+  // 题多的排前面，用户最想要的往往就是它
+  found.sort(function(a,b){ return countQs(b.data) - countQs(a.data); });
+  renderList();
+}
+
+function renderList(){
+  var box = $('#list');
+  var stat = $('#scan-stat');
+  var total = found.reduce(function(a,x){ return a + countQs(x.data); }, 0);
+  stat.textContent = found.length ? ('找到 ' + found.length + ' 份存档，合计 ' + total + ' 道题')
+                                  : '没有找到任何存档';
+  $('#btn-all').disabled = !found.length;
+  if (!found.length) {
+    box.innerHTML = '<div class="empty">这个位置（' + esc(originText(originNow())) + '）里没有刷题鸭的存档。<br>' +
+      '看看下面「③ 如果这里什么都扫不到」。</div>';
+    return;
+  }
+  box.innerHTML = found.map(function(x, i){
+    var n = countQs(x.data);
+    var nb = (x.data && Array.isArray(x.data.banks)) ? x.data.banks.length : 0;
+    return '<div class="item">' +
+      '<div class="nm"><b>' + esc(x.label) + '</b>' +
+        '<span class="tag ' + (n ? 'g' : 'o') + '">' + nb + ' 题库 · ' + n + ' 题</span>' +
+        (x.t ? '<span class="tag">' + esc(fmtTime(x.t)) + '</span>' : '') +
+        '<div class="meta">' + esc(x.key) + (x.idx >= 0 ? ' #' + x.idx : '') + '</div></div>' +
+      '<button class="btn" data-i="' + i + '">⬇ 导出这份</button></div>';
+  }).join('');
+  box.querySelectorAll('[data-i]').forEach(function(b){
+    b.onclick = function(){
+      var x = found[+b.dataset.i];
+      download('刷题鸭_找回_' + (x.label.replace(/[\\/:*?"<>|]/g,'_')) + '.json', JSON.stringify(x.data, null, 2));
+    };
+  });
+}
+
+/* 合并去重：把所有存档里的题并成一份，按题干去重，避免导入后一堆重复题 */
+function stemKey(s){ return String(s==null?'':s).replace(/\s+/g,'').toLowerCase(); }
+function mergedData(){
+  var banks = [], seen = {}, total = 0, skipped = 0;
+  found.forEach(function(x){
+    (x.data && Array.isArray(x.data.banks) ? x.data.banks : []).forEach(function(b){
+      var qs = (b && Array.isArray(b.questions)) ? b.questions : [];
+      var keep = [];
+      qs.forEach(function(q){
+        var k = stemKey(q && q.stem);
+        if (!k || seen[k]) { skipped++; return; }
+        seen[k] = 1; keep.push(q);
+      });
+      if (!keep.length) return;
+      total += keep.length;
+      banks.push({ name: String((b && b.name) || '未命名题库'), cat: (b && b.cat) || '',
+                   created: (b && b.created) || Date.now(), questions: keep });
+    });
+  });
+  return { data: { banks: banks, activeBank: null, log: {}, theme: 'light', sources: [] },
+           total: total, skipped: skipped };
+}
+
+function download(name, content){
+  var blob = new Blob([content], { type: 'application/json;charset=utf-8' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+$('#btn-scan').onclick = scan;
+$('#btn-all').onclick = function(){
+  var m = mergedData();
+  if (!m.total) { alert('这些存档里都没有题目，换一份试试'); return; }
+  download('刷题鸭_找回_全部合并_' + m.total + '题.json', JSON.stringify(m.data, null, 2));
+  var box = document.createElement('div');
+  box.className = 'ok-box';
+  box.innerHTML = '✅ 已导出 <b>' + m.total + '</b> 道题' + (m.skipped ? '（跳过重复 ' + m.skipped + ' 题）' : '') +
+    '。接下来：打开 index.html → 设置 → 数据管理 → <b>⬆ 导入备份</b>，选中刚才下载的 json 文件。';
+  $('#list').parentNode.insertBefore(box, $('#list'));
+};
+
+/* 启动即扫描，并把「当前是哪个位置」写明白 */
+(function(){
+  var o = originNow();
+  var prev = '';
+  try { prev = localStorage.getItem(LS_ORIGIN) || ''; } catch(e){}
+  var html = '📍 你当前是用 <b>' + esc(originText(o)) + '</b> 打开这个工具的，' +
+             '所以它只能读到<b>这个位置</b>的存档。';
+  if (prev && prev !== o) {
+    html += '<br>⚠ 检测到刷题鸭上次保存时用的是 <b>' + esc(originText(prev)) + '</b>，' +
+            '跟现在不是同一个位置 —— 题大概率还在那边，请用那边的方式打开 index.html 导出备份，' +
+            '再回到你现在要用的方式导入。';
+  }
+  $('#where-box').innerHTML = html;
+  scan();
+})();
+</script>
+</body>
+</html>

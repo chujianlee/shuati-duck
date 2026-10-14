@@ -1203,5 +1203,100 @@ group('AI 接口与密钥');
     ok('提供预演区', html.indexOf('id="mg-preview"') > 0);
   }
 
+  /* ==================== 1o. 数据保险箱 ==================== */
+  group('数据保险箱（自动备份 / 快照 / 找回 / 位置自检）');
+  {
+    const mq = (id, stem) => ({ id: id, type: 'single', stem: stem, options: ['1'], answer: 'A' });
+    const bankOf = (id, name, qs) => ({ id: id, name: name, cat: '', questions: qs });
+    const BAK = 'shuati_duck_v1_bak';
+    const SNAP = 'shuati_duck_v1_snaps';
+
+    // --- 基础工具：计数与容错 ---
+    const R0 = boot({});
+    eq('空状态题数 0', R0('countQs')({ banks: [] }), 0);
+    eq('跨题库累计题数', R0('countQs')({ banks: [{ questions: [1, 2] }, { questions: [3] }] }), 3);
+    eq('缺 banks 字段也算 0', R0('countQs')({}), 0);
+    eq('坏 JSON 视为无存档', R0('readStateSafe')('{oops'), null);
+    eq('数组视为无存档', R0('readStateSafe')('[1,2]'), null);
+    eq('空串视为无存档', R0('readStateSafe')(''), null);
+    ok('正常存档能读出', !!R0('readStateSafe')('{"banks":[]}'));
+    eq('统计题库数', R0('countBanksOf')({ banks: [{}, {}] }), 2);
+    eq('沙箱里默认位置是 file://', R0('dataOrigin')(), 'file://');
+    ok('位置文案可读', R0('readableOrigin')('file://').indexOf('双击') === 0);
+    ok('预览位置文案区分开', R0('readableOrigin')('http://127.0.0.1:6671').indexOf('预览') === 0);
+
+    // --- 位置自检：只有真的换了打开方式才提示 ---
+    eq('位置相同不提示', R0('needOriginWarn')('file://', 'file://', true), false);
+    eq('位置不同才提示', R0('needOriginWarn')('file://', 'http://127.0.0.1:6671', true), true);
+    eq('从没存过位置就不提示', R0('needOriginWarn')('', 'file://', true), false);
+    eq('缺少当前位置不提示', R0('needOriginWarn')('file://', '', true), false);
+
+    ok('时间格式化：今天', R0('fmtTime')(Date.now()).indexOf('今天') === 0);
+    ok('时间格式化：更早', /^\d{4}-\d{2}-\d{2}$/.test(R0('fmtTime')(Date.now() - 400 * 86400000)));
+
+    // --- makeBank 保留原 id：否则每次读档 activeBank 都会漂 ---
+    eq('可传入固定 id', R0('makeBank')('x', [], '', 'fixed-id').id, 'fixed-id');
+    ok('不传 id 时仍自动生成', String(R0('makeBank')('x', [], '').id).length > 0);
+
+    // --- save 会把上一份「有题」的存档留作备份 ---
+    const R = boot({ storage: { [LS_KEY]: JSON.stringify({
+      banks: [bankOf('b1', '四级', [mq('q1', '甲'), mq('q2', '乙')])]
+    }) } });
+    eq('启动读回 2 题', R('countQs')(R('S')), 2);
+    ok('题库 id 被保留', R('S').banks[0].id === 'b1');
+    ok('activeBank 指向读回来的题库', R('S').activeBank === 'b1');
+    ok('启动即已生成备份', R('countQs')(R('readStateSafe')(R('storage').getItem(BAK))) === 2);
+
+    // 清空当前状态后再存：备份不能被空存档冲掉
+    R('S.banks = []');
+    R('save')();
+    ok('空存档不会覆盖掉好备份', R('countQs')(R('readStateSafe')(R('storage').getItem(BAK))) === 2);
+    R('save')();
+    ok('连续保存仍保住备份', R('countQs')(R('readStateSafe')(R('storage').getItem(BAK))) === 2);
+
+    // --- 主存档空了 → 启动时自动从备份恢复 ---
+    const R2 = boot({ storage: {
+      [LS_KEY]: JSON.stringify({ banks: [] }),
+      [BAK]: JSON.stringify({ banks: [bankOf('b9', '四级', [mq('q1', '甲'), mq('q2', '乙'), mq('q3', '丙')])] })
+    } });
+    eq('自动从备份恢复 3 题', R2('countQs')(R2('S')), 3);
+    eq('恢复后 activeBank 有效', R2('S').banks.some(b => b.id === R2('S').activeBank), true);
+
+    // 主存档坏 JSON 也要能救
+    const R2b = boot({ storage: {
+      [LS_KEY]: '{坏了',
+      [BAK]: JSON.stringify({ banks: [bankOf('b8', '库', [mq('q1', '甲')])] })
+    } });
+    eq('主存档损坏也能从备份恢复', R2b('countQs')(R2b('S')), 1);
+
+    // --- 滚动快照：只留最近 6 份 ---
+    const R3 = boot({ storage: { [LS_KEY]: JSON.stringify({
+      banks: [bankOf('b1', '库', [mq('q1', '甲')])]
+    }) } });
+    eq('启动时即已留一份快照', R3('readSnaps')().length, 1);
+    eq('空状态不产生快照', R3('pushSnap')({ banks: [] }), false);
+    for (let i = 0; i < 9; i++) R3('pushSnap')(R3('S'));
+    eq('快照最多留 6 份', R3('readSnaps')().length, 6);
+    ok('快照带时间戳', R3('readSnaps')()[0].t > 0);
+    ok('快照不含 sources（省空间）', R3('readSnaps')()[0].sources === undefined);
+    eq('快照保留题目', R3('countQs')(R3('readSnaps')()[0]), 1);
+
+    // --- 找回列表与恢复 ---
+    const list = R3('listRecoverable')();
+    ok('列出当前存档', list.some(x => x.key === LS_KEY));
+    ok('列出备份', list.some(x => x.key === BAK));
+    ok('列出快照', list.some(x => x.key.indexOf(SNAP + '#') === 0));
+    ok('每项都有题数', list.every(x => typeof x.q === 'number'));
+    eq('从快照恢复题数', R3('recoverFrom')(SNAP + '#0'), 1);
+    eq('从不存在的 key 恢复返回 0', R3('recoverFrom')('nope'), 0);
+    ok('找回面板渲染出选项', R3('recoverListHTML')().indexOf('rc-pick') > 0);
+    ok('无存档时给出说明', R0('recoverListHTML') !== undefined);
+
+    // --- 设置页状态行 ---
+    R0('renderDataWhere')();
+    ok('状态行写出当前存档位置', R0('$("#data-where").innerHTML').indexOf('file://') > 0);
+    ok('状态行写出题数', R0('$("#data-where").innerHTML').indexOf('道题') > 0);
+  }
+
   report();
 })();

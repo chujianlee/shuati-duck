@@ -183,6 +183,14 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
   border-bottom:1px solid rgba(240,147,43,.35)}
 #storage-warn button{flex:none;border:1px solid currentColor;background:transparent;color:inherit;
   border-radius:8px;padding:3px 10px;cursor:pointer;font-size:12px}
+/* 换地方打开导致看不到旧数据时的顶部提示 */
+#origin-warn{position:fixed;top:0;left:0;right:0;z-index:301;display:flex;align-items:center;
+  justify-content:center;flex-wrap:wrap;gap:10px;padding:10px 16px;font-size:13px;
+  background:var(--warn-soft);color:var(--warn);border-bottom:1px solid rgba(240,147,43,.35)}
+#origin-warn button{flex:none;border:1px solid currentColor;background:transparent;color:inherit;
+  border-radius:8px;padding:3px 10px;cursor:pointer;font-size:12px}
+#origin-warn b{color:inherit}
+body.has-topbar{padding-top:46px}
 .toast{background:var(--text);color:var(--bg);padding:9px 18px;border-radius:99px;font-size:13px;
   box-shadow:0 8px 24px rgba(0,0,0,.2);animation:fade .2s}
 .spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;
@@ -563,13 +571,18 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
       <div class="card">
         <h3>💾 数据管理</h3>
         <div class="row">
-          <button class="btn" id="btn-backup">⬇ 导出全部备份</button>
+          <button class="btn primary" id="btn-backup">⬇ 导出备份文件</button>
           <button class="btn" id="btn-restore">⬆ 导入备份</button>
           <input type="file" id="restore-file" accept=".json" hidden />
+          <button class="btn" id="btn-recover" title="从自动备份 / 快照里找回">🛟 找回数据</button>
+          <span class="grp-sep"></span>
           <button class="btn danger" id="btn-wipe">清空所有数据</button>
         </div>
-        <div class="muted" style="font-size:11.5px;margin-top:10px">
-          所有数据保存在本机浏览器（localStorage），不上传任何服务器。换电脑或清缓存前记得导出备份。
+        <div id="data-where" class="muted" style="font-size:11.5px;margin-top:10px"></div>
+        <div class="muted" style="font-size:11.5px;margin-top:6px">
+          数据存在本机浏览器（localStorage），不上传任何服务器。<b>换电脑、清缓存、换打开方式前，先导出一份备份文件</b>
+          —— 导出的 JSON 是唯一能跨环境带走的形态。应用本身也会自动留一份备份和最近 6 次快照，
+          出问题可点「🛟 找回数据」。
         </div>
       </div>
       <div class="card">
@@ -603,6 +616,16 @@ const fmtDay = d => d.getFullYear() + '-' +
   String(d.getMonth() + 1).padStart(2, '0') + '-' +
   String(d.getDate()).padStart(2, '0');
 const today = () => fmtDay(new Date());
+// 快照时间显示：今天 → 时:分，今年 → 月-日，更早 → 年-月-日
+function fmtTime(ts) {
+  const t = new Date(Number(ts) || 0);
+  if (isNaN(t.getTime())) return '';
+  const p = n => String(n).padStart(2, '0');
+  const d = fmtDay(t), now = today();
+  if (d === now) return '今天 ' + p(t.getHours()) + ':' + p(t.getMinutes());
+  if (d.slice(0, 4) === now.slice(0, 4)) return d.slice(5);
+  return d;
+}
 const dayAdd = (d, n) => {
   let t = new Date(String(d) + 'T00:00:00');
   if (isNaN(t.getTime())) t = new Date();          // 非法日期兜底，避免产生 NaN
@@ -662,6 +685,17 @@ function download(name, content, type) {
 
 /* ==================== 状态 ==================== */
 const LS = 'shuati_duck_v1';
+/* 数据保险箱：localStorage 只存一份的话，遇到「换了个地方打开」或一次写入失败
+   就全没了。这里多留两条后路：
+   LS_BAK  = 上一次成功保存的完整存档（主存档空了/坏了时自动顶上）
+   LS_SNAP = 最近 6 份滚动快照（只存题库，不存 PDF 原文，省空间）
+   LS_ORIGIN = 上次保存时的打开位置（用来识别「换地方打开导致看不到旧数据」） */
+const LS_BAK = 'shuati_duck_v1_bak';
+const LS_SNAP = 'shuati_duck_v1_snaps';
+const LS_ORIGIN = 'shuati_duck_v1_origin';
+const SNAP_MAX = 6;
+const SNAP_GAP = 10 * 60 * 1000;   // 快照最小间隔 10 分钟
+const EXPORT_NAG = 30;             // 距上次导出新增这么多题就提醒导出备份
 
 // 安全存储：IDE 内置预览等沙箱环境会禁用 localStorage（报 allow-same-origin 错）。
 // 这里探测一次：可用就用真 localStorage；不可用退化为内存存储——
@@ -691,8 +725,36 @@ function showStorageBanner() {
     + '请退出预览，直接双击 index.html 用浏览器打开，即可正常保存。</span>'
     + '<button id="storage-warn-x">知道了</button>';
   document.body.appendChild(bar);
+  try { document.body.classList.add('has-topbar'); } catch (e) {}
   const x = $('#storage-warn-x');
   if (x) x.onclick = () => bar.remove();
+}
+let originBarShown = false;
+/* 换地方打开的自检：上次数据存在 A，这次在 B 打开 —— 两边 localStorage 不通，
+   用户就会以为「更新版本把我的题弄没了」。这里明说是位置换了，并给出找回入口。 */
+function showOriginWarn(prevOrigin, curOrigin) {
+  if (originBarShown) return;
+  originBarShown = true;
+  const bar = document.createElement('div');
+  bar.id = 'origin-warn';
+  bar.innerHTML = '<span>⚠ 这次是在 <b>' + esc(readableOrigin(curOrigin)) + '</b> 打开的，'
+    + '而上次的题存在 <b>' + esc(readableOrigin(prevOrigin)) + '</b> —— 这两个位置的存档互不相通，'
+    + '所以看不到之前的题（题没丢，只是不在这儿）。</span>'
+    + '<button id="origin-recover">🛟 找回数据</button>'
+    + '<button id="origin-import">⬆ 导入备份文件</button>'
+    + '<button id="origin-warn-x">知道了</button>';
+  document.body.appendChild(bar);
+  try { document.body.classList.add('has-topbar'); } catch (e) {}
+  const close = () => { bar.remove(); try { document.body.classList.remove('has-topbar'); } catch (e) {} };
+  const x = $('#origin-warn-x'); if (x) x.onclick = close;
+  const rc = $('#origin-recover'); if (rc) rc.onclick = () => { close(); go('settings'); openRecover(); };
+  const im = $('#origin-import'); if (im) im.onclick = () => { close(); go('settings'); $('#btn-restore').click(); };
+}
+// 纯函数：判断是否需要提示「换地方了」（上一份存档有题但位置不同才算）
+function needOriginWarn(prevOrigin, curOrigin, hasData) {
+  if (!prevOrigin || !curOrigin) return false;
+  if (prevOrigin === curOrigin) return false;
+  return !!hasData;
 }
 
 const TYPES = { single: '单选', multiple: '多选', judge: '判断', blank: '填空', essay: '简答' };
@@ -726,24 +788,170 @@ let S = {
   ai: { preset: AI_PRESET_NAME, endpoint: AI_ENDPOINT_PRESET, model: AI_MODEL_PRESET, key: AI_KEY_PRESET },
   log: {},   // { '2026-10-12': {n: 12, ok: 9} }
   theme: 'light',
-  sources: [] // 导入的资料 { id, name, text, chars }
+  sources: [],      // 导入的资料 { id, name, text, chars }
+  lastExportQ: 0    // 上次导出备份时的题数，用来提醒「该导出一份了」
 };
 
+/* ---------- 数据保险箱（纯函数为主，便于单测） ---------- */
+
+// localStorage 是按「协议+域名+端口」隔离的：双击打开（file://）和预览窗口
+// （http://127.0.0.1:xxxx）是两套互不相通的存档，这是「数据突然没了」的头号原因。
+function dataOrigin() {
+  try {
+    const o = String((typeof location !== 'undefined' && location.origin) || '');
+    if (o && o !== 'null') return o;
+    return 'file://';
+  } catch (e) { return 'file://'; }
+}
+function readableOrigin(o) {
+  o = String(o || '');
+  if (o === 'file://') return '双击打开（file://）';
+  if (/^https?:\/\/(127\.0\.0\.1|localhost)/.test(o)) return '预览窗口（' + o + '）';
+  return o || '未知位置';
+}
+// 安全读存档：坏 JSON / 非对象一律当没有，不让启动流程崩掉
+function readStateSafe(raw) {
+  if (!raw) return null;
+  try {
+    const d = JSON.parse(raw);
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+    return d;
+  } catch (e) { return null; }
+}
+function countQs(d) {
+  if (!d || !Array.isArray(d.banks)) return 0;
+  return d.banks.reduce((a, b) => a + ((b && Array.isArray(b.questions)) ? b.questions.length : 0), 0);
+}
+function countBanksOf(d) { return (d && Array.isArray(d.banks)) ? d.banks.length : 0; }
+// 快照只留题库与统计：sources 里是 PDF/PPT 全文，几份副本就能撑爆配额
+function snapOf(st) {
+  return {
+    t: Date.now(),
+    banks: (st.banks || []).map(b => ({ name: b.name, cat: b.cat || '', created: b.created || 0, questions: b.questions || [] })),
+    log: st.log || {}
+  };
+}
+function readSnaps() {
+  try {
+    const a = JSON.parse(storage.getItem(LS_SNAP) || '[]');
+    return Array.isArray(a) ? a : [];
+  } catch (e) { return []; }
+}
+function pushSnap(st) {
+  if (!countQs(st)) return false;
+  try {
+    const arr = readSnaps();
+    arr.unshift(snapOf(st));
+    while (arr.length > SNAP_MAX) arr.pop();
+    storage.setItem(LS_SNAP, JSON.stringify(arr));
+    return true;
+  } catch (e) {
+    // 配额满了：先丢掉全部快照再试一次；还不行就放弃快照，
+    // 但绝不能因此影响主存档的写入。
+    try {
+      storage.removeItem(LS_SNAP);
+      storage.setItem(LS_SNAP, JSON.stringify([snapOf(st)]));
+      return true;
+    } catch (e2) { return false; }
+  }
+}
+// 列出所有还能救回来的数据：当前存档 / 自动备份 / 6 份快照 / 其它历史 key
+function allStorageKeys() {
+  const out = [];
+  try {
+    if (typeof storage.length === 'number' && typeof storage.key === 'function') {
+      for (let i = 0; i < storage.length; i++) { const k = storage.key(i); if (k) out.push(k); }
+    } else if (storage._d) { Object.keys(storage._d).forEach(k => out.push(k)); }
+  } catch (e) {}
+  return out;
+}
+function listRecoverable() {
+  const out = [];
+  const push = (key, label, d) => {
+    if (!d) return;
+    const q = countQs(d), nb = countBanksOf(d);
+    if (!q && !nb) return;
+    out.push({ key: key, label: label, t: d.t || 0, banks: nb, q: q });
+  };
+  push(LS, '当前存档', readStateSafe(storage.getItem(LS)));
+  push(LS_BAK, '上一次自动备份', readStateSafe(storage.getItem(LS_BAK)));
+  readSnaps().forEach((s, i) => push(LS_SNAP + '#' + i, '自动快照 ' + (i + 1), s));
+  const skip = [LS, LS_BAK, LS_SNAP, LS_ORIGIN];
+  allStorageKeys().forEach(k => {
+    if (skip.indexOf(k) >= 0 || String(k).indexOf('shuati') !== 0) return;
+    push(k, '其它存档（' + k + '）', readStateSafe(storage.getItem(k)));
+  });
+  return out;
+}
+// 从某个来源恢复。返回恢复进来的题数（0 表示这份是空的/坏的）
+function recoverFrom(key) {
+  key = String(key || '');
+  let raw = null;
+  const h = key.indexOf('#');
+  if (h > 0) {
+    const arr = readSnaps();
+    const one = arr[+key.slice(h + 1)];
+    raw = one ? JSON.stringify(one) : null;
+  } else raw = storage.getItem(key);
+  const d = readStateSafe(raw);
+  if (!d) return 0;
+  storage.setItem(LS, JSON.stringify(d));
+  return countQs(d);
+}
+
+let lastSnapAt = 0;
+let exportNagShown = false;
+// 重要时刻（刚入库一批题、清空数据前）立刻留一份快照，不等节流
+function snapNow() {
+  if (pushSnap(S)) lastSnapAt = Date.now();
+}
 function save() {
-  try { storage.setItem(LS, JSON.stringify(S)); }
-  catch (e) {
+  try {
+    const s = JSON.stringify(S);
+    // 只有上一份存档里「还有题」时才留作备份，否则会把好备份冲成空存档
+    const prev = readStateSafe(storage.getItem(LS));
+    if (prev && countQs(prev) > 0) {
+      try { storage.setItem(LS_BAK, JSON.stringify(prev)); } catch (e) {}
+    }
+    storage.setItem(LS, s);
+    try { storage.setItem(LS_ORIGIN, dataOrigin()); } catch (e) {}
+    const now = Date.now();
+    if (countQs(S) > 0 && now - lastSnapAt > SNAP_GAP) {
+      if (pushSnap(S)) lastSnapAt = now;
+    }
+    maybeNagExport();
+  } catch (e) {
     const quota = e && /quota|exceed/i.test(String(e.name) + String(e.message));
     toast(quota ? '本机存储空间满了：一次导入的资料太多，建议移除已导入的资料或分批导入'
                 : '保存失败：' + (e && e.message ? e.message : '未知错误'), 'long');
   }
 }
+// 攒了不少题却没导出过 → 提醒存一份文件，这是唯一能跨环境带走数据的方式。
+// 存不住数据的环境（预览窗口）更要催：那些题刷新就没了。
+function maybeNagExport() {
+  if (exportNagShown) return;
+  const n = countQs(S) - (Number(S.lastExportQ) || 0);
+  if (!STORAGE_OK) {
+    if (countQs(S) > 0 && n > 0) {
+      exportNagShown = true;
+      toast('⚠ 当前环境存不住数据，这些题刷新就没了 —— 请到「设置 → 数据管理」导出备份文件', 'long');
+    }
+    return;
+  }
+  if (n < EXPORT_NAG) return;
+  exportNagShown = true;
+  toast('💾 已新增 ' + n + ' 道题，建议到「设置 → 数据管理」导出一份备份文件', 'long');
+}
 function load() {
-  let d = null;
-  try {
-    const raw = storage.getItem(LS);
-    if (raw) d = JSON.parse(raw);
-  } catch (e) {
-    console.warn('本地存档解析失败，将以干净状态启动：', e);
+  let d = readStateSafe(storage.getItem(LS));
+  let rescued = 0;
+  // 主存档空了/坏了 → 自动用上一次备份顶上
+  if (!d || countQs(d) === 0) {
+    const bak = readStateSafe(storage.getItem(LS_BAK));
+    if (bak && countQs(bak) > 0) { d = bak; rescued = countQs(bak); }
+  }
+  if (!d) {
+    try { console.warn('本地存档解析失败，将以干净状态启动'); } catch (e) {}
   }
   const defaults = S;
   if (d && typeof d === 'object' && !Array.isArray(d)) {
@@ -756,11 +964,15 @@ function load() {
     if (Array.isArray(d.sources)) S.sources = d.sources;
     // 题目逐条重跑 normQ，补齐新版本新增的字段（st / wrong / group 等）。
     // 旧存档里的题目没有 st，渲染时 q.st.seen 会抛 TypeError 直接白屏。
+    // 第四个参数把原 id 带过来：否则每次读档题库 id 都变，activeBank 会永远落回第一个库。
     S.banks = (Array.isArray(d.banks) ? d.banks : []).map(b => makeBank(
       String((b && b.name) || '未命名题库'),
       ((b && Array.isArray(b.questions)) ? b.questions : []),
-      (b && b.cat) || ''
+      (b && b.cat) || '',
+      (b && b.id) || ''
     ));
+    if (d.activeBank) S.activeBank = d.activeBank;
+    if (typeof d.lastExportQ === 'number') S.lastExportQ = d.lastExportQ;
   }
   // 本地没存过 Key 时，用代码里预置的值兜底（方便提前配好，开箱即用）
   if (!S.ai.key && AI_KEY_PRESET) S.ai.key = AI_KEY_PRESET;
@@ -768,9 +980,10 @@ function load() {
   if (!S.banks.length) S.banks.push(makeBank('示例题库', demoQuestions()));
   if (!S.activeBank || !S.banks.find(b => b.id === S.activeBank)) S.activeBank = S.banks[0].id;
   save();
+  if (rescued) toast('🛟 主存档是空的，已自动从备份恢复 ' + rescued + ' 道题', 'long');
 }
-function makeBank(name, qs, cat) {
-  return { id: uid(), name: name, cat: cat || '', created: Date.now(), questions: (qs || []).map(normQ) };
+function makeBank(name, qs, cat, keepId) {
+  return { id: keepId || uid(), name: name, cat: cat || '', created: Date.now(), questions: (qs || []).map(normQ) };
 }
 /* ---------- 分类（文件夹导入后自动生成的分组） ---------- */
 const DEFAULT_CAT = '未分类';
@@ -895,6 +1108,7 @@ function go(v) {
   if (v === 'library') renderLibrary();
   if (v === 'wrong') renderWrong();
   if (v === 'stats') renderStats();
+  if (v === 'settings') renderDataWhere();
   if (v === 'practice') {
     $('#p-run').style.display = 'none';
     $('#p-done').style.display = 'none';
@@ -1553,6 +1767,7 @@ $('#btn-add').onclick = () => {
   if (first) S.activeBank = first.b.id;
   filters.cat = '';
   save();
+  snapNow();     // 刚入库的题立刻留一份快照，别只等 10 分钟节流
   toast('已加入：' + names.join('、') +
     (skipped ? '　· 跳过重复 ' + skipped + ' 题' : ''), 'long');
   pending = [];
@@ -2306,7 +2521,44 @@ async function exportDocx(mode) {
 }
 $('#btn-export-docx').onclick = () => exportDocx('full');
 $('#btn-export-quiz').onclick = () => exportDocx('quiz');
-$('#btn-backup').onclick = () => download('刷题鸭备份_' + today() + '.json', JSON.stringify(S, null, 2));
+$('#btn-backup').onclick = () => {
+  download('刷题鸭备份_' + today() + '.json', JSON.stringify(S, null, 2));
+  S.lastExportQ = countQs(S);      // 记下导出时的题数，之后攒够 30 道再提醒
+  exportNagShown = false;
+  save();
+  toast('已导出，出题量变化时记得再导一份');
+};
+
+/* ---------- 🛟 找回数据：从自动备份 / 快照 / 历史存档里选一份恢复 ---------- */
+function recoverListHTML() {
+  const list = listRecoverable().filter(x => x.q > 0 || x.banks > 0);
+  if (!list.length) {
+    return '<p>这台机器上没找到任何可恢复的存档。</p>' +
+      '<p class="muted" style="font-size:12.5px">如果你之前是在<b>另一个位置</b>（比如预览窗口 vs 双击打开）加的题，' +
+      '那边的存档这边读不到——只能回到原来的打开方式，在那里导出 JSON，再回来导入。</p>';
+  }
+  return '<p style="margin-bottom:10px">下面这台机器上还能找到的存档，选一份恢复：</p>' +
+    list.map((x, i) =>
+      '<label class="mg-row"><input type="radio" name="rc-pick" value="' + esc(x.key) + '"' +
+        (i === 0 ? ' checked' : '') + ' />' +
+        '<span class="mg-name">' + esc(x.label) +
+        '<span class="mg-meta">' + x.banks + ' 题库 · ' + x.q + ' 题' +
+        (x.t ? ' · ' + fmtTime(x.t) : '') + '</span></span></label>').join('') +
+    '<div class="mg-hintbox">恢复会<b>覆盖</b>当前这套数据。拿不准就先「⬇ 导出全部备份」存一份。</div>';
+}
+function openRecover() {
+  modal('🛟 找回数据', recoverListHTML(), () => {
+    const pick = $$('[name=rc-pick]').find(r => r.checked);
+    if (!pick) { toast('没有可恢复的存档'); return false; }
+    const n = recoverFrom(pick.value);
+    if (!n) { toast('这份存档是空的，换一份试试'); return false; }
+    S = { banks: [], activeBank: null, ai: S.ai, log: {}, theme: S.theme, sources: [] };
+    load(); refreshBankUI();
+    toast('✅ 已恢复 ' + n + ' 道题', 'long');
+  }, '恢复这份');
+}
+$('#btn-recover').onclick = openRecover;
+
 $('#btn-restore').onclick = () => $('#restore-file').click();
 $('#restore-file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
@@ -2325,7 +2577,12 @@ $('#restore-file').onchange = async e => {
   e.target.value = '';
 };
 $('#btn-wipe').onclick = () => modal('清空所有数据',
-  '<p>这会删除全部题库、错题记录和统计，<b>无法恢复</b>。建议先导出备份。</p>', () => {
+  '<p>这会清空全部题库、错题记录和统计。建议先「⬇ 导出备份文件」。</p>' +
+  '<p class="muted" style="font-size:12.5px;margin-top:8px">清空前会自动留一份到「🛟 找回数据」里，' +
+  '万一是手滑，还能从那儿捞回来。</p>', () => {
+    // 清空前先把当前状态存进备份，误点也能从「找回数据」捞回来
+    try { storage.setItem(LS_BAK, JSON.stringify(S)); } catch (e) {}
+    try { pushSnap(S); } catch (e) {}
     storage.removeItem(LS);
     S = { banks: [], activeBank: null, ai: S.ai, log: {}, theme: S.theme, sources: [] };
     S.banks.push(makeBank('示例题库', demoQuestions()));
@@ -3154,6 +3411,19 @@ function applyTheme() {
   document.body.dataset.theme = S.theme || 'light';
   const t = $('#theme-now'); if (t) t.textContent = '当前：' + (S.theme === 'dark' ? '深色' : '浅色');
 }
+/* 设置页「数据管理」下的状态行：明确写出题存在哪、有多少、多久没导出。
+   「题突然没了」绝大多数是打开方式变了，把这行摆出来能一眼自查。 */
+function renderDataWhere() {
+  const box = $('#data-where');
+  if (!box) return;
+  const n = countQs(S);
+  const since = n - (Number(S.lastExportQ) || 0);
+  box.innerHTML = '📍 当前存档位置：<b>' + esc(readableOrigin(dataOrigin())) + '</b>' +
+    '　·　' + S.banks.length + ' 个题库 / <b>' + n + '</b> 道题' +
+    (STORAGE_OK ? '' : '　·　<span style="color:var(--warn)">当前环境无法保存，刷新即丢失</span>') +
+    '<br>上次导出备份：' + (S.lastExportQ ? '题数 ' + S.lastExportQ + ' 道' +
+      (since > 0 ? '（之后新增 ' + since + ' 道，建议再导一份）' : '（已是最新）') : '从未导出');
+}
 
 /* ==================== 启动 ==================== */
 load();
@@ -3164,8 +3434,15 @@ renderBankSel();
 renderPracticeOverview();
 updateDue();
 renderQList();
+renderDataWhere();
 // 沙箱预览（数据不可保存）只提示一次，且不再弹 API 配置框——弹了也存不住
 if (!STORAGE_OK) showStorageBanner();
+// 换地方打开（双击 ↔ 预览）时明确告知，这正是「更新后题没了」的真正原因
+if (STORAGE_OK) {
+  const prevOrigin = storage.getItem(LS_ORIGIN);
+  const curOrigin = dataOrigin();
+  if (needOriginWarn(prevOrigin, curOrigin, countQs(S) >= 0 && !!prevOrigin)) showOriginWarn(prevOrigin, curOrigin);
+}
 // 没配过 Key 就引导一次，之后不再打扰
 if (STORAGE_OK && !S.ai.key && !S.apiSetupSeen) showApiSetup();
 </script>
