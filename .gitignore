@@ -10,6 +10,9 @@ apikey.local.js
 找回的题库_*.json
 一键恢复_*.html
 
+# 同步服务的房间数据（用户题库，不入库）
+同步服务/data/
+
 # Python
 __pycache__/
 *.pyc
