@@ -29,3 +29,6 @@ desktop.ini
 
 # 本地生成的仓库概览页（仅用于双击查看，非项目产物）
 git-overview.html
+
+# 发布用的干净副本（不含密钥，勿入库）
+.publish/

@@ -1,0 +1,5 @@
+appId: wbapp_AjmiUPEjmY61qxHfm7wNPY
+name: 刷题鸭
+localDir: C:\Users\HP\WorkBuddy\刷题软件\.publish
+appType: web
+entryHtml: index.html
