@@ -40,8 +40,10 @@ function mkEl(sel, tag) {
     appendChild(c) { if (c) c.parentElement = el; },
     remove() {}, focus() {}, click() {},
     addEventListener() {},
-    querySelector(s) { return mkEl(s); },
-    querySelectorAll() { return []; }
+    /* 按 selector 缓存：弹窗里 $('[data-ok]', root) 挂上去的 onclick，
+       测试必须能拿到同一个对象才能点它（否则每次都是新的空元素）。 */
+    querySelector(s) { const c = el._q || (el._q = {}); return c[s] || (c[s] = mkEl(s)); },
+    querySelectorAll(s) { const c = el._qa || (el._qa = {}); return c[s] || (c[s] = []); }
   };
   return el;
 }

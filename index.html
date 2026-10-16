@@ -265,6 +265,10 @@ body.has-topbar{padding-top:46px}
   @supports (height:100dvh){ .app{min-height:100dvh} }
 
   .main{padding:14px 12px calc(var(--tabbar-h,94px) + 46px);max-width:100%}
+  /* scroll-padding：让「滚动到某个元素」时自动避开底部 Tab Bar。
+     没有它，浏览器/键盘/锚点把元素滚到视口最底部时，元素会正好压在 Tab Bar 底下
+     （看起来在屏幕上，手指却点不到）。 */
+  html{scroll-padding-bottom:calc(var(--tabbar-h,94px) + 12px)}
 
   /* ---------- 侧栏 → 底部 Tab Bar ---------- */
   .sidebar{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;flex:none;height:auto;
@@ -344,7 +348,9 @@ body.has-topbar{padding-top:46px}
   .ov-need{width:60px}
 
   /* ---------- 弹窗：从底部升起，占满宽度 ---------- */
-  .mask{padding:0;align-items:flex-end}
+  /* z-index 必须高过底部 Tab Bar（.sidebar 是 120）：否则弹窗的「确定 / 取消」
+     会压在 Tab Bar 底下 —— 看着在屏幕上，手指却永远点到的是 Tab Bar 的图标。 */
+  .mask{padding:0;align-items:flex-end;z-index:130}
   .modal{max-width:100%;max-height:88vh;border-radius:18px 18px 0 0;
     padding-bottom:env(safe-area-inset-bottom)}
   @supports (height:100dvh){ .modal{max-height:88dvh} }
@@ -713,6 +719,7 @@ body.has-topbar{padding-top:46px}
         <div class="row">
           <button class="btn primary" id="btn-backup">⬇ 导出备份文件</button>
           <button class="btn" id="btn-restore">⬆ 导入备份</button>
+          <button class="btn" id="btn-paste-restore" title="手机搬家：复制一段文本就行，不用找文件">📋 粘贴备份文本</button>
           <input type="file" id="restore-file" accept=".json" hidden />
           <button class="btn" id="btn-recover" title="从自动备份 / 快照里找回">🛟 找回数据</button>
           <span class="grp-sep"></span>
@@ -994,6 +1001,13 @@ function countQs(d) {
   return d.banks.reduce((a, b) => a + ((b && Array.isArray(b.questions)) ? b.questions.length : 0), 0);
 }
 function countBanksOf(d) { return (d && Array.isArray(d.banks)) ? d.banks.length : 0; }
+/* 校验一份「备份内容」能不能直接用。抽成纯函数是为了能单独测：
+   手机搬家时用户是粘贴一整段 JSON 文本，粘错了要给明确的中文原因，而不是白屏。 */
+function validateBackup(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return { ok: false, err: '不是有效的备份内容（应该是一整段以 { 开头的 JSON）' };
+  if (!Array.isArray(d.banks)) return { ok: false, err: '里面没找到题库（缺少 banks 字段），请确认复制的是「导出备份」得到的完整内容' };
+  return { ok: true, err: '', banks: countBanksOf(d), questions: countQs(d) };
+}
 // 快照只留题库与统计：sources 里是 PDF/PPT 全文，几份副本就能撑爆配额
 function snapOf(st) {
   return {
@@ -2739,22 +2753,52 @@ function openRecover() {
 $('#btn-recover').onclick = openRecover;
 
 $('#btn-restore').onclick = () => $('#restore-file').click();
+/* 备份恢复的落盘动作，文件导入和粘贴文本共用一份：
+   先落盘，再重置内存状态后走统一的 load()，这样空题库、缺字段、主题缺失
+   等全部复用同一套兜底逻辑，不会出现「恢复空备份后 bank() 返回 undefined 导致白屏」。
+   恢复前先把当前状态塞进 _bak / 快照，万一份恢复错了还能从「🛟 找回数据」捞回来。 */
+function applyBackupObject(d) {
+  const v = validateBackup(d);
+  if (!v.ok) throw new Error(v.err);
+  try { if (countQs(S) > 0) { storage.setItem(LS_BAK, JSON.stringify(S)); pushSnap(S); } } catch (e) {}
+  storage.setItem(LS, JSON.stringify(d));
+  const theme = (d.theme === 'dark' || d.theme === 'light') ? d.theme : S.theme;
+  S = { banks: [], activeBank: null, ai: { preset: AI_PRESET_NAME, endpoint: AI_ENDPOINT_PRESET, model: AI_MODEL_PRESET, key: AI_KEY_PRESET }, log: {}, theme: theme, sources: [] };
+  load();
+  refreshBankUI();
+  return v;
+}
 $('#restore-file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
-    const d = JSON.parse(await f.text());
-    if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('不是有效的备份文件');
-    // 先落盘，再重置内存状态后走统一的 load()：
-    // 这样空题库、缺字段、主题缺失等全部复用同一套兜底逻辑，
-    // 不会出现「恢复空备份后 bank() 返回 undefined 导致白屏」。
-    storage.setItem(LS, JSON.stringify(d));
-    const theme = (d.theme === 'dark' || d.theme === 'light') ? d.theme : S.theme;
-    S = { banks: [], activeBank: null, ai: { preset: AI_PRESET_NAME, endpoint: AI_ENDPOINT_PRESET, model: AI_MODEL_PRESET, key: AI_KEY_PRESET }, log: {}, theme: theme, sources: [] };
-    load();
-    refreshBankUI(); toast('✅ 备份已恢复');
+    const v = applyBackupObject(JSON.parse(await f.text()));
+    toast('✅ 备份已恢复：' + v.banks + ' 个题库 / ' + v.questions + ' 道题', 'long');
   } catch (err) { toast('恢复失败：' + err.message, 'long'); }
   e.target.value = '';
 };
+/* 手机搬家专用：手机上从微信里选 .json 文件很绕，复制一段文本反而最快。
+   电脑上导出 → 复制内容 → 微信发给自己 → 手机上长按粘贴 → 点这里恢复。 */
+$('#btn-paste-restore').onclick = () => modal('粘贴备份内容（手机搬家最省事）',
+  '<p class="muted" style="font-size:12.5px;margin:0 0 8px">' +
+  '把电脑上「⬇ 导出备份」得到的 JSON <b>整段复制</b>过来 —— 微信发给自己最方便，' +
+  '<b>不用在手机上找文件</b>。</p>' +
+  '<textarea id="restore-text" rows="8" style="width:100%;font-size:13px;line-height:1.5" ' +
+  'placeholder=\'在这里粘贴，内容应该以 {"banks":[...]} 开头…\'></textarea>' +
+  '<p class="muted" style="font-size:11.5px;margin:8px 0 0">' +
+  '恢复前会自动把当前的题留一份到「🛟 找回数据」，粘错了也能捞回来。</p>',
+  () => {
+    const el = $('#restore-text');
+    const t = String((el && el.value) || '').trim();
+    if (!t) { toast('还没粘贴内容'); return false; }
+    let d = null;
+    try { d = JSON.parse(t); } catch (err) {
+      toast('这段不是完整的 JSON：' + err.message + '，请重新完整复制一遍', 'long'); return false;
+    }
+    try {
+      const v = applyBackupObject(d);
+      toast('✅ 已恢复 ' + v.banks + ' 个题库 / ' + v.questions + ' 道题', 'long');
+    } catch (err) { toast('恢复失败：' + err.message, 'long'); return false; }
+  }, '恢复这份');
 $('#btn-wipe').onclick = () => modal('清空所有数据',
   '<p>这会清空全部题库、错题记录和统计。建议先「⬇ 导出备份文件」。</p>' +
   '<p class="muted" style="font-size:12.5px;margin-top:8px">清空前会自动留一份到「🛟 找回数据」里，' +

@@ -1392,5 +1392,70 @@ group('AI 接口与密钥');
     eq('有真实题库时标记为已加载', R2('hadRealArchive'), true);
   }
 
+  /* ==================== 1s. 粘贴备份文本（手机搬家） ==================== */
+  group('粘贴备份文本（手机搬家不用找文件）');
+  {
+    const R = boot({});
+    const V = R('validateBackup');
+
+    eq('空内容被拒', V(null).ok, false);
+    eq('数组被拒', V([{ id: 'b1' }]).ok, false);
+    eq('字符串被拒', V('{"banks":[]}').ok, false);
+    eq('缺 banks 字段被拒', V({ questions: [{ stem: 'x' }] }).ok, false);
+    ok('拒绝时给中文原因', /没找到题库|不是有效的备份/.test(V({ questions: [] }).err));
+    eq('banks 不是数组被拒', V({ banks: 'abc' }).ok, false);
+
+    const good = { banks: [
+      { id: 'b1', name: '英语四级', cat: '', questions: [
+        { id: 'q1', type: 'single', stem: '甲', options: ['1'], answer: 'A' },
+        { id: 'q2', type: 'judge', stem: '乙', answer: 'T' }
+      ]},
+      { id: 'b2', name: '线代', cat: '', questions: [] }
+    ], theme: 'dark' };
+    const v = V(good);
+    eq('正常备份通过', v.ok, true);
+    eq('数出题库数', v.banks, 2);
+    eq('数出题数', v.questions, 2);
+    eq('空 banks 也算合法备份', V({ banks: [] }).ok, true);
+    eq('空备份题数为 0', V({ banks: [] }).questions, 0);
+
+    // 真点一次按钮：空内容 → 提示后弹窗不关（onOk 返回 false）
+    const $ = R('$');
+    ok('粘贴入口按钮已挂上', $ && typeof $('#btn-paste-restore').onclick === 'function');
+    $('#restore-text').value = '';
+    $('#btn-paste-restore').onclick();
+    ok('空内容时不关弹窗（让用户能接着粘）',
+      typeof $('[data-ok]', $('#modal-root')).onclick === 'function');
+
+    // 粘一段非法 JSON → 也不关弹窗
+    $('#restore-text').value = '{banks:[坏掉的';
+    $('#btn-paste-restore').onclick();
+    ok('非法 JSON 时不关弹窗', typeof $('[data-ok]', $('#modal-root')).onclick === 'function');
+
+    // 粘一份好备份 → 真的落盘并恢复
+    const R2 = boot({ storage: { [LS_KEY]: JSON.stringify({
+      banks: [{ id: 'old', name: '原来的库', cat: '', questions: [
+        { id: 'oq', type: 'single', stem: '旧题', options: ['1'], answer: 'A' }
+      ]}]
+    }) } });
+    const $2 = R2('$');
+    // 先把已有快照清掉，只观察「这一次恢复」留下的那份，否则断言会被启动时的
+    // 其它快照掩盖，改成假绿（血泪：这条之前就是绿的，把保护删掉也照样绿）
+    R2('localStorage').removeItem(LS_KEY + '_snaps');
+    $2('#restore-text').value = JSON.stringify(good);
+    $2('#btn-paste-restore').onclick();
+    $2('[data-ok]', $2('#modal-root')).onclick();
+    eq('粘贴恢复后题库数', R2('S').banks.length, 2);
+    eq('粘贴恢复后题数', R2('countQs')(R2('S')), 2);
+    eq('恢复到第一个库', R2('S').banks[0].name, '英语四级');
+    eq('备份里的主题也跟着恢复', R2('S').theme, 'dark');
+    // 粘错了也能捞回来：恢复前的旧状态必须进了「找回数据」的快照
+    // （注意 _bak 会被 load() 后的 save() 刷成新状态，真正兜底的是快照）
+    const snaps = R2('readSnaps')();
+    eq('恢复前恰好留下一份快照', snaps.length, 1);
+    eq('快照里是恢复前的旧题', R2('countQs')(snaps[0] || {}), 1);
+    ok('快照里能找到旧题库名', (snaps[0] && snaps[0].banks || []).some(b => b.name === '原来的库'));
+  }
+
   report();
 })();
