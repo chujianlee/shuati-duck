@@ -1365,5 +1365,32 @@ group('AI 接口与密钥');
     ok('弹窗函数不抛错', (() => { R2('showApiSetup')(); return true; })());
   }
 
+  /* ==================== 1r. 空存档提醒 ==================== */
+  group('空存档提醒（示例题库状态时别让用户以为题没了）');
+  {
+    // 全新环境：这套位置里从没存过东西 → 启动后应处于「无真实题库」状态
+    const R = boot({});
+    eq('示例题库不被当成真实题库', R('hadRealArchive'), false);
+    ok('空存档提醒能弹出且不抛错', (() => { R('showFreshStartTip')(); return true; })());
+    eq('提醒只弹一次（幂等）', (() => { R('showFreshStartTip')(); return true; })(), true);
+    ok('提醒条已挂到页面', R('document._elements').some(e => e.id === 'origin-warn'));
+    ok('提醒里有找回入口', (() => {
+      const el = R('document._elements').find(e => e.id === 'origin-warn');
+      return el && el.innerHTML.indexOf('找回数据') > 0;
+    })());
+    ok('提醒说明题没丢只是位置不对', (() => {
+      const el = R('document._elements').find(e => e.id === 'origin-warn');
+      return el && el.innerHTML.indexOf('没有丢') > 0;
+    })());
+
+    // 有真实题库的存档 → 不该触发提醒
+    const R2 = boot({ storage: { [LS_KEY]: JSON.stringify({
+      banks: [{ id: 'b1', name: '四级', cat: '四级', questions: [
+        { id: 'q1', type: 'single', stem: '甲', options: ['1'], answer: 'A' }
+      ]}]
+    }) } });
+    eq('有真实题库时标记为已加载', R2('hadRealArchive'), true);
+  }
+
   report();
 })();

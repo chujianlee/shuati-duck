@@ -875,8 +875,7 @@ function showStorageBanner() {
   const x = $('#storage-warn-x');
   if (x) x.onclick = () => bar.remove();
 }
-let originBarShown = false;
-/* 换地方打开的自检：上次数据存在 A，这次在 B 打开 —— 两边 localStorage 不通，
+let originBarShown = false;/* 换地方打开的自检：上次数据存在 A，这次在 B 打开 —— 两边 localStorage 不通，
    用户就会以为「更新版本把我的题弄没了」。这里明说是位置换了，并给出找回入口。 */
 function showOriginWarn(prevOrigin, curOrigin) {
   if (originBarShown) return;
@@ -901,6 +900,30 @@ function needOriginWarn(prevOrigin, curOrigin, hasData) {
   if (!prevOrigin || !curOrigin) return false;
   if (prevOrigin === curOrigin) return false;
   return !!hasData;
+}
+let freshTipShown = false;
+/* 空存档提醒：这套位置里只有内置示例题、没有任何用户题库时弹出。
+   典型场景：WorkBuddy 预览面板的端口每次都可能变（6671→4171…），
+   localStorage 按端口隔离，端口一变就是全新空存档——用户会以为「题又没了」。
+   题其实还在原来的打开方式（双击 / 手机线上）里，这里说清楚并给找回入口。 */
+function showFreshStartTip() {
+  if (freshTipShown) return;
+  freshTipShown = true;
+  try {
+    const bar = document.createElement('div');
+    bar.id = 'origin-warn';
+    bar.innerHTML = '<span>ℹ️ 当前这个窗口里<b>还没有你的题库</b>（只看到 8 道内置示例题）。'
+      + '如果你之前加过题——多半是<b>换了个方式打开</b>（比如预览面板的端口变了、'
+      + '预览 vs 双击、或换了浏览器），各个位置的存档互不相通，<b>题还在原来那里，没有丢</b>。'
+      + '加题/刷题请固定用你常用的那种打开方式。</span>'
+      + '<button id="fresh-recover">🛟 找回数据</button>'
+      + '<button id="fresh-x">知道了</button>';
+    document.body.appendChild(bar);
+    try { document.body.classList.add('has-topbar'); } catch (e) {}
+    const close = () => { bar.remove(); try { document.body.classList.remove('has-topbar'); } catch (e) {} };
+    const x = $('#fresh-x'); if (x) x.onclick = close;
+    const rc = $('#fresh-recover'); if (rc) rc.onclick = () => { close(); go('settings'); openRecover(); };
+  } catch (e) { /* 提示条只是锦上添花，绝不能让它绊倒启动流程 */ }
 }
 
 const TYPES = { single: '单选', multiple: '多选', judge: '判断', blank: '填空', essay: '简答' };
@@ -1049,6 +1072,8 @@ function recoverFrom(key) {
 
 let lastSnapAt = 0;
 let exportNagShown = false;
+// 本次加载到的存档里有没有用户的真实题库（load() 里赋值，启动段读取）
+let hadRealArchive = true;
 // 重要时刻（刚入库一批题、清空数据前）立刻留一份快照，不等节流
 function snapNow() {
   if (pushSnap(S)) lastSnapAt = Date.now();
@@ -1101,6 +1126,9 @@ function load() {
   if (!d) {
     try { console.warn('本地存档解析失败，将以干净状态启动'); } catch (e) {}
   }
+  // 这套存档里到底有没有用户的真实题库（含备份恢复）。
+  // 没有的话启动时要提醒：你看到的只是示例题，之前加的题在别的打开方式里。
+  hadRealArchive = !!(d && countQs(d) > 0);
   const defaults = S;
   if (d && typeof d === 'object' && !Array.isArray(d)) {
     // 逐字段合并，而不是整体 Object.assign：
@@ -3707,6 +3735,8 @@ if (STORAGE_OK) {
   const prevOrigin = storage.getItem(LS_ORIGIN);
   const curOrigin = dataOrigin();
   if (needOriginWarn(prevOrigin, curOrigin, countQs(S) >= 0 && !!prevOrigin)) showOriginWarn(prevOrigin, curOrigin);
+  // 这套存档里只有示例题 → 大概率是开错了地方（新端口/新浏览器），别让用户以为题没了
+  if (!hadRealArchive) showFreshStartTip();
 }
 // 没配过 Key 就引导一次，之后不再打扰
 if (shouldShowApiSetup()) showApiSetup();
