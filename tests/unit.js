@@ -1329,5 +1329,41 @@ group('AI 接口与密钥');
     ok('短标签默认隐藏靠 CSS（结构与桌面一致）', true);
   }
 
+  /* ==================== 1q. API 配置引导只弹一次 ==================== */
+  group('AI 配置引导（只弹一次，不反复打扰）');
+  {
+    // 线上版没有内置 Key，没有这条就会导致关掉后刷新又弹一遍
+    const R = boot({ storage: { [LS_KEY]: JSON.stringify({
+      banks: [{ id: 'b1', name: '库', cat: '', questions: [] }],
+      apiSetupSeen: true
+    }) } });
+    eq('读回「已看过」标记', R('S').apiSetupSeen, true);
+    eq('已看过就不再弹', R('shouldShowApiSetup')(), false);
+
+    const R2 = boot({ storage: { [LS_KEY]: JSON.stringify({
+      banks: [{ id: 'b1', name: '库', cat: '', questions: [] }]
+    }) } });
+    // 注意：boot() 会跑完整启动段，此时引导已自动弹过一次并记为已看
+    eq('启动后已标记为看过', R2('S').apiSetupSeen, true);
+    // 重置回「从没看过 + 没 Key」，验证纯函数本身的条件
+    R2('S.apiSetupSeen = false; S.ai.key = ""');
+    eq('满足三个条件时该弹', R2('shouldShowApiSetup')(), true);
+    // 弹出即记一次：保存 / 取消 / 直接关掉都算看过
+    R2('showApiSetup')();
+    eq('弹出后立刻记下', R2('S').apiSetupSeen, true);
+    eq('弹出后不再满足弹出条件', R2('shouldShowApiSetup')(), false);
+
+    // 有内置 Key 时压根不该弹
+    const R3 = boot({ localKey: 'sk-test', storage: { [LS_KEY]: JSON.stringify({
+      banks: [{ id: 'b1', name: '库', cat: '', questions: [] }]
+    }) } });
+    eq('已有 Key 就不弹', R3('shouldShowApiSetup')(), false);
+
+    // 存不住数据的环境（预览窗口）也不弹——弹了也存不住
+    const R4 = boot({ noStorage: true });
+    eq('存不住数据时也不弹', R4('shouldShowApiSetup')(), false);
+    ok('弹窗函数不抛错', (() => { R2('showApiSetup')(); return true; })());
+  }
+
   report();
 })();

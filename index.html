@@ -819,8 +819,14 @@ function safeFileName(name, fallback) {
 function download(name, content, type) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([content], { type: type || 'application/json;charset=utf-8' }));
-  a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  a.download = name;
+  // 必须先挂到 DOM 再点：游离的 <a> 在部分环境（线上站点 / 移动端 Safari）
+  // 不会触发下载，表现为点了「导出」毫无反应——备份文件是唯一能跨设备搬数据的形态，
+  // 这里一旦失效，用户等于没有任何逃生通道。
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
 /* ==================== 状态 ==================== */
@@ -930,7 +936,8 @@ let S = {
   theme: 'light',
   sources: [],      // 导入的资料 { id, name, text, chars }
   lastExportQ: 0,   // 上次导出备份时的题数，用来提醒「该导出一份了」
-  touchTipSeen: false  // 手机上「两边数据不相通」的提示是否已看过
+  touchTipSeen: false,  // 手机上「两边数据不相通」的提示是否已看过
+  apiSetupSeen: false   // AI 配置引导是否已弹过（只弹一次，别反复打扰）
 };
 
 /* ---------- 数据保险箱（纯函数为主，便于单测） ---------- */
@@ -1115,6 +1122,8 @@ function load() {
     if (d.activeBank) S.activeBank = d.activeBank;
     if (typeof d.lastExportQ === 'number') S.lastExportQ = d.lastExportQ;
     S.touchTipSeen = !!d.touchTipSeen;
+    // 不恢复的话，每次刷新都会重新弹 AI 配置引导（用户抱怨过「保存完还让我再创一次」）
+    S.apiSetupSeen = !!d.apiSetupSeen;
   }
   // 本地没存过 Key 时，用代码里预置的值兜底（方便提前配好，开箱即用）
   if (!S.ai.key && AI_KEY_PRESET) S.ai.key = AI_KEY_PRESET;
@@ -3512,7 +3521,20 @@ function fillAI() {
 }
 
 // 首次打开（且没配过 Key）时自动弹一次，粘进去就完事
+/* 该不该弹 AI 配置引导（纯函数，便于单测）。
+   三个条件缺一不可：存得住数据 + 还没有 Key + 从没弹过。
+   线上版没有内置 Key，这条一漏就会导致「关掉后刷新又弹一遍」。 */
+function shouldShowApiSetup() {
+  if (!STORAGE_OK) return false;   // 预览窗口存不住，弹了也白弹
+  if (S.ai.key) return false;
+  if (S.apiSetupSeen) return false;
+  return true;
+}
 function showApiSetup() {
+  // 弹出即记一次：不管用户是保存、取消还是直接关掉，都不该再弹第二次。
+  // 原来只在点「保存」时记，点取消/✕ 就白关了，刷新又弹一遍，很烦。
+  S.apiSetupSeen = true;
+  save();
   const p = S.ai.preset || AI_PRESET_NAME;
   modal('🔑 配置 AI 接口（只需一次）',
     '<p style="font-size:13px;line-height:1.85;color:var(--text-2);margin-bottom:14px">' +
@@ -3687,7 +3709,7 @@ if (STORAGE_OK) {
   if (needOriginWarn(prevOrigin, curOrigin, countQs(S) >= 0 && !!prevOrigin)) showOriginWarn(prevOrigin, curOrigin);
 }
 // 没配过 Key 就引导一次，之后不再打扰
-if (STORAGE_OK && !S.ai.key && !S.apiSetupSeen) showApiSetup();
+if (shouldShowApiSetup()) showApiSetup();
 </script>
 </body>
 </html>

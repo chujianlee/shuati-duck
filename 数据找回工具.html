@@ -227,6 +227,8 @@ function download(name, content){
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
+  // 必须先挂进 DOM 再点：游离的 <a> 在部分环境下点了没反应
+  a.style.display = 'none';
   document.body.appendChild(a); a.click();
   setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
