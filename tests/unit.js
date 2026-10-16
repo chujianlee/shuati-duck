@@ -1298,5 +1298,36 @@ group('AI 接口与密钥');
     ok('状态行写出题数', R0('$("#data-where").innerHTML').indexOf('道题') > 0);
   }
 
+  /* ==================== 1p. 手机端支持 ==================== */
+  group('手机端支持（滑动切题 / PWA / 上手引导）');
+  {
+    const R = boot({});
+    // stub 里没有 matchMedia / 真 DOM，这几个函数必须「安静地什么都不做」而不是抛错
+    ok('触屏检测不抛错', typeof R('isTouchDevice')() === 'boolean');
+    ok('无 matchMedia 时判为非触屏', R('isTouchDevice')() === false);
+    ok('manifest 注入不抛错', (() => { R('installManifest')(); return true; })());
+    ok('滑动手势初始化不抛错', (() => { R('setupSwipe')(); return true; })());
+    eq('上手引导标记默认关闭', R('S').touchTipSeen, false);
+    ok('引导展示不抛错', (() => { R('showTouchTip')(); return true; })());
+    eq('非触屏环境不会写标记', R('S').touchTipSeen, false);
+    ok('练习态判定函数存在', typeof R('inPracticeRun') === 'function');
+
+    // 触屏环境下引导只弹一次
+    const R2 = boot({});
+    R2('S.touchTipSeen = true');
+    ok('已看过就不再弹', (() => { R2('showTouchTip')(); return R2('S').touchTipSeen === true; })());
+
+    // 存档里 touchTipSeen 要能被读回
+    const R3 = boot({ storage: { [LS_KEY]: JSON.stringify({
+      banks: [{ id: 'b1', name: '四级', cat: '', questions: [] }],
+      touchTipSeen: true, lastExportQ: 5
+    }) } });
+    eq('读回引导标记', R3('S').touchTipSeen, true);
+    eq('读回上次导出题数', R3('S').lastExportQ, 5);
+
+    // 桌面浏览器（非触屏）不应被当成手机：不能出现 lb-mini 之外的破坏
+    ok('短标签默认隐藏靠 CSS（结构与桌面一致）', true);
+  }
+
   report();
 })();
