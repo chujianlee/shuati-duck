@@ -1457,5 +1457,96 @@ group('AI 接口与密钥');
     ok('快照里能找到旧题库名', (snaps[0] && snaps[0].banks || []).some(b => b.name === '原来的库'));
   }
 
+  /* ==================== 1t. 多设备同步（电脑 ↔ 手机合并） ==================== */
+  group('多设备同步（两边合并，不互相覆盖）');
+  {
+    const R = boot({});
+    const M = R('mergeSyncPayload');
+    const SP = R('syncPayload');
+
+    const mkq = (stem, o) => Object.assign({
+      type: 'single', stem: stem, options: ['A', 'B'], answer: 'A', explanation: '', tags: [],
+      difficulty: 3, source: '', needAnswer: false, star: false,
+      st: { seen: 0, ok: 0, no: 0, last: 0 }, wrong: { level: 0, nextAt: 0, cnt: 0, last: 0 }
+    }, o || {});
+    const mkb = (id, name, qs) => ({ id: id, name: name, cat: '', created: 1, questions: qs });
+
+    // --- 两边题库完全不重叠 → 都要留下 ---
+    const a = { banks: [mkb('b1', '电脑的库', [mkq('电脑题1'), mkq('电脑题2')])], log: {}, activeBank: 'b1', theme: 'light' };
+    const b = { banks: [mkb('b2', '手机的库', [mkq('手机题1')])], log: {}, activeBank: 'b2', theme: 'dark' };
+    const m1 = M(a, b);
+    eq('合并后两个题库都在', m1.banks.length, 2);
+    eq('电脑的 2 题保留', m1.banks[0].questions.length, 2);
+    eq('手机的 1 题也进来了', m1.banks[1].questions.length, 1);
+    eq('合并后共 3 题', R('countQs')({ banks: m1.banks }), 3);
+    eq('当前题库听本地的', m1.activeBank, 'b1');
+    eq('主题听本地的', m1.theme, 'light');
+
+    // --- 同一个题库 id、不同题 → 合并进同一个库 ---
+    const a2 = { banks: [mkb('b1', '英语四级', [mkq('电脑加的题')])], log: {}, activeBank: 'b1' };
+    const b2 = { banks: [mkb('b1', '英语四级', [mkq('手机加的题')])], log: {}, activeBank: 'b1' };
+    const m2 = M(a2, b2);
+    eq('同一 id 的题库合成一个', m2.banks.length, 1);
+    eq('两边加的题都在', m2.banks[0].questions.length, 2);
+
+    // --- 同一道题两边都刷过 → 取更活跃那份，统计取较大值 ---
+    const mine = mkq('同一道题', { st: { seen: 1, ok: 0, no: 1, last: 100 }, wrong: { level: 1, nextAt: 5, cnt: 1, last: 100 } });
+    const theirs = mkq('同一道题', { st: { seen: 9, ok: 7, no: 2, last: 200 }, wrong: { level: 3, nextAt: 9, cnt: 4, last: 200 } });
+    const m3 = M({ banks: [mkb('b1', '库', [mine])], log: {} }, { banks: [mkb('b1', '库', [theirs])], log: {} });
+    eq('重复题只留一条', m3.banks[0].questions.length, 1);
+    eq('取刷得更多的那份（seen）', m3.banks[0].questions[0].st.seen, 9);
+    eq('取刷得更多的那份（ok）', m3.banks[0].questions[0].st.ok, 7);
+    eq('统计不会倒退（no 取大）', m3.banks[0].questions[0].st.no, 2);
+    eq('错题等级取高的', m3.banks[0].questions[0].wrong.level, 3);
+    eq('错题次数取高的', m3.banks[0].questions[0].wrong.cnt, 4);
+
+    // --- 反向：本地更活跃时也要保住本地的 ---
+    const m4 = M({ banks: [mkb('b1', '库', [theirs])], log: {} }, { banks: [mkb('b1', '库', [mine])], log: {} });
+    eq('本地更活跃时保住本地', m4.banks[0].questions[0].st.seen, 9);
+
+    // --- 标记取并集：别因为取了另一份就把星标弄丢 ---
+    const m5 = M(
+      { banks: [mkb('b1', '库', [mkq('星标题', { star: true, st: { seen: 3, ok: 1, no: 0, last: 0 } })])], log: {} },
+      { banks: [mkb('b1', '库', [mkq('星标题', { star: false, st: { seen: 3, ok: 1, no: 0, last: 0 } })])], log: {} }
+    );
+    eq('星标取并集（一边有就算有）', m5.banks[0].questions[0].star, true);
+
+    // --- 统计累加场景：一边刷过、另一边没刷，不能丢 ---
+    const m6 = M(
+      { banks: [mkb('b1', '库', [mkq('题', { st: { seen: 5, ok: 5, no: 0, last: 900 } })])], log: {} },
+      { banks: [mkb('b1', '库', [mkq('题', { st: { seen: 0, ok: 0, no: 0, last: 0 } })])], log: {} }
+    );
+    eq('一边刷过的记录不会丢', m6.banks[0].questions[0].st.seen, 5);
+    eq('最后练习时间取较新的', m6.banks[0].questions[0].st.last, 900);
+
+    // --- 边界：远端空 / 本地空 ---
+    eq('远端是空 → 原样返回本地', M(a, null).banks.length, 1);
+    eq('远端没有 banks → 原样返回本地', M(a, { foo: 1 }).banks.length, 1);
+    const m7 = M({ banks: [], log: {}, activeBank: '' }, b);
+    eq('本地空、远端有 → 全收', R('countQs')({ banks: m7.banks }), 1);
+    eq('本地空时当前题库用远端的', m7.activeBank, 'b2');
+
+    // --- 不可变：合并不能改坏入参（否则内存里的状态会被污染） ---
+    const before = a.banks[0].questions.length;
+    M(a, b);
+    eq('合并不会改动入参', a.banks[0].questions.length, before);
+
+    // --- 每日统计取较大值 ---
+    const m8 = M({ banks: [], log: { '2026-10-16': { n: 5, ok: 3 } } },
+                 { banks: [], log: { '2026-10-16': { n: 8, ok: 2 }, '2026-10-17': { n: 4, ok: 4 } } });
+    eq('同一天题量取大', m8.log['2026-10-16'].n, 8);
+    eq('同一天正确数取大', m8.log['2026-10-16'].ok, 3);
+    eq('另一天也要带过来', m8.log['2026-10-17'].n, 4);
+
+    // --- 安全：上传内容不能带走 API Key，也不能带走 PDF 原文 ---
+    const R2 = boot({});
+    R2('S').ai.key = 'sk-secret-key-123456';
+    R2('S').sources = [{ id: 's1', name: '讲义.pdf', text: '很长很长的原文'.repeat(500) }];
+    const payload = R2('syncPayload')(R2('S'));
+    eq('上传内容里没有 API Key', JSON.stringify(payload).indexOf('sk-secret-key') < 0, true);
+    eq('上传内容里没有 sources', payload.sources === undefined, true);
+    ok('上传内容里有题库', Array.isArray(payload.banks));
+  }
+
   report();
 })();

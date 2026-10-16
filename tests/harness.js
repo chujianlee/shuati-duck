@@ -90,7 +90,8 @@ function boot(o) {
       _listeners: listeners,
       _fire(t, evt) { (listeners[t] || []).forEach(fn => fn(evt)); },
       querySelector(s) { return cache[s] || (cache[s] = mkEl(s)); },
-      querySelectorAll(s) { const k = 'a' + s; return cache[k] || (cache[k] = []); }
+      querySelectorAll(s) { const k = 'a' + s; return cache[k] || (cache[k] = []); },
+      getElementById(id) { return cache['#' + id] || (cache['#' + id] = mkEl('#' + id)); }
     },
     localStorage: o.noStorage
       ? { setItem() { throw new Error('denied'); }, getItem() { throw new Error('denied'); }, removeItem() { throw new Error('denied'); } }

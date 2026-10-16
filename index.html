@@ -733,6 +733,20 @@ body.has-topbar{padding-top:46px}
         </div>
       </div>
       <div class="card">
+        <h3>☁️ 多设备同步</h3>
+        <div class="row">
+          <button class="btn primary" id="btn-sync-now">🔄 立即同步</button>
+          <button class="btn" id="btn-sync-setup">⚙ 连接设置</button>
+          <button class="btn" id="btn-sync-auto">自动同步：关</button>
+        </div>
+        <div id="sync-status" class="muted" style="font-size:11.5px;margin-top:10px"></div>
+        <div class="muted" style="font-size:11.5px;margin-top:6px">
+          电脑和手机连同一个「房间」，题库就会双向合并：两边加的题都会出现，
+          做题记录和错题进度取更完整的那份（<b>不会互相覆盖</b>）。
+          没配置也能照常用 —— 同步只是额外的一层保险，<b>真正的存档始终在你本机</b>。
+        </div>
+      </div>
+      <div class="card">
         <h3>🎨 外观</h3>
         <div class="row">
           <button class="btn" id="btn-theme">切换深色 / 浅色</button>
@@ -1107,6 +1121,8 @@ function save() {
       if (pushSnap(S)) lastSnapAt = now;
     }
     maybeNagExport();
+    // 同步写回本地时不要再触发一次推送，否则会自己踢自己形成循环
+    if (!syncApplying) scheduleSync();
   } catch (e) {
     const quota = e && /quota|exceed/i.test(String(e.name) + String(e.message));
     toast(quota ? '本机存储空间满了：一次导入的资料太多，建议移除已导入的资料或分批导入'
@@ -1166,6 +1182,9 @@ function load() {
     S.touchTipSeen = !!d.touchTipSeen;
     // 不恢复的话，每次刷新都会重新弹 AI 配置引导（用户抱怨过「保存完还让我再创一次」）
     S.apiSetupSeen = !!d.apiSetupSeen;
+    // 同步配置（服务器地址 / 房间号 / 密码 / 上次同步时间）
+    S.sync = (d.sync && typeof d.sync === 'object') ? d.sync
+      : { on: false, url: '', room: '', token: '', lastAt: 0, lastMsg: '' };
   }
   // 本地没存过 Key 时，用代码里预置的值兜底（方便提前配好，开箱即用）
   if (!S.ai.key && AI_KEY_PRESET) S.ai.key = AI_KEY_PRESET;
@@ -1174,6 +1193,262 @@ function load() {
   if (!S.activeBank || !S.banks.find(b => b.id === S.activeBank)) S.activeBank = S.banks[0].id;
   save();
   if (rescued) toast('🛟 主存档是空的，已自动从备份恢复 ' + rescued + ' 道题', 'long');
+}
+
+/* ==================== 多设备同步（自建服务器） ====================
+   电脑双击打开和手机访问网址是两套互不相通的存档，光靠导出/导入太麻烦。
+   这里接一个自己的服务器做中转：拉取 → 与本地合并 → 推回。
+   设计底线：同步挂了、没配、断网，都只是「同步不了」，刷题照旧，
+   本地存档永远是唯一事实来源（云端只是副本）。 */
+const SYNC_MAX_ROUND = 3;          // 冲突后最多重试几轮
+const SYNC_PUSH_GAP = 8000;        // 自动推送最小间隔，避免每答一题就打一次接口
+
+function syncCfg() {
+  const c = (S.sync && typeof S.sync === 'object') ? S.sync : {};
+  return {
+    on: !!c.on,
+    url: String(c.url || '').trim().replace(/\/+$/, ''),   // 去掉结尾斜杠，拼路径时不会变成 //
+    room: String(c.room || '').trim(),
+    token: String(c.token || ''),
+    lastAt: Number(c.lastAt) || 0,
+    lastMsg: String(c.lastMsg || '')
+  };
+}
+function syncReady(c) { return !!(c && c.url && c.room); }
+
+// 上传内容：故意不含 ai.key（本地密钥不外传）和 sources（PDF 原文太大，会撑爆服务端）
+function syncPayload(st) {
+  return {
+    v: 1,
+    banks: st.banks || [],
+    log: st.log || {},
+    activeBank: st.activeBank || '',
+    theme: st.theme || 'light'
+  };
+}
+function num(v) { const n = Number(v); return isFinite(n) ? n : 0; }
+// 「活跃度」：用来判断同一道题两边的记录谁更可信（刷得多的那份赢）
+function qActivity(q) {
+  const s = (q && q.st) || {}, w = (q && q.wrong) || {};
+  return num(s.seen) * 1000 + num(s.ok) * 10 + num(s.no) * 10 + num(w.cnt) * 10 + num(s.last) / 1e12;
+}
+// 合并同一道题的两份记录：内容取更活跃的那份，统计取较大值，标记取并集
+function syncMergeQ(a, b) {
+  const win = qActivity(b) > qActivity(a) ? b : a;      // 相等时保留 a（本地优先）
+  const sa = a.st || {}, sb = b.st || {}, wa = a.wrong || {}, wb = b.wrong || {};
+  const out = Object.assign({}, win);
+  out.star = !!(a.star || b.star);
+  out.needAnswer = !!(a.needAnswer || b.needAnswer);
+  out.st = {
+    seen: Math.max(num(sa.seen), num(sb.seen)),
+    ok: Math.max(num(sa.ok), num(sb.ok)),
+    no: Math.max(num(sa.no), num(sb.no)),
+    last: Math.max(num(sa.last), num(sb.last))
+  };
+  out.wrong = {
+    level: Math.max(num(wa.level), num(wb.level)),
+    nextAt: Math.max(num(wa.nextAt), num(wb.nextAt)),
+    cnt: Math.max(num(wa.cnt), num(wb.cnt)),
+    last: Math.max(num(wa.last), num(wb.last))
+  };
+  return out;
+}
+// 合并一个题库里的题目：按题干指纹去重，重复的两份再 mergeQ
+function syncMergeQuestions(aqs, bqs) {
+  const out = [], idx = {};
+  const push = q => {
+    if (!q) return;
+    const k = stemKey(q.stem);
+    if (!k) { out.push(q); return; }
+    if (idx[k] === undefined) { idx[k] = out.length; out.push(q); }
+    else out[idx[k]] = syncMergeQ(out[idx[k]], q);
+  };
+  (aqs || []).forEach(push);
+  (bqs || []).forEach(push);
+  return out;
+}
+function syncMergeBanks(a, b) {
+  const out = [], byId = {};
+  (a || []).forEach(bk => {
+    if (!bk) return;
+    const n = Object.assign({}, bk, { questions: (bk.questions || []).slice() });
+    if (bk.id) byId[bk.id] = n;
+    out.push(n);
+  });
+  (b || []).forEach(bk => {
+    if (!bk) return;
+    const t = bk.id ? byId[bk.id] : null;
+    if (t) {
+      t.questions = syncMergeQuestions(t.questions, bk.questions);
+      if (!t.name && bk.name) t.name = bk.name;
+      if (!t.cat && bk.cat) t.cat = bk.cat;
+    } else {
+      const n = Object.assign({}, bk, { questions: (bk.questions || []).slice() });
+      if (bk.id) byId[bk.id] = n;
+      out.push(n);
+    }
+  });
+  return out;
+}
+function syncMergeLog(a, b) {
+  const out = Object.assign({}, a || {});
+  Object.keys(b || {}).forEach(d => {
+    const x = out[d] || {}, y = b[d] || {};
+    out[d] = { n: Math.max(num(x.n), num(y.n)), ok: Math.max(num(x.ok), num(y.ok)) };
+  });
+  return out;
+}
+// 纯函数：把「云端那份」和「本地这份」合成一份。本地优先（名字、主题、当前题库都听本地的）
+function mergeSyncPayload(local, remote) {
+  const lp = local || {};
+  if (!remote || typeof remote !== 'object' || !Array.isArray(remote.banks)) {
+    return { banks: (lp.banks || []).slice(), log: Object.assign({}, lp.log || {}),
+             activeBank: lp.activeBank || '', theme: lp.theme || 'light' };
+  }
+  return {
+    banks: syncMergeBanks(lp.banks || [], remote.banks),
+    log: syncMergeLog(lp.log, remote.log),
+    activeBank: lp.activeBank || remote.activeBank || '',
+    theme: lp.theme || remote.theme || 'light'
+  };
+}
+function syncApi(cfg) {
+  const q = '?room=' + encodeURIComponent(cfg.room) + (cfg.token ? '&token=' + encodeURIComponent(cfg.token) : '');
+  return cfg.url + '/api/sync' + q;
+}
+async function syncFetchJSON(url, opt) {
+  const r = await fetch(url, opt);
+  if (!r.ok) {
+    const t = await r.text().catch(() => '');
+    let msg = t;
+    try { const j = JSON.parse(t); if (j && j.error) msg = j.error; } catch (e) {}
+    throw new Error((r.status === 401 ? '同步密码不对' : r.status === 413 ? '题库太大，服务端拒收' : 'HTTP ' + r.status) + (msg ? '：' + msg : ''));
+  }
+  return r.json();
+}
+/* 一次完整同步：拉 → 合 → 推。返回 {ok, msg, pulled, pushed}
+   冲突（别人刚推过）时重新拉一次再推，最多 SYNC_MAX_ROUND 轮。 */
+async function runSync(manual) {
+  const cfg = syncCfg();
+  if (!syncReady(cfg)) throw new Error('还没填服务器地址和房间号');
+  const url = syncApi(cfg);
+  let pulled = 0, pushed = 0;
+  for (let round = 0; round < SYNC_MAX_ROUND; round++) {
+    const remote = await syncFetchJSON(url, { method: 'GET' });
+    const local = syncPayload(S);
+    const merged = mergeSyncPayload(local, remote.payload);
+    const localN = countQs({ banks: local.banks });
+    const mergedN = countQs({ banks: merged.banks });
+    if (round === 0) pulled = mergedN - localN;                       // 云端带来多少新题
+    const sameAsRemote = JSON.stringify(merged) === JSON.stringify(
+      { banks: (remote.payload || {}).banks || [], log: (remote.payload || {}).log || {},
+        activeBank: (remote.payload || {}).activeBank || '', theme: (remote.payload || {}).theme || 'light' });
+    // 合并结果和云端一模一样，说明本地没有新东西要传 —— 只把云端结果落到本地就行
+    if (sameAsRemote) {
+      if (mergedN !== localN || JSON.stringify(merged.banks) !== JSON.stringify(local.banks)) {
+        applySyncPayload(merged); pushed = 0;
+      }
+      return { ok: true, pulled: pulled, pushed: 0, msg: pulled > 0 ? ('拉到 ' + pulled + ' 道题') : '已是最新' };
+    }
+    const r = await syncFetchJSON(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ baseRev: Number(remote.rev) || 0, payload: merged })
+    });
+    if (r.conflict) continue;                                          // 别人先推了，下一轮重新合并
+    applySyncPayload(merged);
+    pushed = 1;
+    return { ok: true, pulled: pulled, pushed: 1, msg: (pulled > 0 ? '拉到 ' + pulled + ' 道，' : '') + '已上传合并结果' };
+  }
+  throw new Error('同步冲突，重试 ' + SYNC_MAX_ROUND + ' 轮仍未成功，请再点一次');
+}
+// 把合并结果写回本地：只改同步范围内的字段，ai.key / sources 保持本地原样
+function applySyncPayload(m) {
+  if (!m || !Array.isArray(m.banks)) return;
+  S.banks = m.banks;
+  S.log = m.log || S.log;
+  if (m.activeBank) S.activeBank = m.activeBank;
+  if (!S.banks.find(b => b.id === S.activeBank)) S.activeBank = (S.banks[0] || {}).id || '';
+  syncApplying = true;
+  try { save(); } finally { syncApplying = false; }
+  try { refreshBankUI(); updateDue(); renderQList ? renderQList() : 0; } catch (e) {}
+}
+let syncBusy = false, syncTimer = null, lastPushAt = 0, syncApplying = false;
+function syncStatusText() {
+  const c = syncCfg();
+  if (!syncReady(c)) return '还没配置：点「⚙ 连接设置」填上服务器地址和房间号。';
+  const t = c.lastAt ? new Date(c.lastAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '从未';
+  return '房间「' + esc(c.room) + '」 · 上次同步：' + t + (c.lastMsg ? '（' + esc(c.lastMsg) + '）' : '');
+}
+function renderSyncStatus() {
+  const el = document.getElementById('sync-status');
+  if (el) el.innerHTML = syncStatusText();
+  const b = document.getElementById('btn-sync-auto');
+  if (b) b.textContent = '自动同步：' + (syncCfg().on ? '开' : '关');
+}
+function saveSyncCfg(patch) {
+  S.sync = Object.assign({ on: false, url: '', room: '', token: '', lastAt: 0, lastMsg: '' }, S.sync || {}, patch || {});
+  save(); renderSyncStatus();
+}
+// 静默自动同步：失败也不打扰（只在状态栏显示），刷题不受任何影响
+async function autoSync() {
+  const c = syncCfg();
+  if (!c.on || !syncReady(c) || syncBusy) return;
+  await doSync(false);
+}
+async function doSync(manual) {
+  const c = syncCfg();
+  if (!syncReady(c)) {
+    if (manual) openSyncSetup();
+    return;
+  }
+  if (syncBusy) { if (manual) toast('正在同步中…'); return; }
+  syncBusy = true;
+  if (manual) toast('🔄 正在同步…');
+  try {
+    const r = await runSync(manual);
+    saveSyncCfg({ lastAt: Date.now(), lastMsg: r.msg || '' });
+    if (manual) toast('✅ 同步完成：' + (r.msg || ''), 'long');
+  } catch (e) {
+    const msg = String((e && e.message) || e);
+    saveSyncCfg({ lastMsg: '失败：' + msg });
+    // Failed to fetch 大概率是地址不通 / 服务器没开 / 手机和服务器不在同一个网
+    if (manual) toast('❌ 同步失败：' + msg, 'long');
+  } finally {
+    syncBusy = false;
+    lastPushAt = Date.now();
+    renderSyncStatus();
+  }
+}
+// 保存后自动推一次（防抖），让「刚加的题」尽快出现在另一台设备上
+function scheduleSync() {
+  if (!syncCfg().on || !syncReady(syncCfg())) return;
+  if (syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => { syncTimer = null; doSync(false); }, SYNC_PUSH_GAP);
+}
+function openSyncSetup() {
+  const c = syncCfg();
+  modal('连接设置（多设备同步）',
+    '<p class="muted" style="font-size:12.5px;margin:0 0 10px">' +
+    '填你自己服务器上的同步服务地址。手机上打开刷题鸭后，填<b>一模一样的地址和房间号</b>，两边就能互通了。' +
+    '房间号随便起（比如 <code>cet4</code>），两台设备填一样的就行。</p>' +
+    '<label style="font-size:13px">服务器地址</label>' +
+    '<input id="sync-url" class="inp" style="width:100%;margin:4px 0 10px" value="' + esc(c.url) + '" placeholder="http://1.2.3.4:8788" />' +
+    '<label style="font-size:13px">房间号</label>' +
+    '<input id="sync-room" class="inp" style="width:100%;margin:4px 0 10px" value="' + esc(c.room) + '" placeholder="cet4" />' +
+    '<label style="font-size:13px">同步密码（服务端设了就填，没设留空）</label>' +
+    '<input id="sync-token" class="inp" style="width:100%;margin:4px 0 10px" value="' + esc(c.token) + '" placeholder="可留空" />' +
+    '<p class="muted" style="font-size:11.5px;margin:0">' +
+    '填完可以点「先测一下」，能连上再保存。同步只传题库和做题记录，' +
+    '<b>不会上传你的 API Key</b>，也不会传导入的 PDF/PPT 原文。</p>',
+    () => {
+      const url = String((document.getElementById('sync-url') || {}).value || '').trim();
+      const room = String((document.getElementById('sync-room') || {}).value || '').trim();
+      const token = String((document.getElementById('sync-token') || {}).value || '').trim();
+      if (!url || !room) { toast('服务器地址和房间号都要填'); return false; }
+      if (!/^https?:\/\//i.test(url)) { toast('地址要以 http:// 或 https:// 开头'); return false; }
+      saveSyncCfg({ url: url, room: room, token: token, on: true });
+      toast('已保存，点「🔄 立即同步」试一下');
+    }, '保存并开启');
 }
 function makeBank(name, qs, cat, keepId) {
   return { id: keepId || uid(), name: name, cat: cat || '', created: Date.now(), questions: (qs || []).map(normQ) };
@@ -2752,6 +3027,17 @@ function openRecover() {
 }
 $('#btn-recover').onclick = openRecover;
 
+/* ---------- 多设备同步 ---------- */
+$('#btn-sync-now').onclick = () => doSync(true);
+$('#btn-sync-setup').onclick = openSyncSetup;
+$('#btn-sync-auto').onclick = () => {
+  const c = syncCfg();
+  if (!syncReady(c)) { openSyncSetup(); return; }
+  saveSyncCfg({ on: !c.on });
+  toast(c.on ? '已关闭自动同步（仍可手动点「立即同步」）' : '已开启自动同步：启动时和改题后会自动同步');
+  if (!c.on) doSync(false);   // 刚开启就先同步一次，让用户马上看到效果
+};
+
 $('#btn-restore').onclick = () => $('#restore-file').click();
 /* 备份恢复的落盘动作，文件导入和粘贴文本共用一份：
    先落盘，再重置内存状态后走统一的 load()，这样空题库、缺字段、主题缺失
@@ -3768,6 +4054,7 @@ renderPracticeOverview();
 updateDue();
 renderQList();
 renderDataWhere();
+renderSyncStatus();
 showTouchTip();
 syncTabbarH();
 try { window.addEventListener('resize', syncTabbarH); } catch (e) {}
@@ -3784,6 +4071,8 @@ if (STORAGE_OK) {
 }
 // 没配过 Key 就引导一次，之后不再打扰
 if (shouldShowApiSetup()) showApiSetup();
+// 配了同步就开自动拉一次（延后一点，别跟首屏渲染抢时间；失败也静默，不影响刷题）
+try { setTimeout(() => { autoSync(); }, 2000); } catch (e) {}
 </script>
 </body>
 </html>
