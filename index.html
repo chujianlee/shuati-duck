@@ -192,6 +192,11 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
 .weak-row .wtr i{display:block;height:100%;border-radius:99px}
 .weak-row .wvv{width:38px;text-align:right;font-size:12px;font-weight:700;flex-shrink:0}
 .weak-row .wsub{width:88px;text-align:right;font-size:11px;color:var(--text-3);flex-shrink:0}
+/* 模考结算：逐题回顾 */
+.exq{padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-sm);
+  margin-bottom:8px;background:var(--surface-2)}
+.exq .st{font-size:13px;line-height:1.6}
+.exq .an{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
 /* ---------- modal / toast ---------- */
 .mask{position:fixed;inset:0;background:rgba(20,22,40,.5);backdrop-filter:blur(3px);z-index:100;
   display:grid;place-items:center;padding:20px;animation:fade .2s}
@@ -601,9 +606,20 @@ body.has-topbar{padding-top:46px}
             <div><label class="fld">题量（0 = 全部）</label>
               <input type="number" id="p-limit" value="0" min="0" /></div>
           </div>
-          <div class="row end" style="margin-top:16px">
+          <div class="row" style="margin-top:16px;flex-wrap:wrap;gap:10px">
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer">
+              <input type="checkbox" id="p-exam" /> 🎯 模考模式</label>
+            <select id="p-exam-min" style="width:auto" title="模考时长">
+              <option value="15">15 分钟</option><option value="30" selected>30 分钟</option>
+              <option value="45">45 分钟</option><option value="60">60 分钟</option></select>
+            <span class="muted" style="font-size:12px">定时 · 乱序 · 交卷才判分，中途不看答案</span>
+            <div class="grow"></div>
             <button class="btn primary" id="btn-start">开始刷题 →</button>
           </div>
+        </div>
+        <div class="card">
+          <h3>📅 考前计划</h3>
+          <div id="exam-plan"></div>
         </div>
         <div class="card">
           <h3>今日概览</h3>
@@ -616,11 +632,12 @@ body.has-topbar{padding-top:46px}
           <span class="chip b" id="p-idx">1 / 10</span>
           <span class="chip ok" id="p-ok">✓ 0</span>
           <span class="chip err" id="p-no">✗ 0</span>
+          <span class="chip b" id="p-exam-timer" style="display:none">⏱ 30:00</span>
           <button class="btn sm star" id="btn-star" title="收藏本题">☆ 收藏</button>
           <button class="btn sm" id="btn-prev" title="上一题（←）">← 上一题</button>
           <select id="p-jump" style="width:auto;min-width:104px" title="跳到某一题"></select>
           <div class="grow"></div>
-          <span class="muted kbd-hint">A–D 选择 · Enter 提交 · ← → 切换 · H 看答案</span>
+          <span class="muted kbd-hint" id="kbd-hint">A–D 选择 · Enter 提交 · ← → 切换 · H 看答案</span>
           <button class="btn sm ghost" id="btn-quit">结束</button>
         </div>
         <div class="pbar" style="margin-bottom:16px"><i id="p-bar" style="width:0"></i></div>
@@ -780,6 +797,19 @@ body.has-topbar{padding-top:46px}
           数据存在本机浏览器（localStorage），不上传任何服务器。<b>换电脑、清缓存、换打开方式前，先导出一份备份文件</b>
           —— 导出的 JSON 是唯一能跨环境带走的形态。应用本身也会自动留一份备份和最近 6 次快照，
           出问题可点「🛟 找回数据」。
+        </div>
+      </div>
+      <div class="card">
+        <h3>📅 考试倒计时</h3>
+        <div class="row" style="flex-wrap:wrap;gap:10px">
+          <input type="text" id="s-exam-name" placeholder="考试名称（如 英语四级）" style="flex:1;min-width:170px" />
+          <input type="date" id="s-exam-date" style="width:auto" />
+          <button class="btn primary" id="btn-save-exam">保存</button>
+          <button class="btn" id="btn-clear-exam">清除</button>
+        </div>
+        <div class="muted" style="font-size:11.5px;margin-top:8px">
+          填了之后，「开始练习」页会按剩余天数给你排每日题量：到期错题优先、新题补齐、易错题兜底，
+          考前照着刷就行。日期只存在你自己电脑的浏览器里，不上传。
         </div>
       </div>
       <div class="card">
@@ -1036,7 +1066,9 @@ let S = {
   sources: [],      // 导入的资料 { id, name, text, chars }
   lastExportQ: 0,   // 上次导出备份时的题数，用来提醒「该导出一份了」
   touchTipSeen: false,  // 手机上「两边数据不相通」的提示是否已看过
-  apiSetupSeen: false   // AI 配置引导是否已弹过（只弹一次，别反复打扰）
+  apiSetupSeen: false,  // AI 配置引导是否已弹过（只弹一次，别反复打扰）
+  examName: '',         // 考试名称（如 英语四级）——考前计划用
+  examDate: ''          // 考试日期 YYYY-MM-DD——考前计划用
 };
 
 /* ---------- 数据保险箱（纯函数为主，便于单测） ---------- */
@@ -1309,6 +1341,9 @@ function load() {
     S.touchTipSeen = !!d.touchTipSeen;
     // 不恢复的话，每次刷新都会重新弹 AI 配置引导（用户抱怨过「保存完还让我再创一次」）
     S.apiSetupSeen = !!d.apiSetupSeen;
+    // 考前计划：考试名称与日期（缺省就是没设，相关 UI 会引导去设置）
+    if (typeof d.examName === 'string') S.examName = d.examName;
+    if (typeof d.examDate === 'string') S.examDate = d.examDate;
     // 同步配置（服务器地址 / 房间号 / 密码 / 上次同步时间）
     S.sync = (d.sync && typeof d.sync === 'object') ? d.sync
       : { on: false, url: '', room: '', token: '', lastAt: 0, lastMsg: '' };
@@ -1697,18 +1732,22 @@ function demoQuestions() {
 /* ==================== 导航 ==================== */
 $$('#nav button').forEach(b => b.onclick = () => go(b.dataset.view));
 function go(v) {
+  // 模考中途切走页面 = 放弃这一轮：此时题目还没判分、没记过数据，
+  // 直接清掉计时器和运行态即可，不会丢任何做题记录
+  if (P.examMode && v !== 'practice') { clearExamTimer(); P.examMode = false; P.list = []; resetExamUI(); }
   $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'view-' + v));
   window.scrollTo(0, 0);
   if (v === 'library') renderLibrary();
   if (v === 'wrong') renderWrong();
   if (v === 'stats') renderStats();
-  if (v === 'settings') renderDataWhere();
+  if (v === 'settings') { renderDataWhere(); fillExam(); }
   if (v === 'practice') {
     $('#p-run').style.display = 'none';
     $('#p-done').style.display = 'none';
     $('#p-setup').style.display = '';
     renderPracticeOverview();
+    renderExamPlan();
   }
 }
 
@@ -3431,6 +3470,7 @@ function buildList(cfg) {
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 $('#btn-start').onclick = () => {
+  if ($('#p-exam').checked) return startExam();   // 模考模式：另一套流程
   const qs = buildList({
     bank: $('#p-bank').value, order: $('#p-order').value,
     type: $('#p-type').value, limit: +$('#p-limit').value || 0
@@ -3442,10 +3482,11 @@ $('#btn-start').onclick = () => {
   renderQ();
   syncJump();
 };
-$('#btn-quit').onclick = finishPractice;
-$('#btn-skip').onclick = () => { if (!P.answered) skipQ(); next(); };
+$('#btn-quit').onclick = () => { if (P.examMode) return finishExam(); finishPractice(); };
+$('#btn-skip').onclick = () => { if (P.examMode) return next(); if (!P.answered) skipQ(); next(); };
 $('#btn-next').onclick = () => {
   const q = P.list[P.idx];
+  if (P.examMode) return next();          // 模考不判分，直接走
   if (!P.answered) {
     if (['single', 'multiple', 'judge'].includes(q.type) && !P.picked) return toast('先选个答案');
     submit();
@@ -3484,17 +3525,17 @@ document.addEventListener('keydown', e => {
   if (k === 'Enter') { e.preventDefault(); $('#btn-next').click(); return; }
   if (k === 'ArrowLeft') { e.preventDefault(); prevQ(); return; }
   if (k === 'ArrowRight') { e.preventDefault(); $('#btn-next').click(); return; }
-  if (k === 'h' || k === 'H') { e.preventDefault(); peekAnswer(); return; } // 不会就直接看答案
+  if (k === 'h' || k === 'H') { if (P.examMode) return toast('模考中不能看答案，交了卷自然有讲评'); e.preventDefault(); peekAnswer(); return; } // 不会就直接看答案
   if (P.answered) return;
   const up = k.toUpperCase();
   if (!['A', 'B', 'C', 'D'].includes(up)) return;
   const i = 'ABCD'.indexOf(up);
-  if (q.type === 'single') { P.picked = 'ABCD'[i]; renderQ(); setTimeout(submit, 120); }
+  if (q.type === 'single') { P.picked = 'ABCD'[i]; renderQ(); if (!P.examMode) setTimeout(submit, 120); }
   else if (q.type === 'multiple') {
     const arr = Array.isArray(P.picked) ? P.picked : [];
     P.picked = arr.includes('ABCD'[i]) ? arr.filter(x => x !== 'ABCD'[i]) : arr.concat('ABCD'[i]);
     renderQ();
-  } else if (q.type === 'judge' && i < 2) { P.picked = i === 0 ? 'T' : 'F'; renderQ(); setTimeout(submit, 120); }
+  } else if (q.type === 'judge' && i < 2) { P.picked = i === 0 ? 'T' : 'F'; renderQ(); if (!P.examMode) setTimeout(submit, 120); }
 });
 
 function renderQ() {
@@ -3504,7 +3545,9 @@ function renderQ() {
   $('#p-ok').textContent = '✓ ' + P.ok;
   $('#p-no').textContent = '✗ ' + P.no;
   $('#p-bar').style.width = (P.idx / P.list.length * 100) + '%';
-  $('#btn-next').textContent = P.answered ? (P.idx === P.list.length - 1 ? '查看结果 🎉' : '下一题 →') : '提交答案';
+  $('#btn-next').textContent = P.examMode
+    ? (P.idx === P.list.length - 1 ? '🏁 交卷' : '下一题 →')
+    : P.answered ? (P.idx === P.list.length - 1 ? '查看结果 🎉' : '下一题 →') : '提交答案';
 
   const tb = TYPE_BADGE[q.type] || { cls: 'blank', txt: TYPES[q.type], hint: '' };
   let h = '<div class="row" style="margin-bottom:10px">' +
@@ -3546,11 +3589,11 @@ function renderQ() {
       '</span><input type="text" class="blank-in" data-i="' + i + '" placeholder="填写答案…" value="' +
       esc(keep[i] || '') + '"' + (P.answered ? ' disabled' : '') + ' /></div>').join('');
     // 不会就别硬填：直接给答案，并按答错记进错题本，之后仍会安排重练
-    if (!P.answered) h += peekBtnHTML();
+    if (!P.answered && !P.examMode) h += peekBtnHTML();
   } else {
     h += '<textarea id="essay-in" rows="5" placeholder="先自己写一遍答案，再对照参考答案…"' +
       (P.answered ? ' disabled' : '') + '>' + esc(P.picked || '') + '</textarea>';
-    if (!P.answered) h += peekBtnHTML('🙈 不会，直接看参考答案');
+    if (!P.answered && !P.examMode) h += peekBtnHTML('🙈 不会，直接看参考答案');
   }
 
   // 多选题实时提示已选几项，防止漏选/误以为只能选一个
@@ -3583,7 +3626,12 @@ function renderQ() {
 
 function submit() {
   const q = P.list[P.idx];
-  if (P.answered) return;
+  // q 可能已经不在：点了选项又立刻切页/交卷，P.list 被清空，
+  // 那个 140ms 的延时提交晚来一步，空手返回就行
+  if (!q || P.answered) return;
+  // 模考模式：只收作答、不判分。反馈和记账都等交卷统一来——
+  // 不然考中就看到对错，交卷时还会再记一次，统计数据直接翻倍
+  if (P.examMode) { harvestExamPick(); return; }
   let res;
   if (q.type === 'blank') {
     const inputs = $$('.blank-in').map(i => i.value.trim());
@@ -3626,7 +3674,7 @@ function peekBtnHTML(txt) {
    已作答 / 其它题型直接忽略，避免重复计数。 */
 function peekAnswer() {
   const q = P.list[P.idx];
-  if (!q || P.answered || (q.type !== 'blank' && q.type !== 'essay')) return false;
+  if (!q || P.answered || P.examMode || (q.type !== 'blank' && q.type !== 'essay')) return false;
   P.answered = true;
   record(q, false);
   if (q.type === 'essay') {
@@ -3795,17 +3843,39 @@ function record(q, ok) {
   }
   save(); updateDue();
 }
+/* 模考中把当前题的作答收进 P.results：
+   选择题存在 P.picked 里；填空/简答的答案在输入框中，必须先读出来——
+   否则点了「下一题」或「交卷」，填好的答案就丢了、被按未答记错。 */
+function harvestExamPick() {
+  if (!P.examMode) return;
+  const q = P.list[P.idx];
+  if (!q) return;
+  let picked = P.picked;
+  if (q.type === 'blank') {
+    const ins = $$('.blank-in');
+    if (ins.length) picked = ins.map(i => String(i.value == null ? '' : i.value).trim());
+  } else if (q.type === 'essay') {
+    const box = $('#essay-in');
+    if (box) picked = String(box.value || '');
+  }
+  const empty = picked == null || picked === '' ||
+    (Array.isArray(picked) && picked.every(v => !String(v).trim()));
+  if (!empty) P.results[P.idx] = { picked: picked };
+}
 // 跳到第 i 题。已作答过的题从 P.results 复现状态：锁定选项、重放反馈，
 // 且不会再 record() 一次（seen / ok / 错题本都不会被重复灌水）。
 function gotoQ(i) {
   if (i < 0 || i >= P.list.length) return;
+  // 模考模式：先把当前题的作答收起来，跳走再回来不丢（此时还没有判分结果）
+  if (P.examMode) harvestExamPick();
   P.idx = i;
   const r = P.results[i];
-  P.answered = !!r;
+  P.answered = P.examMode ? false : !!r;
   P.picked = r ? r.picked : null;
   P.selfDone = !!(r && r.essay);
   renderQ();
-  if (r) {
+  // 模考中不重放反馈：交了卷才有讲评，不然翻回去就泄题了
+  if (r && !P.examMode) {
     const q = P.list[i];
     if (r.essay) showEssayReview(q);
     else $('#fb-slot').innerHTML = objFeedbackHTML(q, { ok: r.ok, detail: r.detail || '' });
@@ -3818,7 +3888,7 @@ function prevQ() {
   playQAnim();
 }
 function next() {
-  if (P.idx + 1 >= P.list.length) return finishPractice();
+  if (P.idx + 1 >= P.list.length) return P.examMode ? finishExam() : finishPractice();
   gotoQ(P.idx + 1);
   playQAnim();
 }
@@ -3901,6 +3971,204 @@ function finishPractice() {
   P.list = []; renderPracticeOverview();
 }
 
+/* ---------- 模考模式 ----------
+   和普通练习的区别：定时、乱序、中途不给反馈、交卷统一判分。
+   所有判分逻辑复用 gradeChoice/gradeBlank/record，统计数据口径不变。 */
+let examTimer = null;
+function resetExamUI() {
+  $('#p-exam-timer').style.display = 'none';
+  $('#btn-quit').textContent = '结束';
+  $('#kbd-hint').textContent = 'A–D 选择 · Enter 提交 · ← → 切换 · H 看答案';
+  const ex = $('#p-exam'); if (ex) ex.checked = false;   // 交卷后取消勾选，免得下次点开始又进模考
+}
+function startExam() {
+  const minutes = +$('#p-exam-min').value || 30;
+  let qs = buildList({
+    bank: $('#p-bank').value, order: 'random',
+    type: $('#p-type').value, limit: +$('#p-limit').value || 0
+  });
+  const essayN = qs.filter(q => q.type === 'essay').length;
+  qs = qs.filter(q => q.type !== 'essay');   // 简答题没法自动判分，模考先不收
+  if (!qs.length) return toast('这个条件下没有可考的题（简答题不支持模考）');
+  if (essayN) toast('模考暂不支持简答题，已排除 ' + essayN + ' 道', 'long');
+  go('practice'); // 重置到设置页态，再打开运行态
+  P = { list: qs, idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null,
+        selfDone: false, results: {}, examMode: true, examMinutes: minutes,
+        examEndsAt: Date.now() + minutes * 60000 };
+  $('#p-setup').style.display = 'none';
+  $('#p-done').style.display = 'none';
+  $('#p-run').style.display = '';
+  $('#p-exam-timer').style.display = '';
+  $('#btn-quit').textContent = '🏁 交卷';
+  $('#kbd-hint').textContent = 'A–D 选择 · Enter 下一题 · ← → 切换 · 交了才给分';
+  startExamTimer();
+  renderQ();
+  syncJump();
+}
+function startExamTimer() {
+  clearExamTimer();
+  const tick = () => {
+    const left = Math.max(0, P.examEndsAt - Date.now());
+    const m = Math.floor(left / 60000), s = Math.floor(left % 60000 / 1000);
+    const el = $('#p-exam-timer');
+    if (el) {
+      el.textContent = '⏱ ' + m + ':' + String(s).padStart(2, '0');
+      el.className = 'chip ' + (left < 60000 ? 'err' : left < 300000 ? 'warn' : 'b');
+    }
+    if (left <= 0) { clearExamTimer(); toast('时间到，自动交卷！', 'long'); finishExam(); }
+  };
+  tick();
+  examTimer = setInterval(tick, 1000);
+}
+function clearExamTimer() { if (examTimer) { clearInterval(examTimer); examTimer = null; } }
+function answerText(q) {
+  if (q.type === 'judge') return q.answer === 'T' ? '正确' : '错误';
+  if (Array.isArray(q.answer)) return q.answer.join(' / ');
+  return String(q.answer == null ? '' : q.answer);
+}
+function pickedText(q, p) {
+  if (p == null || p === '') return '未作答';
+  if (q.type === 'judge') return p === 'T' ? '正确' : '错误';
+  if (Array.isArray(p)) return p.filter(v => String(v).trim()).join(' / ') || '未作答';
+  return String(p);
+}
+// 交卷：统一判分、统一记账、逐题回顾。未作答按答错记（进错题本安排重练）
+function finishExam() {
+  clearExamTimer();
+  harvestExamPick();   // 最后一题的作答可能还在输入框里，先收进来再判分
+  const list = P.list || [];
+  let unanswered = 0;
+  list.forEach((q, i) => {
+    const r = P.results[i];
+    const picked = r ? r.picked : null;
+    const filled = picked != null && !(Array.isArray(picked) && picked.some(v => !String(v).trim()));
+    let res = null;
+    if (filled) {
+      if (q.type === 'blank') res = gradeBlank(q, Array.isArray(picked) ? picked : [picked]);
+      else res = gradeChoice(q, picked);
+    }
+    if (res) record(q, res.ok);   // record 自己维护 P.ok/P.no、错题本与今日统计
+    else { record(q, false); unanswered++; }
+  });
+  P.done = list.length;
+  $('#p-run').style.display = 'none';
+  $('#p-setup').style.display = '';
+  resetExamUI();
+  const total = list.length;
+  const acc = total ? Math.round(P.ok / total * 100) : 0;
+  const rows = list.map((q, i) => {
+    const r = P.results[i];
+    const good = !!(r && r.ok);
+    if (good) return '';
+    return '<div class="exq"><div class="st">' + nl2br(q.stem) + '</div>' +
+      '<div class="an"><span class="chip err">你的答案 ' + esc(pickedText(q, r ? r.picked : null)) + '</span>' +
+      '<span class="chip ok">正确答案 ' + esc(answerText(q)) + '</span></div></div>';
+  }).join('');
+  $('#p-done').style.display = '';
+  $('#p-done').innerHTML = '<div class="card" style="padding:26px">' +
+    '<div style="text-align:center">' +
+    '<div style="font-size:13px;color:var(--text-2)">模考成绩 · ' + P.examMinutes + ' 分钟 · ' + total + ' 题</div>' +
+    '<div style="font-size:44px;font-weight:750;background:var(--grad);-webkit-background-clip:text;' +
+      'background-clip:text;-webkit-text-fill-color:transparent;margin:6px 0">' + acc + '%</div>' +
+    '<div class="row" style="justify-content:center"><span class="chip ok">✓ 正确 ' + P.ok + '</span>' +
+    '<span class="chip err">✗ 错误 ' + P.no + '</span>' +
+    (unanswered ? '<span class="chip warn">未答 ' + unanswered + '</span>' : '') + '</div></div>' +
+    (rows
+      ? '<div style="margin-top:18px;border-top:1px solid var(--border);padding-top:14px">' +
+        '<div style="font-size:13px;font-weight:700;margin-bottom:10px">错题回顾（已自动进错题本，按遗忘曲线安排重练）</div>' + rows + '</div>'
+      : '<div class="empty" style="padding:18px"><div class="big">🎉</div><div>全对，稳！</div></div>') +
+    '<div class="row end" style="margin-top:18px">' +
+    '<button class="btn" id="btn-ok-done">好的</button>' +
+    '<button class="btn primary" id="btn-again">再考一次</button></div></div>';
+  const okBtn = $('#btn-ok-done');
+  if (okBtn) okBtn.onclick = () => ($('#p-done').style.display = 'none');
+  const agBtn = $('#btn-again');
+  if (agBtn) agBtn.onclick = () => { $('#p-done').style.display = 'none'; startExam(); };
+  P.list = [];
+  renderPracticeOverview();
+  renderExamPlan();
+}
+
+/* ---------- 考前计划 ----------
+   填一个考试日期，按剩余天数把「到期错题 + 新题 + 易错题」排成每日题量。
+   期末前最怕的不是没题刷，是不知道今天该刷多少、刷什么。 */
+function daysUntil(dateStr, todayStr) {
+  if (!dateStr) return null;
+  const a = Date.parse(todayStr + 'T00:00:00'), b = Date.parse(dateStr + 'T00:00:00');
+  if (isNaN(a) || isNaN(b)) return null;
+  return Math.round((b - a) / 86400000);
+}
+function examPlan(qs, examDate, todayStr) {
+  const daysLeft = daysUntil(examDate, todayStr);
+  const due = (qs || []).filter(q => q.wrong && q.wrong.nextAt <= todayStr).length;
+  const unread = (qs || []).filter(q => !q.st.seen).length;
+  let target = 0;
+  if (daysLeft !== null) {
+    // 当天/已过：把到期错题清完就行；否则总量平摊到剩余天数，
+    // 夹在 10~60 之间——低于 10 没存在感，高于 60 根本刷不完
+    target = daysLeft <= 0 ? due : Math.max(10, Math.min(60, Math.ceil((due + unread) / daysLeft)));
+  }
+  return { daysLeft: daysLeft, due: due, unread: unread, target: target };
+}
+function buildDailyPlan(qs, examDate, todayStr) {
+  const plan = examPlan(qs, examDate, todayStr);
+  if (!plan.target) return [];
+  const all = qs || [];
+  const out = shuffle(all.filter(q => q.wrong && q.wrong.nextAt <= todayStr));           // ① 到期错题
+  const unread = shuffle(all.filter(q => !q.st.seen));                                    // ② 新题
+  const weak = shuffle(all.filter(q => q.st.seen && !out.includes(q) && !unread.includes(q) &&
+    (q.wrong || q.st.ok / q.st.seen < 0.6)));                                              // ③ 易错兜底
+  for (const q of unread) { if (out.length >= plan.target) break; out.push(q); }
+  for (const q of weak) { if (out.length >= plan.target) break; out.push(q); }
+  return out;
+}
+function renderExamPlan() {
+  const box = $('#exam-plan');
+  if (!box) return;
+  if (!S.examDate) {
+    box.innerHTML = '<div class="empty" style="padding:14px"><div>还没设考试日期</div>' +
+      '<div class="muted" style="font-size:12px;margin-top:4px">到「设置 → 📅 考试倒计时」填一个，' +
+      '这里就会按剩余天数给你排每日题量</div></div>';
+    return;
+  }
+  const plan = examPlan(allQ(), S.examDate, today());
+  const dl = plan.daysLeft;
+  const dlChip = dl === null ? 'b' : (dl <= 3 ? 'err' : dl <= 7 ? 'warn' : 'b');
+  const dlTxt = dl === null ? '日期无法识别' :
+    dl > 0 ? '距「' + esc(S.examName || '考试') + '」还有 <b>' + dl + '</b> 天' :
+    dl === 0 ? '今天考试！把到期错题清完' : '考试已过 ' + (-dl) + ' 天';
+  box.innerHTML =
+    '<div class="row" style="flex-wrap:wrap;gap:8px">' +
+    '<span class="chip ' + dlChip + '">' + dlTxt + '</span>' +
+    '<span class="chip err">今日到期 ' + plan.due + '</span>' +
+    '<span class="chip">没做过 ' + plan.unread + '</span>' +
+    '<span class="chip ok">今日建议刷 <b>' + plan.target + '</b> 题</span>' +
+    '<div class="grow"></div>' +
+    '<button class="btn primary sm" id="btn-daily-plan">🚀 开始今日计划</button></div>' +
+    '<div class="muted" style="font-size:11.5px;margin-top:8px">到期错题优先，新题补齐，易错题兜底；刷完今天的量就停，不贪多。</div>';
+  const b = $('#btn-daily-plan');
+  if (b) b.onclick = () => {
+    const list = buildDailyPlan(allQ(), S.examDate, today());
+    if (!list.length) return toast('今天没有需要刷的题，去看看「弱项定位」');
+    startQsPractice(list, false, '今日计划 ' + list.length + ' 题');
+  };
+}
+function fillExam() {
+  $('#s-exam-name').value = S.examName || '';
+  $('#s-exam-date').value = S.examDate || '';
+}
+$('#btn-save-exam').onclick = () => {
+  const d = $('#s-exam-date').value || '';
+  if (d && daysUntil(d, today()) === null) return toast('日期格式不对，请用日期选择器');
+  S.examName = ($('#s-exam-name').value || '').trim();
+  S.examDate = d;
+  save(); fillExam(); renderExamPlan();
+  toast(S.examDate ? '✅ 已保存，去「开始练习」看今日计划' : '已清除考试日期');
+};
+$('#btn-clear-exam').onclick = () => {
+  S.examName = ''; S.examDate = '';
+  save(); fillExam(); renderExamPlan(); toast('已清除考试倒计时');
+};
 function renderPracticeOverview() {
   const qs = allQ();
   const seen = qs.filter(q => q.st.seen).length;

@@ -1688,9 +1688,168 @@ group('弱项定位（按章节/题型/顽固错题）');
     ] }],
     activeBank: 'b1', ai: {}, log: {}, theme: 'light', sources: []
   }) } });
-  eq('按标签筛题', R2('buildList')({ bank: '__all', tag: '第三章', order: 'random' }).map(q => q.id), ['q1', 'q3']);
+  // random 顺序不固定，排序后断言集合（仍然覆盖「标签筛选+乱序」路径）
+  eq('按标签筛题', R2('buildList')({ bank: '__all', tag: '第三章', order: 'random' }).map(q => q.id).sort(), ['q1', 'q3']);
   eq('标签+易错叠加', R2('buildList')({ bank: '__all', tag: '第三章', order: 'weak' }).map(q => q.id), ['q1']);
   eq('没有题的标签返回空', R2('buildList')({ bank: '__all', tag: '第九章' }).length, 0);
+}
+
+/* ==================== 1o. 模考模式与考前计划 ==================== */
+group('模考模式与考前计划');
+{
+  const R0 = boot({});
+  const T = R0('today')();
+
+  // --- daysUntil ---
+  eq('同一天=0', R0('daysUntil')(T, T), 0);
+  eq('3 天后', R0('daysUntil')(R0('dayAdd')(T, 3), T), 3);
+  eq('已过为负', R0('daysUntil')(R0('dayAdd')(T, -2), T), -2);
+  eq('空日期=null', R0('daysUntil')('', T), null);
+  eq('乱填=null', R0('daysUntil')('not-a-date', T), null);
+
+  // --- examPlan：剩余天数平摊，夹在 10~60 ---
+  const mk = (id, seen, ok, wrong) => ({
+    id, type: 'single', stem: 's-' + id, options: ['A', 'B'], answer: 'B', explanation: '',
+    tags: [], difficulty: 3, needAnswer: false, star: false,
+    st: { seen: seen, ok: ok, no: seen - ok, last: 0 }, wrong: wrong || null
+  });
+  const W = (nextAt) => ({ level: 1, nextAt: nextAt, cnt: 2, last: 0 });
+  const qs = [
+    mk('d1', 1, 0, W(T)), mk('d2', 1, 0, W(T)), mk('d3', 1, 1, W(T)),   // 3 道到期错题
+    mk('n1', 0, 0), mk('n2', 0, 0), mk('n3', 0, 0), mk('n4', 0, 0), mk('n5', 0, 0),
+    mk('n6', 0, 0), mk('n7', 0, 0),                                        // 7 道没做过
+    mk('o1', 4, 4), mk('o2', 4, 3), mk('o3', 4, 4), mk('o4', 4, 4), mk('o5', 4, 4)  // 5 道已掌握
+  ];
+  eq('没设日期不排计划', R0('examPlan')(qs, '', T).target, 0);
+  eq('10 天 10 题 → 每天下限 10', R0('examPlan')(qs, R0('dayAdd')(T, 10), T).target, 10);
+  eq('2 天 10 题 → 每天 5 被抬到下限 10', R0('examPlan')(qs, R0('dayAdd')(T, 2), T).target, 10);
+  eq('当天只清到期错题', R0('examPlan')(qs, T, T).target, 3);
+  eq('已过考试也只清到期错题', R0('examPlan')(qs, R0('dayAdd')(T, -5), T).target, 3);
+  const big = qs.concat(Array.from({ length: 200 }, (_, i) => mk('x' + i, 0, 0)));
+  // 210 道待清、2 天 → ceil(210/2)=105，被夹到上限 60
+  eq('上限 60 题', R0('examPlan')(big, R0('dayAdd')(T, 2), T).target, 60);
+  const plan = R0('examPlan')(qs, R0('dayAdd')(T, 3), T);
+  eq('到期错题数', plan.due, 3);
+  eq('没做过数', plan.unread, 7);
+  eq('剩余天数', plan.daysLeft, 3);
+
+  // --- buildDailyPlan：到期错题优先 → 新题补齐 → 易错兜底 ---
+  // 15 道待清（3 到期 + 12 没做过）、2 天 → ceil(15/2)=8，被抬到下限 10
+  const qs2 = qs.concat(Array.from({ length: 5 }, (_, i) => mk('m' + i, 0, 0)));
+  const list = R0('buildDailyPlan')(qs2, R0('dayAdd')(T, 2), T);
+  eq('计划量=每日目标（下限 10）', list.length, 10);
+  ok('到期错题全部优先纳入', ['d1', 'd2', 'd3'].every(id => list.some(q => q.id === id)));
+  ok('其余用没做过的新题补（7/12）', list.filter(q => !q.st.seen && !q.wrong).length === 7);
+  ok('刷完今天的量就停，不贪多', list.length === 10);
+  const list2 = R0('buildDailyPlan')(qs, T, T);                   // 当天：只有 3 道到期
+  eq('当天的计划就是到期错题', list2.map(q => q.id).sort(), ['d1', 'd2', 'd3']);
+  eq('没设日期返回空', R0('buildDailyPlan')(qs, '', T).length, 0);
+  const list3 = R0('buildDailyPlan')(big, R0('dayAdd')(T, 2), T); // target=60
+  eq('计划不超过上限', list3.length, 60);
+  // 到期+新题撑不满 target 时，易错题（正确率 <60%）兜底，已掌握的不进计划
+  const weakQs = [mk('d1', 1, 0, W(T)), mk('d2', 1, 0, W(T)), mk('d3', 1, 0, W(T)),
+    mk('n1', 0, 0), mk('o1', 4, 4), mk('o2', 4, 1), mk('o3', 4, 2), mk('o4', 4, 0), mk('o5', 4, 1)];
+  const list4 = R0('buildDailyPlan')(weakQs, R0('dayAdd')(T, 3), T);  // 3 到期+1 新 → ceil(4/3)=2 → 下限 10
+  eq('易错题兜底补齐计划', list4.length, 8);                          // 3 到期 + 1 新 + 4 易错
+  ok('兜底选的都是易错题', list4.filter(q => q.id.indexOf('o') === 0).every(q => q.st.ok / q.st.seen < 0.6));
+  ok('已掌握的题不进计划', !list4.some(q => q.id === 'o1'));
+
+  // --- startExam：排除简答、乱序、进入模考态 ---
+  const R1 = boot({ storage: { [LS_KEY]: JSON.stringify({
+    banks: [{ id: 'b1', name: '题库', cat: '', created: 0, questions: [
+      mk('e1', 0, 0), mk('e2', 0, 0),
+      { id: 'e3', type: 'essay', stem: '简答题', answer: '参考', explanation: '', tags: [], difficulty: 3, needAnswer: false, star: false, st: { seen: 0, ok: 0, no: 0, last: 0 }, wrong: null },
+      mk('e4', 0, 0)
+    ] }],
+    activeBank: 'b1', ai: {}, log: {}, theme: 'light', sources: []
+  }) } });
+  // 沙箱的 select 不会自动填充选项，先把筛选控件设为「b1 题库 / 全部题型 / 不限量」
+  R1('$("#p-bank").value = "b1"; $("#p-type").value = ""; $("#p-limit").value = "0"; $("#p-exam-min").value = "15"');
+  R1('startExam')();
+  eq('进入模考态', R1('P.examMode'), true);
+  eq('简答题被排除', R1('P.list').filter(q => q.type === 'essay').length, 0);
+  eq('时长取选择器', R1('P.examMinutes'), 15);
+  ok('截止时间约 15 分钟后', R1('P.examEndsAt') > Date.now() + 14 * 60000);
+  eq('计时器可见', R1('$("#p-exam-timer").style.display'), '');
+  eq('退出按钮变成交卷', R1('$("#btn-quit").textContent'), '🏁 交卷');
+
+  // --- 交卷统一判分：答对的记对、未答的按错记并进错题本 ---
+  R1(`
+    var qA = { id:'a', type:'single', stem:'A题', options:['1','2','3','4'], answer:'B', explanation:'', tags:[], difficulty:3, needAnswer:false, star:false, st:{seen:0,ok:0,no:0,last:0}, wrong:null };
+    var qB = { id:'b', type:'judge', stem:'B题', answer:'T', explanation:'', tags:[], difficulty:2, needAnswer:false, star:false, st:{seen:0,ok:0,no:0,last:0}, wrong:null };
+    P = { list:[qA,qB], idx:0, ok:0, no:0, done:0, answered:false, review:false, picked:null, selfDone:false,
+          results:{ 0:{picked:'B'} }, examMode:true, examMinutes:15, examEndsAt:Date.now()+999999 };
+    finishExam();
+  `);
+  eq('答对的 1 题计入', R1('P.ok'), 1);
+  eq('未答的按错记', R1('P.no'), 1);
+  eq('交卷题数', R1('P.done'), 2);
+  eq('答对的题写入 st.ok', R1('qA.st.ok'), 1);
+  eq('未答的题按错记账', R1('qB.st.no'), 1);
+  ok('未答的题进错题本', R1('qB.wrong') !== null);
+  eq('交卷后退出按钮复位', R1('$("#btn-quit").textContent'), '结束');
+  eq('交卷后取消模考勾选', R1('$("#p-exam").checked'), false);
+
+  // --- 模考中跳题不丢作答，也不提前判分 ---
+  R1(`
+    P = { list:[qA,qB], idx:0, ok:0, no:0, done:0, answered:false, review:false, picked:'B', selfDone:false,
+          results:{}, examMode:true, examMinutes:15, examEndsAt:Date.now()+999999 };
+    gotoQ(1);
+  `);
+  eq('跳走前作答已存起', R1('P.results[0].picked'), 'B');
+  eq('模考中不判分（answered 保持 false）', R1('P.answered'), false);
+  R1('P.picked = "T"; gotoQ(0);');
+  eq('跳回时作答恢复', R1('P.picked'), 'B');
+
+  // --- 模考中点选项不会提前判分（submit 守卫，防统计数据翻倍） ---
+  const seenB = R1('qA.st.seen'), noB = R1('qA.st.no');
+  R1(`
+    P = { list:[qA], idx:0, ok:0, no:0, done:0, answered:false, review:false, picked:null, selfDone:false,
+          results:{}, examMode:true, examMinutes:15, examEndsAt:Date.now()+999999 };
+    P.picked = 'B'; submit();
+  `);
+  eq('模考中提交不判分（answered 不变）', R1('P.answered'), false);
+  eq('模考中提交不记账（seen 不变）', R1('qA.st.seen'), seenB);
+  eq('模考中提交不记错题（no 不变）', R1('qA.st.no'), noB);
+  eq('模考中提交只存作答', R1('P.results[0].picked'), 'B');
+
+  // --- harvestExamPick：收作答/不收空/非模考不动手 ---
+  R1(`
+    P = { list:[qA,qB], idx:0, ok:0, no:0, done:0, answered:false, review:false, picked:null, selfDone:false,
+          results:{}, examMode:true, examMinutes:15, examEndsAt:Date.now()+999999 };
+    harvestExamPick();
+  `);
+  eq('没作答不收空结果', R1('Object.keys(P.results).length'), 0);
+  R1('P.picked = "B"; harvestExamPick();');
+  eq('选了答案就收进来', R1('P.results[0].picked'), 'B');
+  R1('P.examMode = false; P.picked = "T"; harvestExamPick();');
+  eq('非模考模式不收', R1('Object.keys(P.results).length'), 1);
+
+  // --- 延时提交晚来一步（点了选项立刻交卷/切走，P.list 已空）不能崩 ---
+  let lateSubmit = false;
+  try {
+    R1(`
+      P = { list:[], idx:0, ok:0, no:0, done:0, answered:false, review:false, picked:null, selfDone:false,
+            results:{}, examMode:true, examMinutes:15, examEndsAt:Date.now()+999999 };
+      submit();
+    `);
+  } catch (e) { lateSubmit = true; }
+  ok('列表已空时 submit 安全返回', !lateSubmit);
+
+  // --- 考前计划 UI ---
+  const R3 = boot({});
+  R3('S.examDate = dayAdd(today(), 3); S.examName = "英语四级"; renderExamPlan();');
+  const pHtml = R3('$("#exam-plan").innerHTML');
+  ok('显示剩余天数', /还有 <b>3<\/b> 天/.test(pHtml));
+  ok('显示考试名称', /英语四级/.test(pHtml));
+  ok('有开始今日计划按钮', /btn-daily-plan/.test(pHtml));
+  ok('给出今日建议题量', /今日建议刷/.test(pHtml));
+  const R4 = boot({});
+  R4('renderExamPlan')();
+  ok('没设日期时引导去设置', /还没设考试日期/.test(R4('$("#exam-plan").innerHTML')));
+  R4('S.examDate = dayAdd(today(), 1); S.examName = "期末"; fillExam();');
+  eq('设置页回填日期', R4('$("#s-exam-date").value'), R4('S.examDate'));
+  eq('设置页回填名称', R4('$("#s-exam-name").value'), '期末');
 }
 
   report();

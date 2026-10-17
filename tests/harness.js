@@ -107,6 +107,11 @@ function boot(o) {
     /* 不真的排程：避免答题延时提交在测试进程里异步乱跑 */
     setTimeout: () => 0,
     clearTimeout: () => {},
+    /* 模考计时器：测试里也不能真跑，返回 0 当句柄即可 */
+    setInterval: () => 0,
+    clearInterval: () => {},
+    /* go() 会滚回顶部，沙箱里静默即可 */
+    scrollTo() {},
     Date, Math, JSON, RegExp, String, Number, Array, Object, Error, Promise
   };
   sb.window = sb;
