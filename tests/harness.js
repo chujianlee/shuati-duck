@@ -52,6 +52,10 @@ function makeStorage(init) {
   const d = Object.assign({}, init || {});
   return {
     _d: d,
+    /* 真 localStorage 的枚举接口：storageUsedBytes 靠它们遍历，
+       不补的话测试里用量恒为 0，断言会假绿 */
+    get length() { return Object.keys(this._d).length; },
+    key(i) { const ks = Object.keys(this._d); return i >= 0 && i < ks.length ? ks[i] : null; },
     getItem(k) { return Object.prototype.hasOwnProperty.call(this._d, k) ? this._d[k] : null; },
     setItem(k, v) { this._d[k] = String(v); },
     removeItem(k) { delete this._d[k]; }

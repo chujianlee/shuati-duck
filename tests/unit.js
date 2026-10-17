@@ -1548,5 +1548,86 @@ group('AI 接口与密钥');
     ok('上传内容里有题库', Array.isArray(payload.banks));
   }
 
+/* ==================== 1m. 存储用量与一键瘦身 ==================== */
+group('存储用量与一键瘦身');
+{
+  const R0 = boot({});
+  // --- fmtBytes ---
+  eq('0 字节', R0('fmtBytes')(0), '0 B');
+  eq('KB 保留一位小数', R0('fmtBytes')(1536), '1.5 KB');
+  eq('大 KB 取整', R0('fmtBytes')(1024 * 100), '100 KB');
+  eq('MB 两位小数', R0('fmtBytes')(1048576), '1.00 MB');
+  eq('5MB 上限', R0('fmtBytes')(5 * 1024 * 1024), '5.00 MB');
+
+  // --- storageLevel 阈值（70% 黄 / 90% 红）---
+  const Q = R0('LS_QUOTA');
+  eq('空存储=ok', R0('storageLevel')(0, Q), 'ok');
+  eq('69%=ok', R0('storageLevel')(Math.floor(Q * 0.69), Q), 'ok');
+  eq('70%=warn', R0('storageLevel')(Math.ceil(Q * 0.7), Q), 'warn');
+  eq('89%=warn', R0('storageLevel')(Math.floor(Q * 0.89), Q), 'warn');
+  eq('90%=full', R0('storageLevel')(Math.ceil(Q * 0.9), Q), 'full');
+  eq('超上限=full', R0('storageLevel')(Q * 1.2, Q), 'full');
+  eq('不传 quota 用默认 5MB', R0('storageLevel')(Math.ceil(Q * 0.8)), 'warn');
+
+  // --- storageUsedBytes：只数自己的 key，UTF-16 两字节/字符 ---
+  const R1 = boot({ storage: { 'shuati_duck_v1': 'abc', 'other_app_key': 'z'.repeat(100000) } });
+  const raw = R1('(function(){ const o = {}; for (let i = 0; i < storage.length; i++) { const k = storage.key(i); o[k] = (storage.getItem(k) || "").length; } return o; })')();
+  let expect = 0;
+  Object.keys(raw).forEach(k => { if (k.indexOf('shuati') === 0) expect += (k.length + raw[k]) * 2; });
+  eq('用量=所有 shuati key 的(key+value)长度×2', R1('storageUsedBytes')(), expect);
+  ok('别的应用的 key 不算进来（10 万字符被排除）', R1('storageUsedBytes')() < 100000 * 2);
+
+  // --- slimPlan：算清楚能省多少 ---
+  const R2 = boot({});
+  R2('S.sources = [{id:"a",name:"a.pdf",text:"x".repeat(1000),chars:1000},{id:"b",name:"b.pdf",text:"",chars:500}]');
+  const plan = R2('slimPlan')(R2('S.sources'));
+  eq('只算有原文的资料', plan.files, 1);
+  eq('省下的字节=字符数×2', plan.bytes, 2000);
+  eq('字数取 chars 字段', plan.chars, 1000);
+  eq('没原文可清时 files=0', R2('slimPlan')([]).files, 0);
+
+  // --- applySlim：清原文、留元数据 ---
+  eq('返回清理份数', R2('applySlim')(R2('S.sources')), 1);
+  eq('原文被清空', R2('S.sources').map(s => !!s.text), [false, false]);
+  eq('名称保留', R2('S.sources').map(s => s.name), ['a.pdf', 'b.pdf']);
+  eq('字数元数据保留', R2('S.sources')[0].chars, 1000);
+  eq('打了 slim 标记', R2('S.sources')[0].slim, 1);
+  eq('清空后不能再用它出题', R2('S.sources').map(s => R2('srcUsable')(s)), [false, false]);
+  eq('再瘦一次没有可清的了', R2('slimPlan')(R2('S.sources')).files, 0);
+
+  // --- srcUsable ---
+  ok('有原文就能出题', R2('srcUsable')({ text: '内容' }));
+  ok('空串不能', !R2('srcUsable')({ text: '' }));
+  ok('纯空白不能', !R2('srcUsable')({ text: '   \n ' }));
+  ok('没有 text 字段不能', !R2('srcUsable')({ name: 'x' }));
+
+  // --- 用量条与状态行渲染 ---
+  const R3 = boot({ storage: { 'shuati_duck_v1_bak': 'y'.repeat(1024 * 1024) } });
+  R3('S.sources = [{id:"a",name:"a.pdf",text:"x".repeat(2000),chars:2000}]');
+  R3('renderStorageMeter')();
+  const mHtml = R3('$("#storage-meter").innerHTML');
+  ok('渲染出已用量', /已用/.test(mHtml));
+  ok('渲染进度条', /sm-bar/.test(mHtml));
+  ok('按等级上色', /lv-(ok|warn|full)/.test(mHtml));
+  ok('提示瘦身入口', /一键瘦身/.test(mHtml));
+  ok('算出资料原文占用', /资料原文占/.test(mHtml));
+  R3('S.sources = []');
+  R3('renderStorageMeter')();
+  ok('无原文可清时如实说明', /都已清理/.test(R3('$("#storage-meter").innerHTML')));
+  R3('renderDataWhere')();
+  ok('状态行仍显示存档位置', /当前存档位置/.test(R3('$("#data-where").innerHTML')));
+
+  // --- 配额写满 → 顶部警示条（带操作入口，且不重复弹）---
+  const R4 = boot({});
+  R4('showQuotaBar')();
+  const bars = R4('document._elements').filter(e => e.id === 'quota-warn');
+  eq('创建了配额警示条', bars.length, 1);
+  ok('条上有「立即瘦身」按钮', /quota-slim/.test(bars[0].innerHTML));
+  ok('条上有「导出备份」按钮', /quota-export/.test(bars[0].innerHTML));
+  ok('说清了不处理的后果', /丢失/.test(bars[0].innerHTML));
+  R4('showQuotaBar')();
+  eq('不会重复弹（关掉前只一条）', R4('document._elements').filter(e => e.id === 'quota-warn').length, 1);
+}
+
   report();
 })();

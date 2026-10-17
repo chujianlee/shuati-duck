@@ -205,6 +205,21 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
 #origin-warn button{flex:none;border:1px solid currentColor;background:transparent;color:inherit;
   border-radius:8px;padding:3px 10px;cursor:pointer;font-size:12px}
 #origin-warn b{color:inherit}
+/* 存储写满时的顶部警示条：比 toast 更进一步——写满后每次保存都会失败，
+   不处理的话刷新页面就回到上一次成功保存，新题和做题记录全丢 */
+#quota-warn{position:fixed;top:0;left:0;right:0;z-index:302;display:flex;align-items:center;
+  justify-content:center;flex-wrap:wrap;gap:10px;padding:10px 16px;font-size:13px;
+  background:var(--err-soft);color:var(--err);border-bottom:1px solid rgba(225,112,85,.35)}
+#quota-warn button{flex:none;border:1px solid currentColor;background:transparent;color:inherit;
+  border-radius:8px;padding:3px 10px;cursor:pointer;font-size:12px}
+#quota-warn b{color:inherit}
+/* 设置页存储用量条 */
+#storage-meter .sm-bar{height:7px;background:var(--surface-2);border:1px solid var(--border);
+  border-radius:99px;overflow:hidden;margin:6px 0 5px}
+#storage-meter .sm-bar i{display:block;height:100%;border-radius:99px;transition:width .3s}
+#storage-meter .sm-bar i.lv-ok{background:var(--ok)}
+#storage-meter .sm-bar i.lv-warn{background:var(--warn)}
+#storage-meter .sm-bar i.lv-full{background:var(--err)}
 body.has-topbar{padding-top:46px}
 .toast{background:var(--text);color:var(--bg);padding:9px 18px;border-radius:99px;font-size:13px;
   box-shadow:0 8px 24px rgba(0,0,0,.2);animation:fade .2s}
@@ -722,10 +737,12 @@ body.has-topbar{padding-top:46px}
           <button class="btn" id="btn-paste-restore" title="手机搬家：复制一段文本就行，不用找文件">📋 粘贴备份文本</button>
           <input type="file" id="restore-file" accept=".json" hidden />
           <button class="btn" id="btn-recover" title="从自动备份 / 快照里找回">🛟 找回数据</button>
+          <button class="btn" id="btn-slim" title="清空已导入资料的原文（PDF/PPT 全文）给存储腾地方——题库、做题记录、错题进度都不受影响">🧹 一键瘦身</button>
           <span class="grp-sep"></span>
           <button class="btn danger" id="btn-wipe">清空所有数据</button>
         </div>
-        <div id="data-where" class="muted" style="font-size:11.5px;margin-top:10px"></div>
+        <div id="storage-meter" class="muted" style="font-size:11.5px;margin-top:10px"></div>
+        <div id="data-where" class="muted" style="font-size:11.5px;margin-top:8px"></div>
         <div class="muted" style="font-size:11.5px;margin-top:6px">
           数据存在本机浏览器（localStorage），不上传任何服务器。<b>换电脑、清缓存、换打开方式前，先导出一份备份文件</b>
           —— 导出的 JSON 是唯一能跨环境带走的形态。应用本身也会自动留一份备份和最近 6 次快照，
@@ -863,6 +880,11 @@ const LS_ORIGIN = 'shuati_duck_v1_origin';
 const SNAP_MAX = 6;
 const SNAP_GAP = 10 * 60 * 1000;   // 快照最小间隔 10 分钟
 const EXPORT_NAG = 30;             // 距上次导出新增这么多题就提醒导出备份
+/* 存储用量估算：主流浏览器（Chrome/Edge/Firefox/Safari）给每个 origin 的
+   localStorage 大约 5MB，按 5MB 估算占用比例；用到 70% 开始预警，90% 随时可能写满。 */
+const LS_QUOTA = 5 * 1024 * 1024;
+const QUOTA_WARN = 0.7;
+const QUOTA_FULL = 0.9;
 
 // 安全存储：IDE 内置预览等沙箱环境会禁用 localStorage（报 allow-same-origin 错）。
 // 这里探测一次：可用就用真 localStorage；不可用退化为内存存储——
@@ -1106,6 +1128,77 @@ let hadRealArchive = true;
 function snapNow() {
   if (pushSnap(S)) lastSnapAt = Date.now();
 }
+/* ---------- 存储用量 & 一键瘦身 ---------- */
+// 本应用在 localStorage 占用的字节数（JS 字符串按 UTF-16 算，2 字节/字符）。
+// 只统计自己的 key（shuati 前缀）——同 origin 下可能还有别的应用，不能算进来。
+function storageUsedBytes() {
+  let n = 0;
+  try {
+    for (let i = 0; i < storage.length; i++) {
+      const k = storage.key(i);
+      if (!k || String(k).indexOf('shuati') !== 0) continue;
+      const v = storage.getItem(k) || '';
+      n += (k.length + v.length) * 2;
+    }
+  } catch (e) {}
+  return n;
+}
+// 字节数 → 人类可读
+function fmtBytes(n) {
+  n = Number(n) || 0;
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
+  return (n / 1048576).toFixed(2) + ' MB';
+}
+// 用量等级：ok 绿 / warn 黄（≥70%）/ full 红（≥90%，随时写满）
+function storageLevel(used, quota) {
+  quota = Number(quota) || LS_QUOTA;
+  const r = (Number(used) || 0) / quota;
+  if (r >= QUOTA_FULL) return 'full';
+  if (r >= QUOTA_WARN) return 'warn';
+  return 'ok';
+}
+// 瘦身计划（纯函数）：清空 sources 原文能省多少、动多少份资料。
+// 原文 = PDF/PPT 抽出来的全文，是存储大头；题库、做题记录都不在 sources 里，不受影响。
+function slimPlan(sources) {
+  const list = (sources || []).filter(s => s && s.text);
+  return {
+    files: list.length,
+    bytes: list.reduce((a, s) => a + String(s.text).length * 2, 0),
+    chars: list.reduce((a, s) => a + (Number(s.chars) || String(s.text).length), 0)
+  };
+}
+// 这份资料还能不能用来出新题（原文被瘦身清掉后不行，需重新导入）
+function srcUsable(s) { return !!(s && s.text && String(s.text).trim()); }
+// 执行瘦身：清空原文、打上 slim 标记，返回清理了几份（纯数据操作，便于单测）
+function applySlim(sources) {
+  let n = 0;
+  (sources || []).forEach(s => { if (s && s.text) { s.text = ''; s.slim = 1; n++; } });
+  return n;
+}
+let quotaBarShown = false;
+/* 存储写满时的顶部警示条。save() 配额失败不能只 toast——写满之后每次保存都会失败，
+   用户不处理的话，一刷新就回到上一次成功保存：新题和做题记录全丢。 */
+function showQuotaBar() {
+  if (quotaBarShown) return;
+  quotaBarShown = true;
+  try {
+    const bar = document.createElement('div');
+    bar.id = 'quota-warn';
+    bar.innerHTML = '<span>⚠ <b>本机存储已写满</b>，之后的保存都会失败 —— 不处理的话，'
+      + '刷新或关闭页面后，新题和做题记录会丢失。点「立即瘦身」清掉讲义原文'
+      + '（题库和做题记录不受影响），或先导出一份备份。</span>'
+      + '<button id="quota-slim">🧹 立即瘦身</button>'
+      + '<button id="quota-export">⬇ 导出备份</button>'
+      + '<button id="quota-x">知道了</button>';
+    document.body.appendChild(bar);
+    try { document.body.classList.add('has-topbar'); } catch (e) {}
+    const close = () => { bar.remove(); try { document.body.classList.remove('has-topbar'); } catch (e) {} quotaBarShown = false; };
+    const x = $('#quota-x'); if (x) x.onclick = close;
+    const sl = $('#quota-slim'); if (sl) sl.onclick = () => { close(); go('settings'); slimSources(); };
+    const ex = $('#quota-export'); if (ex) ex.onclick = () => { close(); go('settings'); $('#btn-backup').click(); };
+  } catch (e) {}
+}
 function save() {
   try {
     const s = JSON.stringify(S);
@@ -1125,7 +1218,8 @@ function save() {
     if (!syncApplying) scheduleSync();
   } catch (e) {
     const quota = e && /quota|exceed/i.test(String(e.name) + String(e.message));
-    toast(quota ? '本机存储空间满了：一次导入的资料太多，建议移除已导入的资料或分批导入'
+    if (quota) showQuotaBar();
+    toast(quota ? '本机存储空间满了：到「设置 → 数据管理」点「🧹 一键瘦身」清掉讲义原文（题库不受影响），或先导出一份备份'
                 : '保存失败：' + (e && e.message ? e.message : '未知错误'), 'long');
   }
 }
@@ -1769,9 +1863,12 @@ function srcGroups() {
   return m;
 }
 function srcRow(s) {
+  const slim = !srcUsable(s);
   return '<div class="src-item"><input type="checkbox" class="src-chk" value="' + s.id + '" checked />' +
     '<span class="nm" title="' + esc(s.path || s.name) + '">📄 ' + esc(s.name) + '</span>' +
-    '<span class="chip">' + s.chars.toLocaleString() + ' 字</span>' +
+    (slim
+      ? '<span class="chip warn" title="原文已被「一键瘦身」清理，不能再用于出新题；重新导入同一份讲义即可恢复">已瘦身</span>'
+      : '<span class="chip">' + s.chars.toLocaleString() + ' 字</span>') +
     '<button class="iconbtn" data-prev="' + s.id + '" title="预览">👁</button>' +
     '<button class="iconbtn" data-del="' + s.id + '" title="移除">✕</button></div>';
 }
@@ -1832,6 +1929,12 @@ function renderSources() {
   $$('[data-del]', box).forEach(b => b.onclick = () => { S.sources = S.sources.filter(s => s.id !== b.dataset.del); save(); renderSources(); });
   $$('[data-prev]', box).forEach(b => b.onclick = () => {
     const s = S.sources.find(x => x.id === b.dataset.prev);
+    if (!srcUsable(s)) {
+      modal('资料预览 · ' + s.name,
+        '<div class="feedback err">这份资料的原文已被「一键瘦身」清理，不能再预览。<br>'
+        + '题库和做题记录不受影响；需要原文的话，把同一份讲义重新导入即可。</div>', null, '关闭');
+      return;
+    }
     modal('资料预览 · ' + s.name, '<div class="preview-box">' + esc(s.text.slice(0, 4000)) +
       (s.text.length > 4000 ? '\n\n…（共 ' + s.text.length + ' 字，已截断显示）' : '') + '</div>', null, '关闭');
   });
@@ -2084,8 +2187,10 @@ function parseQuestions(text, defCat) {
 let pending = []; // 待入库题目
 
 $('#btn-prompt').onclick = async () => {
-  const srcs = selectedSources();
-  if (!srcs.length) return toast('先勾选至少一个资料文件');
+  const picked = selectedSources();
+  const srcs = picked.filter(srcUsable);
+  if (!srcs.length) return toast(picked.length ? '勾选的资料都已被瘦身清理，请重新导入讲义后再出题' : '先勾选至少一个资料文件');
+  if (srcs.length < picked.length) toast('有 ' + (picked.length - srcs.length) + ' 份资料已被瘦身清理，已自动跳过', 'long');
   const opts = getGenOpts();
   // 同样带上「已出过的题」，避免网页版 AI 又出一遍重样的
   opts.avoid = allQ().map(q => q.stem).filter(Boolean);
@@ -2101,8 +2206,10 @@ $('#btn-prompt').onclick = async () => {
 };
 
 $('#btn-gen').onclick = async () => {
-  const srcs = selectedSources();
-  if (!srcs.length) return toast('先勾选至少一个资料文件');
+  const picked = selectedSources();
+  const srcs = picked.filter(srcUsable);
+  if (!srcs.length) return toast(picked.length ? '勾选的资料都已被瘦身清理，请重新导入讲义后再出题' : '先勾选至少一个资料文件');
+  if (srcs.length < picked.length) toast('有 ' + (picked.length - srcs.length) + ' 份资料已被瘦身清理，已自动跳过', 'long');
   if (!S.ai.endpoint || !S.ai.key) {
     toast('还没配置 API，点击「生成提示词并复制」走网页版流程', 'long');
     return;
@@ -3026,6 +3133,7 @@ function openRecover() {
   }, '恢复这份');
 }
 $('#btn-recover').onclick = openRecover;
+$('#btn-slim').onclick = () => slimSources();
 
 /* ---------- 多设备同步 ---------- */
 $('#btn-sync-now').onclick = () => doSync(true);
@@ -3967,11 +4075,54 @@ function applyTheme() {
   document.body.dataset.theme = S.theme || 'light';
   const t = $('#theme-now'); if (t) t.textContent = '当前：' + (S.theme === 'dark' ? '深色' : '浅色');
 }
+/* 存储用量条：把「还能装多少题」摆出来。localStorage 写满是静默失败——
+   不主动显示的话，用户只在保存丢了之后才发现。 */
+function renderStorageMeter() {
+  const box = $('#storage-meter');
+  if (!box) return;
+  if (!STORAGE_OK) {
+    box.innerHTML = '💾 存储：当前环境无法使用 localStorage，数据刷新即丢';
+    return;
+  }
+  const used = storageUsedBytes();
+  const lv = storageLevel(used, LS_QUOTA);
+  const pct = Math.min(100, Math.round(used / LS_QUOTA * 100));
+  const label = { ok: '充足', warn: '偏多，建议瘦身', full: '即将写满！' }[lv];
+  const plan = slimPlan(S.sources);
+  box.innerHTML =
+    '💾 本机存储：已用 <b>' + fmtBytes(used) + '</b> / 约 ' + fmtBytes(LS_QUOTA) +
+    '　<span class="chip ' + (lv === 'ok' ? '' : lv) + '">' + label + '</span>' +
+    '<div class="sm-bar"><i class="lv-' + lv + '" style="width:' + Math.max(2, pct) + '%"></i></div>' +
+    (plan.files
+      ? '资料原文占 <b>' + fmtBytes(plan.bytes) + '</b>（' + plan.files + ' 份 / '
+        + plan.chars.toLocaleString() + ' 字）：出完题就能点「🧹 一键瘦身」清掉，题库和做题记录不受影响。'
+      : '资料原文都已清理，存储里主要是题库和做题记录。');
+}
+/* 一键瘦身：清空 sources 里的讲义原文，只留名称 / 分类 / 字数。
+   题库、做题记录、错题进度、分类结构完全不受影响；被清空的资料不能再用于
+   出新题和预览，需要时把同一份讲义重新导入即可。 */
+function slimSources() {
+  const plan = slimPlan(S.sources);
+  if (!plan.files) { toast('没有可清理的资料原文'); return false; }
+  modal('🧹 一键瘦身',
+    '<p style="font-size:13px;line-height:1.9">将清空 <b>' + plan.files + '</b> 份资料的原文'
+    + '（共 ' + plan.chars.toLocaleString() + ' 字，约 <b>' + fmtBytes(plan.bytes) + '</b>）。</p>'
+    + '<p style="font-size:13px;line-height:1.9;margin-top:8px">'
+    + '✅ 不受影响：题库、做题记录、错题进度、分类结构<br>'
+    + '⚠️ 清空后：这些资料不能再出新题、不能预览原文（重新导入同一份讲义即可恢复）</p>',
+    () => {
+      const n = applySlim(S.sources);
+      save(); renderSources(); renderDataWhere();
+      toast('已清理 ' + n + ' 份资料原文，释放约 ' + fmtBytes(plan.bytes), 'long');
+    }, '开始清理');
+  return true;
+}
 /* 设置页「数据管理」下的状态行：明确写出题存在哪、有多少、多久没导出。
    「题突然没了」绝大多数是打开方式变了，把这行摆出来能一眼自查。 */
 function renderDataWhere() {
   const box = $('#data-where');
   if (!box) return;
+  renderStorageMeter();
   const n = countQs(S);
   const since = n - (Number(S.lastExportQ) || 0);
   box.innerHTML = '📍 当前存档位置：<b>' + esc(readableOrigin(dataOrigin())) + '</b>' +
