@@ -1629,5 +1629,69 @@ group('存储用量与一键瘦身');
   eq('不会重复弹（关掉前只一条）', R4('document._elements').filter(e => e.id === 'quota-warn').length, 1);
 }
 
+/* ==================== 1n. 弱项定位 ==================== */
+group('弱项定位（按章节/题型/顽固错题）');
+{
+  const R = boot({});
+  const Q = (over) => Object.assign({
+    id: 'x', type: 'single', stem: 's', options: ['A', 'B'], answer: 'A',
+    explanation: '', tags: [], difficulty: 3, needAnswer: false, star: false,
+    st: { seen: 0, ok: 0, no: 0, last: 0 }, wrong: null
+  }, over);
+
+  // --- weakByTag ---
+  const qs = [
+    Q({ id: 'a', tags: ['第三章'], st: { seen: 4, ok: 1, no: 3, last: 0 } }),          // 25%
+    Q({ id: 'b', tags: ['第三章', '听力'], st: { seen: 2, ok: 2, no: 0, last: 0 } }),  // 100%，两个标签都计
+    Q({ id: 'c', tags: [], st: { seen: 2, ok: 1, no: 1, last: 0 } }),                 // 未标签 50%
+    Q({ id: 'd', tags: ['第二章'], st: { seen: 0, ok: 0, no: 0, last: 0 } })          // 没练过，不计入
+  ];
+  const byTag = R('weakByTag')(qs);
+  eq('标签数（未标签也算一个）', byTag.length, 3);
+  const ch3 = byTag.find(r => r.tag === '第三章');
+  eq('第三章合计练习次数', ch3.seen, 6);
+  eq('第三章合计答对', ch3.ok, 3);
+  eq('第三章正确率', ch3.acc, 50);
+  ok('没练过的章节不出现', !byTag.find(r => r.tag === '第二章'));
+  ok('无标签归入「未标签」', !!byTag.find(r => r.tag === '未标签'));
+
+  // --- sortWeak：正确率低的在前 ---
+  const sorted = R('sortWeak')(byTag);
+  eq('最弱的排第一', sorted[0].tag, '第三章');   // 50% vs 未标签 50% vs 听力 100%；50% 里错得多的在前
+  eq('最后的正确率最高', sorted[sorted.length - 1].tag, '听力');
+  eq('排序不改原数组', byTag[0].tag, '第三章');
+
+  // --- weakByType：用题型中文名 ---
+  const byType = R('weakByType')([
+    Q({ id: 'e', type: 'judge', st: { seen: 3, ok: 0, no: 3, last: 0 } }),
+    Q({ id: 'f', type: 'judge', st: { seen: 1, ok: 1, no: 0, last: 0 } }),
+    Q({ id: 'g', type: 'blank', st: { seen: 2, ok: 2, no: 0, last: 0 } })
+  ]);
+  eq('按题型聚合', byType.map(r => r.tag).sort(), ['判断', '填空']);
+  eq('判断题型正确率 25%', byType.find(r => r.tag === '判断').acc, 25);
+
+  // --- stuckQs：错题本里错过 2 次以上的 ---
+  const stuck = R('stuckQs')([
+    Q({ id: 'h', wrong: { level: 2, nextAt: 0, cnt: 3, last: 0 } }),
+    Q({ id: 'i', wrong: { level: 1, nextAt: 0, cnt: 1, last: 0 } }),   // 只错过 1 次，不算顽固
+    Q({ id: 'j', wrong: { level: 3, nextAt: 0, cnt: 5, last: 0 } }),
+    Q({ id: 'k', wrong: null })
+  ], 2);
+  eq('只留错 2 次以上的', stuck.map(q => q.id), ['j', 'h']);   // 按次数倒序
+
+  // --- buildList 按标签筛选（弱项定位「点一行只刷它」的底座）---
+  const R2 = boot({ storage: { [LS_KEY]: JSON.stringify({
+    banks: [{ id: 'b1', name: '题库', cat: '', created: 0, questions: [
+      Q({ id: 'q1', tags: ['第三章'], wrong: { level: 1, nextAt: 0, cnt: 2, last: 0 } }),
+      Q({ id: 'q2', tags: ['第二章'] }),
+      Q({ id: 'q3', tags: ['第三章'] })
+    ] }],
+    activeBank: 'b1', ai: {}, log: {}, theme: 'light', sources: []
+  }) } });
+  eq('按标签筛题', R2('buildList')({ bank: '__all', tag: '第三章', order: 'random' }).map(q => q.id), ['q1', 'q3']);
+  eq('标签+易错叠加', R2('buildList')({ bank: '__all', tag: '第三章', order: 'weak' }).map(q => q.id), ['q1']);
+  eq('没有题的标签返回空', R2('buildList')({ bank: '__all', tag: '第九章' }).length, 0);
+}
+
   report();
 })();

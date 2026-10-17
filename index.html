@@ -181,6 +181,17 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
 .dbar .tr{flex:1;height:9px;background:var(--surface-2);border-radius:99px;overflow:hidden}
 .dbar .tr i{display:block;height:100%;background:var(--grad);border-radius:99px}
 .dbar .vv{width:52px;text-align:right;font-size:12px;color:var(--text-3);flex-shrink:0}
+/* 弱项定位：一行一个章节/题型，点一行就只刷它 */
+.weak-row{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:var(--r-sm);
+  margin-bottom:6px;background:var(--surface-2);border:1px solid var(--border)}
+.weak-row[data-tag]{cursor:pointer}
+.weak-row[data-tag]:hover{border-color:var(--brand-2);background:var(--brand-soft)}
+.weak-row .wnm{width:110px;flex-shrink:0;font-size:12.5px;font-weight:600;color:var(--text);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.weak-row .wtr{flex:1;height:8px;background:var(--surface);border-radius:99px;overflow:hidden}
+.weak-row .wtr i{display:block;height:100%;border-radius:99px}
+.weak-row .wvv{width:38px;text-align:right;font-size:12px;font-weight:700;flex-shrink:0}
+.weak-row .wsub{width:88px;text-align:right;font-size:11px;color:var(--text-3);flex-shrink:0}
 /* ---------- modal / toast ---------- */
 .mask{position:fixed;inset:0;background:rgba(20,22,40,.5);backdrop-filter:blur(3px);z-index:100;
   display:grid;place-items:center;padding:20px;animation:fade .2s}
@@ -662,6 +673,28 @@ body.has-topbar{padding-top:46px}
       <div class="card">
         <h3>题库掌握度</h3>
         <div id="s-mastery"></div>
+      </div>
+      <div class="card">
+        <h3>🎯 弱项定位</h3>
+        <p class="muted" style="font-size:12px;margin-top:-4px">按章节（标签）和题型看正确率，红色的是最该补的 —— 点一行就只刷它</p>
+        <div class="grid2" style="margin-top:12px">
+          <div>
+            <div style="font-size:13px;font-weight:700;margin-bottom:10px">按章节 / 标签</div>
+            <div id="s-weak-tag"></div>
+          </div>
+          <div>
+            <div style="font-size:13px;font-weight:700;margin-bottom:10px">按题型</div>
+            <div id="s-weak-type"></div>
+          </div>
+        </div>
+        <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:14px">
+          <div class="row">
+            <div style="font-size:13px;font-weight:700">🔁 反复出错 <span class="chip err" id="s-stuck-n">0</span></div>
+            <div class="grow"></div>
+            <button class="btn sm primary" id="btn-stuck">🎯 练这些题</button>
+          </div>
+          <div id="s-stuck" style="margin-top:10px"></div>
+        </div>
       </div>
     </section>
 
@@ -3388,6 +3421,7 @@ function buildList(cfg) {
     qs = banksOfCat(String(cfg.bank).slice(4)).reduce((a, b) => a.concat(b.questions), []);
   } else qs = (S.banks.find(b => b.id === cfg.bank) || { questions: [] }).questions.slice();
   if (cfg.type) qs = qs.filter(q => q.type === cfg.type);
+  if (cfg.tag) qs = qs.filter(q => (q.tags || []).indexOf(cfg.tag) >= 0);
   if (cfg.order === 'new') qs = qs.filter(q => !q.st.seen);
   if (cfg.order === 'weak') qs = qs.filter(q => q.wrong || (q.st.seen && q.st.ok / q.st.seen < 0.6));
   if (cfg.order === 'random') shuffle(qs);
@@ -3936,6 +3970,108 @@ function updateDue() {
 }
 
 /* ==================== 统计 ==================== */
+/* ---------- 弱项定位 ----------
+   数据本来就在（tags + st.ok/no + wrong.cnt），之前只是没算没展示。
+   期末前最该知道「我哪章不行」，这一页就是回答这个问题的。 */
+// 按标签聚合已练数据；一题有多个标签时每个都计一次；没标签的归「未标签」；没练过的不计
+function weakByTag(qs) {
+  const m = new Map();
+  (qs || []).forEach(q => {
+    if (!q.st || !q.st.seen) return;
+    const tags = (q.tags && q.tags.length) ? q.tags : ['未标签'];
+    tags.forEach(t => {
+      if (!m.has(t)) m.set(t, { tag: t, seen: 0, ok: 0, no: 0 });
+      const r = m.get(t);
+      r.seen += q.st.seen; r.ok += q.st.ok; r.no += q.st.seen - q.st.ok;
+    });
+  });
+  return Array.from(m.values()).map(r => ({ tag: r.tag, seen: r.seen, ok: r.ok, no: r.no, acc: Math.round(r.ok / r.seen * 100) }));
+}
+// 按题型聚合（用题型中文名做 key，展示更直白）
+function weakByType(qs) {
+  const m = new Map();
+  (qs || []).forEach(q => {
+    if (!q.st || !q.st.seen) return;
+    const t = TYPES[q.type] || q.type;
+    if (!m.has(t)) m.set(t, { tag: t, seen: 0, ok: 0, no: 0 });
+    const r = m.get(t);
+    r.seen += q.st.seen; r.ok += q.st.ok; r.no += q.st.seen - q.st.ok;
+  });
+  return Array.from(m.values()).map(r => ({ tag: r.tag, seen: r.seen, ok: r.ok, no: r.no, acc: Math.round(r.ok / r.seen * 100) }));
+}
+// 弱项排序：正确率低的在前；同正确率错得多的在前；都没错时练得多的在前（样本更可信）
+function sortWeak(arr) {
+  return (arr || []).slice().sort((a, b) => {
+    if (a.acc !== b.acc) return a.acc - b.acc;
+    if (a.no !== b.no) return b.no - a.no;
+    return b.seen - a.seen;
+  });
+}
+// 顽固错题：在错题本里错过 minCnt 次以上的，按次数倒序（最该优先消灭的）
+function stuckQs(qs, minCnt) {
+  minCnt = minCnt || 2;
+  return (qs || []).filter(q => q.wrong && (q.wrong.cnt || 0) >= minCnt)
+    .sort((a, b) => (b.wrong.cnt || 0) - (a.wrong.cnt || 0));
+}
+function renderWeak() {
+  const qs = allQ();
+  // 颜色三档：<60% 红、60-80% 黄、≥80% 绿
+  const row = (r, clickable) => {
+    const color = r.acc < 60 ? 'var(--err)' : (r.acc < 80 ? 'var(--warn)' : 'var(--ok)');
+    return '<div class="weak-row"' + (clickable ? ' data-tag="' + esc(r.tag) + '" title="点击只刷「' + esc(r.tag) + '」"' : '') + '>' +
+      '<span class="wnm" title="' + esc(r.tag) + '">' + esc(r.tag) + '</span>' +
+      '<span class="wtr"><i style="width:' + r.acc + '%;background:' + color + '"></i></span>' +
+      '<span class="wvv" style="color:' + color + '">' + r.acc + '%</span>' +
+      '<span class="wsub">错 ' + r.no + ' / 练 ' + r.seen + '</span></div>';
+  };
+  const tags = sortWeak(weakByTag(qs));
+  $('#s-weak-tag').innerHTML = tags.length
+    ? tags.map(r => row(r, true)).join('')
+    : '<div class="empty">还没有练习记录，先去刷几道</div>';
+  const types = sortWeak(weakByType(qs));
+  $('#s-weak-type').innerHTML = types.length
+    ? types.map(r => row(r, true)).join('')
+    : '<div class="empty">还没有练习记录，先去刷几道</div>';
+  // 点一行 = 只刷这个章节/题型的弱题（没有弱题就刷全部）
+  $$('#s-weak-tag .weak-row[data-tag]').forEach(el => el.onclick = () => startTagPractice(el.dataset.tag));
+  $$('#s-weak-type .weak-row[data-tag]').forEach(el => el.onclick = () => startTypePractice(el.dataset.tag));
+  const stuck = stuckQs(qs, 2);
+  $('#s-stuck-n').textContent = stuck.length;
+  $('#s-stuck').innerHTML = stuck.length
+    ? stuck.slice(0, 5).map((q, i) => qItemHTML(q, i, false, true)).join('')
+    : '<div class="empty" style="padding:16px"><div>没有反复出错的题，很稳 👍</div></div>';
+  bindQList($('#s-stuck'), false);
+}
+// 用一份指定题目名单开练（弱项定位的入口）；review=true 按错题重练处理
+function startQsPractice(qs, review, label) {
+  if (!qs.length) return toast('没有可刷的题');
+  go('practice'); // 会重置到设置页并隐藏 p-run / p-done
+  P = { list: qs, idx: 0, ok: 0, no: 0, done: 0, answered: false, review: !!review, picked: null, selfDone: false, results: {} };
+  $('#p-setup').style.display = 'none';
+  $('#p-run').style.display = '';
+  renderQ();
+  syncJump();
+  if (label) toast('开始练习：' + label, 'long');
+}
+function startTagPractice(tag) {
+  let qs = buildList({ bank: '__all', tag: tag, order: 'weak' });
+  if (!qs.length) qs = buildList({ bank: '__all', tag: tag, order: 'random' });
+  if (!qs.length) return toast('「' + tag + '」下还没有题');
+  startQsPractice(qs, false, '章节 ' + tag);
+}
+function startTypePractice(typeName) {
+  const key = Object.keys(TYPES).find(k => TYPES[k] === typeName);
+  if (!key) return;
+  let qs = buildList({ bank: '__all', type: key, order: 'weak' });
+  if (!qs.length) qs = buildList({ bank: '__all', type: key, order: 'random' });
+  if (!qs.length) return toast('没有可刷的' + typeName);
+  startQsPractice(qs, false, typeName);
+}
+$('#btn-stuck').onclick = () => {
+  const stuck = stuckQs(allQ(), 2);
+  if (!stuck.length) return toast('没有反复出错的题');
+  startQsPractice(stuck, true, '顽固错题 ' + stuck.length + ' 道');
+};
 function renderStats() {
   const qs = allQ();
   const totalSeen = qs.reduce((a, q) => a + q.st.seen, 0);
@@ -3976,6 +4112,8 @@ function renderStats() {
       '<div class="tr"><i style="width:' + a + '%"></i></div>' +
       '<div class="vv">' + (sq.length ? a + '%' : '未练') + '</div></div>';
   }).join('') || '<div class="empty">还没有题库</div>';
+
+  renderWeak();
 }
 
 /* ==================== 设置 ==================== */
