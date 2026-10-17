@@ -125,6 +125,7 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
 .iconbtn{border:1px solid var(--border);background:var(--surface);border-radius:7px;width:28px;height:28px;
   display:grid;place-items:center;cursor:pointer;color:var(--text-2);font-size:13px;transition:.15s}
 .iconbtn:hover{color:var(--brand);border-color:var(--brand-2)}
+.iconbtn.bad,.iconbtn.bad:hover{color:var(--err);border-color:var(--err)}
 /* ---------- practice ---------- */
 .pbar{height:6px;background:var(--surface-2);border-radius:99px;overflow:hidden;border:1px solid var(--border)}
 .pbar i{display:block;height:100%;background:var(--grad);transition:width .3s;border-radius:99px}
@@ -505,6 +506,7 @@ body.has-topbar{padding-top:46px}
           </select>
           <select id="q-arch-bank" style="display:none;width:auto;min-width:160px;margin-left:10px"></select>
         </div>
+        <div class="muted" id="bad-note" style="font-size:11.5px;margin-top:9px;display:none"></div>
         <div class="row end" style="margin-top:16px">
           <button class="btn" id="btn-prompt">📋 生成提示词并复制</button>
           <button class="btn primary" id="btn-gen">✨ 一键生成题目</button>
@@ -569,6 +571,7 @@ body.has-topbar{padding-top:46px}
             <option value="judge">判断</option><option value="blank">填空</option><option value="essay">简答</option></select>
           <label class="chip"><input type="checkbox" id="f-need" /> 只看待补答案</label>
           <label class="chip"><input type="checkbox" id="f-star" /> ⭐ 只看收藏</label>
+          <label class="chip"><input type="checkbox" id="f-bad" /> 👎 只看有问题</label>
           <button class="btn sm" id="f-clear" style="display:none">✕ 清除筛选</button>
         </div>
       </div>
@@ -1401,6 +1404,7 @@ function syncMergeQ(a, b) {
   const out = Object.assign({}, win);
   out.star = !!(a.star || b.star);
   out.needAnswer = !!(a.needAnswer || b.needAnswer);
+  out.bad = !!(a.bad || b.bad);   // 「有问题」标记取并集：任何一端标了都保留
   out.st = {
     seen: Math.max(num(sa.seen), num(sb.seen)),
     ok: Math.max(num(sa.ok), num(sb.ok)),
@@ -1676,6 +1680,7 @@ function normQ(q) {
     source: q.source || '',
     needAnswer: !!q.needAnswer,
     star: !!q.star,
+    bad: !!q.bad,   // 「这题有问题」：重新出题时会把这些题干喂给 AI 避开/重写
     st: Object.assign({ seen: 0, ok: 0, no: 0, last: null }, q.st || {}),
     wrong: q.wrong || null  // { level, nextAt, cnt }
   };
@@ -1742,6 +1747,7 @@ function go(v) {
   if (v === 'wrong') renderWrong();
   if (v === 'stats') renderStats();
   if (v === 'settings') { renderDataWhere(); fillExam(); }
+  if (v === 'import') renderBadNote();
   if (v === 'practice') {
     $('#p-run').style.display = 'none';
     $('#p-done').style.display = 'none';
@@ -2032,11 +2038,20 @@ const FMT_LINES = [
 // 单份资料（一键生成时逐份调用，AI 只需出这一份的题）
 // 「避免重复」提示块：把已出过的题干交给模型，让它换考点，避免分批/多次生成时撞题。
 // 最多取 60 条、每条截到 60 字，控制提示词体积（太长会挤占输出、还可能被截断）。
-function avoidBlock(avoid) {
-  if (!avoid || !avoid.length) return '';
-  return '【避免重复】下面这些题已经出过了，请不要再出一模一样的题' +
-    '（可以换考点、换角度，但不要重复）：\n' +
-    avoid.slice(0, 60).map(s => '- ' + String(s).replace(/\s+/g, ' ').slice(0, 60)).join('\n');
+// bad = 被用户标记「这题有问题」的题干：语气更强——不要重复，且要换更清晰的问法重写。
+function avoidBlock(avoid, bad) {
+  let out = '';
+  if (bad && bad.length) {
+    out += '【质量整改】下面这些题被用户标记为「有问题」（表述不清、答案有误或有歧义），' +
+      '请不要再次出这些题；如果资料确实涉及这些考点，请换一种更清晰、更严谨的问法重写，不要原样重复：\n' +
+      bad.slice(0, 30).map(s => '- ' + String(s).replace(/\s+/g, ' ').slice(0, 60)).join('\n') + '\n';
+  }
+  if (avoid && avoid.length) {
+    out += '【避免重复】下面这些题已经出过了，请不要再出一模一样的题' +
+      '（可以换考点、换角度，但不要重复）：\n' +
+      avoid.slice(0, 60).map(s => '- ' + String(s).replace(/\s+/g, ' ').slice(0, 60)).join('\n');
+  }
+  return out;
 }
 
 function buildPrompt(src, opts) {
@@ -2053,7 +2068,7 @@ function buildPrompt(src, opts) {
     '4. 每道题都要给出准确的答案和通俗易懂的解析。',
     '5. 题干表述清晰，选项要有合理的干扰性（客观题）。',
     (opts.extra ? '6. 补充要求：' + opts.extra : ''),
-    avoidBlock(opts.avoid),
+    avoidBlock(opts.avoid, opts.bad),
     '',
     '【输出格式】只输出一个 JSON 对象，不要任何解释文字、不要 markdown 代码块标记。',
     '务必用紧凑格式：不要换行、不要缩进；explanation 一两句话即可，防止输出过长被截断。格式如下：',
@@ -2086,7 +2101,7 @@ function buildCatsPrompt(srcs, opts) {
     '4. 每道题都要给出准确的答案和通俗易懂的解析。',
     '5. 题干表述清晰，选项要有合理的干扰性（客观题）。',
     (opts.extra ? '6. 补充要求：' + opts.extra : ''),
-    avoidBlock(opts.avoid),
+    avoidBlock(opts.avoid, opts.bad),
     '',
     '【输出格式】只输出一个 JSON 对象，不要任何解释文字、不要 markdown 代码块标记。',
     '务必用紧凑格式：不要换行、不要缩进；explanation 一两句话即可，防止输出过长被截断。格式如下：',
@@ -2266,6 +2281,10 @@ $('#btn-prompt').onclick = async () => {
   const opts = getGenOpts();
   // 同样带上「已出过的题」，避免网页版 AI 又出一遍重样的
   opts.avoid = allQ().map(q => q.stem).filter(Boolean);
+  // 被标记「有问题」的单列一组：语气是「避开 + 重写」，别和普通避重混在一起
+  opts.bad = allQ().filter(q => q.bad).map(q => q.stem).filter(Boolean);
+  const badSet = new Set(opts.bad);
+  opts.avoid = opts.avoid.filter(s => !badSet.has(s));
   const all = buildCatsPrompt(srcs, opts);
   try {
     await navigator.clipboard.writeText(all);
@@ -2306,12 +2325,15 @@ $('#btn-gen').onclick = async () => {
     const CHUNK = 25; // 单次要太多题，模型输出会被 max_tokens 截断 → 自动分批
     const archBankId = $('#q-arch-bank').value;
     for (const [cat, arr] of Array.from(groups.entries())) {
-      // 先把「目标范围里已有的题」作为避重清单，再随生成不断累加
+      // 先把「目标范围里已有的题」作为避重清单，再随生成不断累加。
+      // 被标记「有问题」的题单独成组（避开 + 重写），不进普通避重清单，免得同一句出现两次
       let scopeArr;
       if (arch === 'bank') { const b = S.banks.find(x => x.id === archBankId); scopeArr = b ? b.questions : []; }
       else if (arch === 'cat') scopeArr = banksOfCat(cat).reduce((a, b) => a.concat(b.questions), []);
       else scopeArr = bank().questions;
-      const avoid = scopeArr.map(q => q.stem).filter(Boolean);
+      const badStems = scopeArr.filter(q => q.bad).map(q => q.stem).filter(Boolean);
+      const badSet = new Set(badStems);
+      const avoid = scopeArr.map(q => q.stem).filter(s => s && !badSet.has(s));
       for (let i = 0; i < arr.length; i++) {
         done++;
         let gotSrc = [];
@@ -2322,7 +2344,7 @@ $('#btn-gen').onclick = async () => {
           const pct = Math.round(done / total * 100);
           btn.innerHTML = '<span class="spin"></span> 生成中 ' + done + '/' + total
             + '（' + pct + '%）' + (cat ? ' · ' + cat : '') + ' · 第 ' + batch + '/' + batches + ' 批';
-          const o2 = Object.assign({}, opts, { count: n, avoid: avoid.slice() });
+          const o2 = Object.assign({}, opts, { count: n, avoid: avoid.slice(), bad: badStems.slice() });
           const txt = await callAI(buildPrompt(arr[i], o2));
           const qs = parseQuestions(txt, cat);
           qs.forEach(q => { if (q.stem) avoid.push(q.stem); }); // 本批出的题，下一批要避开
@@ -2777,21 +2799,41 @@ $('#bank-del').onclick = () => {
 };
 function refreshBankUI() { renderBankSel(); renderLibrary(); }
 
-let filters = { kw: '', type: '', need: false, cat: '', star: false };
+// 导入页提示：有多少题被标记「这题有问题」——重新出题时会自动避开/重写它们。
+// 点链接跳到题库管理并打开「只看有问题」筛选，直接定位到这批题。
+function renderBadNote() {
+  const el = $('#bad-note');
+  if (!el) return;
+  const bad = allQ().filter(q => q.bad);
+  if (!bad.length) { el.innerHTML = ''; el.style.display = 'none'; return; }
+  el.style.display = '';
+  el.innerHTML = '👎 已有 <b>' + bad.length + '</b> 道题被标记「这题有问题」，重新出题时会自动避开它们，' +
+    '资料涉及同一考点会换更清晰的问法重写。<a href="javascript:void(0)" id="bad-goto" style="color:var(--brand)">去题库管理看看 →</a>';
+  const a = $('#bad-goto');
+  if (a) a.onclick = () => {
+    filters.bad = true;
+    const cb = $('#f-bad'); if (cb) cb.checked = true;
+    go('library'); renderQList(); syncFilterClear();
+  };
+}
+
+let filters = { kw: '', type: '', need: false, cat: '', star: false, bad: false };
 $('#q-search').oninput = e => { filters.kw = e.target.value.trim().toLowerCase(); renderQList(); syncFilterClear(); };
 $('#f-type').onchange = e => { filters.type = e.target.value; renderQList(); syncFilterClear(); };
 $('#f-need').onchange = e => { filters.need = e.target.checked; renderQList(); syncFilterClear(); };
 $('#f-star').onchange = e => { filters.star = e.target.checked; renderQList(); syncFilterClear(); };
+$('#f-bad').onchange = e => { filters.bad = e.target.checked; renderQList(); syncFilterClear(); };
 $('#f-clear').onclick = () => {
-  filters = { kw: '', type: '', need: false, cat: '', star: false };
+  filters = { kw: '', type: '', need: false, cat: '', star: false, bad: false };
   $('#q-search').value = ''; $('#f-type').value = ''; $('#f-need').checked = false; $('#f-star').checked = false;
+  $('#f-bad').checked = false;
   renderCatBar(); renderQList(); syncFilterClear();
 };
 // 有任意筛选生效时显示「清除筛选」
 function syncFilterClear() {
   const b = $('#f-clear');
   if (!b) return;
-  const active = !!(filters.kw || filters.type || filters.need || filters.cat || filters.star);
+  const active = !!(filters.kw || filters.type || filters.need || filters.cat || filters.star || filters.bad);
   b.style.display = active ? '' : 'none';
 }
 
@@ -2806,6 +2848,7 @@ function filtered() {
     if (filters.type && q.type !== filters.type) return false;
     if (filters.need && !q.needAnswer) return false;
     if (filters.star && !q.star) return false;
+    if (filters.bad && !q.bad) return false;
     if (filters.kw) {
       const hay = (q.stem + ' ' + q.explanation + ' ' + q.tags.join(' ') + ' ' +
         (Array.isArray(q.answer) ? q.answer.join(' ') : q.answer) + ' ' + q.options.join(' ')).toLowerCase();
@@ -2833,6 +2876,7 @@ function qItemHTML(q, i, pendingMode, wrongMode) {
         (q.source ? '<span class="chip">📄 ' + esc(q.source) + '</span>' : '') +
         (q.needAnswer ? '<span class="chip warn">⚠ 待补答案</span>' : '') +
         (q.star ? '<span class="chip" style="color:var(--warn)">⭐ 收藏</span>' : '') +
+        (q.bad ? '<span class="chip err">👎 有问题</span>' : '') +
         (q.st.seen ? '<span class="chip ' + (acc >= 70 ? 'ok' : 'err') + '">正确率 ' + acc + '%</span>' : '<span class="chip">未练</span>') +
         (q.wrong ? '<span class="chip err">错 ' + q.wrong.cnt + ' 次</span>' : '') +
       '</div>' +
@@ -2840,6 +2884,8 @@ function qItemHTML(q, i, pendingMode, wrongMode) {
     '<div class="acts">' +
       (selecting ? '' :
         (wrongMode ? '<button class="iconbtn" data-mastered="' + q.id + '" title="标记为已掌握（移出错题复习计划，题目保留）">✅</button>' : '') +
+        '<button class="iconbtn' + (q.bad ? ' bad' : '') + '" data-bad="' + q.id + '" title="' +
+          (q.bad ? '这题有问题（点击取消标记）' : '标记「这题有问题」：重新出题时会避开它') + '">👎</button>' +
         '<button class="iconbtn" data-edit="' + q.id + '" title="编辑">✎</button>' +
         '<button class="iconbtn" data-ai="' + q.id + '" title="AI 补全答案解析">🤖</button>' +
         '<button class="iconbtn" data-delq="' + q.id + '" title="删除">🗑</button>') +
@@ -2881,6 +2927,15 @@ function bindQList(box, pendingMode) {
     refreshAfterEdit(pendingMode);
   });
   $$('[data-ai]', box).forEach(b => b.onclick = () => aiFillAnswer(pool().find(q => q.id === b.dataset.ai), pendingMode));
+  // 「👎 这题有问题」：标记后重新出题会把这些题干喂给 AI 避开/重写
+  $$('[data-bad]', box).forEach(b => b.onclick = () => {
+    const q = pool().find(x => x.id === b.dataset.bad);
+    if (!q) return;
+    q.bad = !q.bad;
+    save();
+    toast(q.bad ? '👎 已标记「这题有问题」，重新出题时会避开它' : '已取消「有问题」标记');
+    refreshAfterEdit(pendingMode); renderBadNote();
+  });
   $$('[data-mastered]', box).forEach(b => b.onclick = () => {
     const q = pool().find(x => x.id === b.dataset.mastered);
     if (!clearWrong(q)) return;
@@ -4611,6 +4666,7 @@ renderPracticeOverview();
 updateDue();
 renderQList();
 renderDataWhere();
+renderBadNote();
 renderSyncStatus();
 showTouchTip();
 syncTabbarH();

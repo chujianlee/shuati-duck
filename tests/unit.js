@@ -1852,5 +1852,72 @@ group('模考模式与考前计划');
   eq('设置页回填名称', R4('$("#s-exam-name").value'), '期末');
 }
 
+/* ==================== 1p. 题目质量闭环（👎 标记与重出避开） ==================== */
+group('题目质量闭环（有问题标记）');
+{
+  const R0 = boot({});
+
+  // --- normQ 带上 bad 字段 ---
+  eq('normQ 保留坏题标记', R0('normQ')({ type: 'single', stem: 'x', bad: true }).bad, true);
+  eq('normQ 默认没标坏', R0('normQ')({ type: 'single', stem: 'x' }).bad, false);
+  eq('旧数据缺 bad 不崩', R0('normQ')({ type: 'judge', stem: 'x', answer: 'T' }).bad, false);
+
+  // --- avoidBlock：坏题单独成组，语气是「避开 + 重写」 ---
+  eq('两个都没有 → 空', R0('avoidBlock')([], []), '');
+  eq('只有避重清单', R0('avoidBlock')(['题干A'], []).includes('【避免重复】'), true);
+  eq('只有避重清单时不出整改块', R0('avoidBlock')(['题干A'], []).includes('质量整改'), false);
+  const both = R0('avoidBlock')(['普通题'], ['坏题干B']);
+  ok('坏题块排在避重块前面', both.indexOf('【质量整改】') < both.indexOf('【避免重复】'));
+  ok('坏题块带上题干', both.includes('坏题干B'));
+  ok('整改块要求换问法重写', /重写/.test(both));
+  eq('只有坏题时不出避重措辞', R0('avoidBlock')([], ['坏题']).includes('已经出过'), false);
+  eq('整改清单最多 30 条', (R0('avoidBlock')([], Array.from({ length: 40 }, (_, i) => '坏题' + i)).match(/- /g) || []).length, 30);
+
+  // --- buildPrompt / buildCatsPrompt 带上整改块 ---
+  const src = { name: '讲义.pdf', group: '第一章', text: '资料内容' };
+  const opts = { count: 5, types: ['single'], diff: 3, avoid: ['普通题'], bad: ['有问题的题'] };
+  ok('buildPrompt 含整改块', R0('buildPrompt')(src, opts).includes('【质量整改】'));
+  ok('buildPrompt 含坏题干', R0('buildPrompt')(src, opts).includes('有问题的题'));
+  ok('buildCatsPrompt 含整改块', R0('buildCatsPrompt')([src], opts).includes('【质量整改】'));
+  ok('buildCatsPrompt 含坏题干', R0('buildCatsPrompt')([src], opts).includes('有问题的题'));
+  ok('不传 bad 不出整改块', !R0('buildPrompt')(src, { count: 5, types: ['single'], diff: 3, avoid: ['普通题'] }).includes('质量整改'));
+
+  // --- 筛选：只看有问题的题 ---
+  const R1 = boot({ storage: { [LS_KEY]: JSON.stringify({
+    banks: [{ id: 'b1', name: '题库', cat: '', created: 0, questions: [
+      { id: 'g1', type: 'single', stem: '好题', options: ['A', 'B'], answer: 'B', bad: false },
+      { id: 'g2', type: 'single', stem: '坏题', options: ['A', 'B'], answer: 'B', bad: true },
+      { id: 'g3', type: 'judge', stem: '另一道坏题', answer: 'T', bad: true }
+    ] }],
+    activeBank: 'b1', ai: {}, log: {}, theme: 'light', sources: []
+  }) } });
+  R1('filters.bad = true;');
+  eq('只看有问题筛出 2 道', R1('filtered()').map(q => q.id).sort(), ['g2', 'g3']);
+  R1('filters.bad = false;');
+  eq('取消筛选回到 3 道', R1('filtered().length'), 3);
+  R1('filters.bad = true;');
+  eq('清除筛选重置 bad', (R1('filters.bad = false'), R1('$("#f-clear").click()'), R1('filters.bad')), false);
+
+  // --- 导入页提示行 ---
+  const R2 = boot({ storage: { [LS_KEY]: JSON.stringify({
+    banks: [{ id: 'b1', name: '题库', cat: '', created: 0, questions: [
+      { id: 'g2', type: 'single', stem: '坏题', options: ['A', 'B'], answer: 'B', bad: true }
+    ] }],
+    activeBank: 'b1', ai: {}, log: {}, theme: 'light', sources: []
+  }) } });
+  R2('renderBadNote()');
+  ok('提示行显示数量', /已有 <b>1<\/b> 道题被标记/.test(R2('$("#bad-note").innerHTML')));
+  ok('提示行可见', R2('$("#bad-note").style.display') !== 'none');
+  const R3 = boot({});
+  R3('renderBadNote()');
+  eq('没有坏题时提示行隐藏', R3('$("#bad-note").style.display'), 'none');
+
+  // --- 同步合并：一端标坏 → 合并后仍标坏 ---
+  eq('syncMergeQ 坏标记取并集', R0('syncMergeQ')(
+    { id: 'x', stem: '同题干', star: false, bad: false, st: { seen: 1, ok: 0, no: 1, last: 5 }, wrong: null },
+    { id: 'y', stem: '同题干', star: true, bad: true, st: { seen: 2, ok: 1, no: 1, last: 9 }, wrong: null }
+  ).bad, true);
+}
+
   report();
 })();
