@@ -2816,36 +2816,163 @@ function banksByCat() {
   return m;
 }
 function renderBankSel() {
-  const sel = $('#bank-sel');
-  const keepB = sel.value;
   const groups = Array.from(banksByCat().entries());
-  sel.innerHTML = groups.map(([cat, arr]) => {
-    const inner = arr.map(b => '<option value="' + b.id + '"' +
-      (b.id === S.activeBank ? ' selected' : '') + '>' + esc(b.name) + '（' + b.questions.length + '）</option>').join('');
-    return cat ? '<optgroup label="📁 ' + esc(cat) + '">' + inner + '</optgroup>' : inner;
-  }).join('');
-  if (keepB && Array.from(sel.options).some(o => o.value === keepB)) sel.value = keepB;
+  // 隐藏的原生 select = 逻辑唯一事实来源（老代码 / 测试照常读写 value），可见 UI 走下面的可折叠组件
+  const sel = $('#bank-sel');
+  if (sel) {
+    const keepB = sel.value;
+    sel.innerHTML = groups.map(([cat, arr]) => {
+      const inner = arr.map(b => '<option value="' + b.id + '"' +
+        (b.id === S.activeBank ? ' selected' : '') + '>' + esc(b.name) + '（' + b.questions.length + '）</option>').join('');
+      return cat ? '<optgroup label="📁 ' + esc(cat) + '">' + inner + '</optgroup>' : inner;
+    }).join('');
+    if (keepB && Array.from(sel.options).some(o => o.value === keepB)) sel.value = keepB;
+  }
 
   // 练习页：可以按「整类」刷，也可以选单个题库
   const psel = $('#p-bank');
-  const keepP = psel.value;
-  let ph = '<option value="__all">全部题库</option>';
-  groups.forEach(([cat, arr]) => {
-    if (!cat) return;
-    const n = arr.reduce((a, b) => a + b.questions.length, 0);
-    ph += '<option value="cat:' + esc(cat) + '">📁 ' + esc(cat) + '（整类 ' + n + ' 题）</option>';
-  });
-  ph += '<optgroup label="单个题库">' +
-    S.banks.map(b => '<option value="' + b.id + '">' + esc(b.name) + '（' + b.questions.length + '）</option>').join('') +
-    '</optgroup>';
-  psel.innerHTML = ph;
-  if (keepP && Array.from(psel.options).some(o => o.value === keepP)) psel.value = keepP;
+  if (psel) {
+    const keepP = psel.value;
+    let ph = '<option value="__all">全部题库</option>';
+    groups.forEach(([cat, arr]) => {
+      if (!cat) return;
+      const n = arr.reduce((a, b) => a + b.questions.length, 0);
+      ph += '<option value="cat:' + esc(cat) + '">📁 ' + esc(cat) + '（整类 ' + n + ' 题）</option>';
+    });
+    ph += '<optgroup label="单个题库">' +
+      S.banks.map(b => '<option value="' + b.id + '">' + esc(b.name) + '（' + b.questions.length + '）</option>').join('') +
+      '</optgroup>';
+    psel.innerHTML = ph;
+    if (keepP && Array.from(psel.options).some(o => o.value === keepP)) psel.value = keepP;
+  }
+
+  mountBankPicker('bank-sel', groups, false);
+  mountBankPicker('p-bank', groups, true);
 
   renderPasteBank();
   renderCatBar();
   renderCatOverview();
   renderArchBanks();
 }
+
+/* ---------- 可折叠分级下拉（题库选择） ----------
+   原生 select 展开后是一长条、分组还不能折叠，「非常多而杂」。
+   这里在隐藏 select 旁边渲染一个自定义下拉：课程是一级、可折叠；章节是二级。
+   冗余的「单库同名分类」（如 📁 第1章 绪论 里只有 第1章 绪论 一个库）直接扁平化不套壳。
+   沙箱单测的 DOM stub 没有这些 DOM 能力，自动跳过、只填隐藏 select。 —— */
+const PICKER_STATE = { expanded: {}, cssDone: false };
+const PICKER_CSS =
+  '.pick{position:relative}' +
+  '.pick-cur{width:100%;text-align:left;padding:9px 12px;border:1px solid var(--line);border-radius:10px;' +
+    'background:var(--card);color:var(--ink);cursor:pointer;font-size:14px;display:flex;' +
+    'justify-content:space-between;align-items:center;gap:8px}' +
+  '.pick-panel{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:125;background:var(--card);' +
+    'border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.14);' +
+    'max-height:320px;overflow:auto;padding:4px}' +
+  '.pick-opt{padding:7px 10px;border-radius:8px;cursor:pointer;font-size:13.5px}' +
+  '.pick-opt:hover{background:rgba(108,92,231,.10)}' +
+  '.pick-opt.on{background:rgba(108,92,231,.16);font-weight:600}' +
+  '.pick-h{padding:7px 10px;border-radius:8px;cursor:pointer;font-size:13.5px;font-weight:600;' +
+    'display:flex;align-items:center;gap:6px}' +
+  '.pick-h:hover{background:rgba(108,92,231,.08)}' +
+  '.pick-tw{display:inline-block;width:1em;color:var(--muted)}' +
+  '.pick-n{color:var(--muted);font-weight:400;font-size:12px}' +
+  '.pick-all{margin-left:auto;font-size:11.5px;font-weight:400;color:var(--muted);' +
+    'border:1px solid var(--line);border-radius:99px;padding:1px 8px;cursor:pointer}' +
+  '.pick-all:hover{color:var(--pri);border-color:var(--pri)}' +
+  '.pick-sub{margin-left:14px}';
+function pickerRow(v, t, on) {
+  return '<div class="pick-opt' + (on ? ' on' : '') + '" data-v="' + esc(v) + '">' + esc(t) + '</div>';
+}
+function pickSet(selId, v) {
+  const sel = $('#' + selId);
+  if (!sel) return;
+  sel.value = v;
+  const f = sel.onchange;                       // 题库管理页的联动逻辑挂在 onchange 上
+  if (typeof f === 'function') { try { f({ target: sel }); } catch (e) {} }
+  const box = document.getElementById(selId + '-pick');
+  if (box) box.classList.remove('open');
+  renderBankSel();
+}
+function mountBankPicker(selId, groups, withCatOpt) {
+  const sel = $('#' + selId);
+  // 沙箱 stub 没有 parentElement / insertAdjacentHTML / classList → 跳过，只填隐藏 select
+  if (!sel || !sel.parentElement || typeof sel.insertAdjacentHTML !== 'function' ||
+      typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+  if (!PICKER_STATE.cssDone) {
+    try {
+      const st = document.createElement('style');
+      st.textContent = PICKER_CSS;
+      document.head.appendChild(st);
+      PICKER_STATE.cssDone = true;
+    } catch (e) {}
+  }
+  let box = null;
+  try { box = document.getElementById(selId + '-pick'); } catch (e) {}
+  if (!box) {
+    try {
+      sel.style.display = 'none';
+      sel.insertAdjacentHTML('afterend', '<div class="pick" id="' + selId + '-pick"></div>');
+      box = document.getElementById(selId + '-pick');
+    } catch (e) { return; }
+    if (!box) return;
+    box._groups = groups; box._withCat = withCatOpt;
+    box.addEventListener('click', e => {
+      e.stopPropagation();          // 别让冒泡到「点外收起」——renderBankSel 重建后原目标已游离
+      if (!e.target || !e.target.closest) return;
+      const b = box._groups, wc = box._withCat;
+      if (e.target.closest('.pick-cur')) { box.classList.toggle('open'); renderBankSel(); return; }
+      const all = e.target.closest('.pick-all');
+      if (all) { pickSet(selId, all.getAttribute('data-v')); return; }
+      const opt = e.target.closest('.pick-opt');
+      if (opt) { pickSet(selId, opt.getAttribute('data-v')); return; }
+      const h = e.target.closest('.pick-h');
+      if (h) {
+        const k = h.getAttribute('data-k');
+        PICKER_STATE.expanded[selId + '|' + k] = !PICKER_STATE.expanded[selId + '|' + k];
+        renderBankSel();
+      }
+    });
+  }
+  box._groups = groups; box._withCat = withCatOpt;
+
+  const isOpen = box.classList && box.classList.contains('open');
+  const val = sel.value;
+  let curT = '选择题库';
+  try { const o = Array.from(sel.options).find(x => x.value === val); if (o) curT = o.textContent; } catch (e) {}
+  let h = '<button type="button" class="pick-cur"><span>' + esc(curT) + '</span><span class="pick-tw">' +
+    (isOpen ? '▾' : '▸') + '</span></button>';
+  if (isOpen) {
+    h += '<div class="pick-panel">';
+    if (withCatOpt) h += pickerRow('__all', '全部题库', val === '__all');
+    // 冗余组扁平化：分类下只有一个库且同名（如 📁 第1章 绪论 > 第1章 绪论），不套壳直接平铺
+    const flat = [], grp = [];
+    groups.forEach(([cat, arr]) => {
+      if (!cat || (arr.length === 1 && arr[0].name === cat)) flat.push(...arr);
+      else grp.push([cat, arr]);
+    });
+    grp.forEach(([cat, arr]) => {
+      const n = arr.reduce((a, b) => a + b.questions.length, 0);
+      const key = selId + '|' + cat;
+      const open = PICKER_STATE.expanded[key] || arr.some(b => b.id === val) || val === 'cat:' + cat;
+      h += '<div class="pick-h" data-k="' + esc(cat) + '"><span class="pick-tw">' + (open ? '▾' : '▸') +
+        '</span><span>📁 ' + esc(cat) + '</span><span class="pick-n">' + n + '</span>' +
+        (withCatOpt ? '<span class="pick-all" data-v="cat:' + esc(cat) + '">整类刷</span>' : '') + '</div>';
+      if (open) h += '<div class="pick-sub">' +
+        arr.map(b => pickerRow(b.id, b.name + '（' + b.questions.length + '）', b.id === val)).join('') + '</div>';
+    });
+    flat.forEach(b => { h += pickerRow(b.id, b.name + '（' + b.questions.length + '）', b.id === val); });
+    h += '</div>';
+  }
+  box.innerHTML = h;
+}
+// 点面板外面收起所有下拉（游离节点 = 刚被重建掉的目标，不算「点外」）
+try {
+  document.addEventListener('click', e => {
+    if (!e.target || !e.target.closest || !e.target.isConnected || e.target.closest('.pick')) return;
+    document.querySelectorAll('.pick.open').forEach(b => b.classList.remove('open'));
+  });
+} catch (e) {}
 
 // 「指定题库」归档的下拉：随题库列表刷新，仅在选中该项时显示
 function renderArchBanks() {
@@ -5294,8 +5421,50 @@ function renderDataWhere() {
 // 整门课的题会被塞进一个以文件名命名的题库、再套上文件夹名当分类。这个按钮把每题的
 // _cat 重新整理成「以章节命名的题库」，分类沿用原来的课程名（如「数字图像处理」）。
 // 操作前先留快照，可在「🛟 找回数据」回退。
+/* —— 章节归课：把「第N章 ××」命名的题库归到课程分类下（如「数字图像处理」），
+   并清掉 0 题的空壳课程库。课程名线索：① 章节们已有的统一非章节分类；
+   ② 非章节名的 0 题空壳题库名（老版本导入残留的「数字图像处理（0）」就是这种）。
+   plan() 纯检查不动数据（幂等：无事可做返回 null）；apply() 才真正动手。 —— */
+const CHAPTER_RE = /^第\s*[0-9一二三四五六七八九十百]+\s*章/;
+function chapterCoursePlan() {
+  const chapters = S.banks.filter(b => CHAPTER_RE.test(b.name));
+  if (!chapters.length) return null;
+  const cats = new Set(chapters.map(b => b.cat).filter(c => c && !CHAPTER_RE.test(c)));
+  const hollow = S.banks.find(b => !CHAPTER_RE.test(b.name) && b.questions.length === 0);
+  let course = '';
+  if (cats.size === 1) course = [...cats][0];
+  else if (hollow) course = hollow.name;
+  if (!course) return null;
+  const need = chapters.some(b => b.cat !== course) ||
+    S.banks.some(b => b.questions.length === 0 && b.name === course);
+  return need ? { course: course, chapters: chapters } : null;
+}
+function applyChapterCourse(course) {
+  let regrouped = 0, removedHusk = 0;
+  S.banks.forEach(b => { if (CHAPTER_RE.test(b.name) && b.cat !== course) { b.cat = course; regrouped++; } });
+  for (let i = S.banks.length - 1; i >= 0; i--) {
+    const b = S.banks[i];
+    if (b.questions.length === 0 && b.name === course) { S.banks.splice(i, 1); removedHusk++; }
+  }
+  return { regrouped: regrouped, removedHusk: removedHusk };
+}
+// 启动时自动归并（已归并过就什么都不做），「章节挂在课程下」不再依赖手动点按钮
+function autoFixCatHierarchy() {
+  try {
+    const plan = chapterCoursePlan();
+    if (!plan) return;
+    pushSnap(S);
+    const r = applyChapterCourse(plan.course);
+    if (!S.activeBank || !S.banks.some(b => b.id === S.activeBank)) {
+      S.activeBank = S.banks.length ? S.banks[0].id : '';
+    }
+    save(); refreshBankUI();
+    toast('🧭 已自动把 ' + r.regrouped + ' 个章节归到「' + plan.course + '」分类下' +
+      (r.removedHusk ? '，清掉 ' + r.removedHusk + ' 个空壳题库' : ''), 'long');
+  } catch (e) {}
+}
+
 function reorganizeByCatTags() {
-  const chapterRe = /^第\s*[0-9一二三四五六七八九十百]+\s*章/;
   // —— 先「计划」再动手：算清楚有活儿才碰存档，并留快照 ——
   // A. 按题目自带 _cat 归并（老版本导入把章节标签丢在每题上的旧数据）
   const byCat = new Map();
@@ -5312,18 +5481,10 @@ function reorganizeByCatTags() {
       if (b.cat) byCat.get(c).cats.add(b.cat);
     });
   });
-  // B. 章节归课：名字形如「第N章 ××」的题库，归到课程分类（如「数字图像处理」）下。
-  //    课程名的线索：① 章节们已有的统一非章节分类；② 一个非章节名的 0 题空壳题库
-  //    （老版本导入残留的「数字图像处理（0）」就是这种）。
-  const chapters = S.banks.filter(b => chapterRe.test(b.name));
-  let course = '';
-  if (chapters.length) {
-    const cats = new Set(chapters.map(b => b.cat).filter(c => c && !chapterRe.test(c)));
-    const hollow = S.banks.find(b => !chapterRe.test(b.name) && b.questions.length === 0);
-    if (cats.size === 1) course = [...cats][0];
-    else if (hollow) course = hollow.name;
-  }
-  if (!byCat.size && !(chapters.length && course)) {
+  // B. 章节归课：名字形如「第N章 ××」的题库，归到课程分类下并清空壳
+  const plan = chapterCoursePlan();
+  const course = plan ? plan.course : '';
+  if (!byCat.size && !plan) {
     toast('没找到可整理的内容：题目没有自带分类标签，也没有「第N章 ××」命名的题库'); return;
   }
 
@@ -5361,15 +5522,7 @@ function reorganizeByCatTags() {
 
   // —— 执行 B：章节归到课程分类下；0 题的空壳课程库没存在的必要，一并清掉 ——
   let regrouped = 0, removedHusk = 0;
-  if (course) {
-    S.banks.forEach(b => {
-      if (chapterRe.test(b.name) && b.cat !== course) { b.cat = course; regrouped++; }
-    });
-    for (let i = S.banks.length - 1; i >= 0; i--) {
-      const b = S.banks[i];
-      if (b.questions.length === 0 && b.name === course) { S.banks.splice(i, 1); removedHusk++; }
-    }
-  }
+  if (course) { const r = applyChapterCourse(course); regrouped = r.regrouped; removedHusk = r.removedHusk; }
 
   if (!S.activeBank || !S.banks.some(b => b.id === S.activeBank)) {
     S.activeBank = S.banks.length ? S.banks[0].id : '';
@@ -5494,6 +5647,7 @@ function showPhoneDataTip() {
 
 /* ==================== 启动 ==================== */
 load();
+autoFixCatHierarchy();   // 「第N章 ××」题库自动归到课程分类下 + 清空壳（幂等，已并过就不动）
 applyTheme();
 fillAI();
 renderSources();
