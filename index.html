@@ -456,10 +456,10 @@ body.has-topbar{padding-top:46px}
         <div class="drop" id="drop">
           <div class="big">📂</div>
           <div style="font-size:13.5px"><span class="lb-full">点击选文件，或把<b>整个文件夹</b>拖进来</span><span class="lb-mini">点击选择资料文件</span></div>
-          <div class="muted lb-full" style="font-size:12px;margin-top:4px">支持 PDF、PPTX、Word（DOCX）、TXT、Markdown · 拖文件夹会按里面的子文件夹自动分类</div>
-          <div class="muted lb-mini" style="font-size:12px;margin-top:4px">支持 PDF、PPTX、Word（DOCX）、TXT、Markdown（手机上一次可多选几个文件）</div>
+          <div class="muted lb-full" style="font-size:12px;margin-top:4px">支持 PDF、PPTX、Word（DOCX）、TXT、Markdown · <b>题库 JSON / CSV 文件会直接进题库</b>（支持多选）· 拖文件夹会按里面的子文件夹自动分类</div>
+          <div class="muted lb-mini" style="font-size:12px;margin-top:4px">支持 PDF、PPTX、Word、TXT、Markdown · 题库 JSON/CSV 直接入库（手机上一次可多选几个文件）</div>
         </div>
-        <input type="file" id="file" multiple accept=".pdf,.pptx,.docx,.txt,.md,.markdown" hidden />
+        <input type="file" id="file" multiple accept=".pdf,.pptx,.docx,.txt,.md,.markdown,.json,.csv" hidden />
         <input type="file" id="folder" multiple webkitdirectory directory hidden />
         <div class="row nowrap-x" style="margin-top:10px">
           <button class="btn sm desk-only" id="btn-folder">📁 选择整个文件夹（按子文件夹分类）</button>
@@ -522,7 +522,7 @@ body.has-topbar{padding-top:46px}
       </div>
 
       <div class="card">
-        <h3>③ 导入题目（粘贴 AI 返回的 JSON）</h3>
+        <h3>③ 导入题目（粘贴 AI 返回的 JSON，或选题库文件）</h3>
         <textarea id="paste-json" rows="6" placeholder='粘贴 AI 返回的 JSON，例如：
 {"questions":[{"type":"single","stem":"...","options":["A项","B项","C项","D项"],"answer":"B","explanation":"...","tags":["第一章"],"difficulty":3}]}'></textarea>
         <div class="row" style="margin-top:10px">
@@ -531,6 +531,7 @@ body.has-topbar{padding-top:46px}
           <span class="muted" style="font-size:11.5px">「按分类自动归档」会按题目所属分类分别入库</span>
         </div>
         <div class="row end" style="margin-top:10px">
+          <button class="btn" id="btn-bankfile">📂 从文件导入（JSON/CSV）</button>
           <button class="btn" id="btn-parse">解析预览</button>
           <button class="btn primary" id="btn-add">确认加入题库</button>
         </div>
@@ -565,7 +566,7 @@ body.has-topbar{padding-top:46px}
           <button class="btn sm" id="btn-export-json">⬇ JSON</button>
           <button class="btn sm" id="btn-export-csv">⬇ CSV</button>
         </div>
-        <input type="file" id="import-bank-file" accept=".json,.csv,.txt" style="display:none" />
+        <input type="file" id="import-bank-file" accept=".json,.csv,.txt" multiple style="display:none" />
         <div class="row" id="cat-bar" style="margin-top:12px"></div>
         <div id="cat-overview"></div>
         <div class="row" style="margin-top:12px">
@@ -2147,12 +2148,19 @@ function computeGroups(list) {
 async function handleFileList(list) {
   if (!list.length) return;
   const items = computeGroups(list);
+  // .json / .csv 是现成的题库文件 → 直接进题库（此前会报「暂不支持的格式」，
+  // 用户拿 AI 生成的章节 JSON 来导只能干瞪眼）；其余才是待出题的资料
+  const bankFiles = items.filter(x => /\.(json|csv)$/i.test(x.file.name));
+  const mats = items.filter(x => !/\.(json|csv)$/i.test(x.file.name));
+  if (bankFiles.length) await importBankFiles(bankFiles);
   let n = 0;
-  for (const it of items) { if (await addSource(it.file, it.path, it.group)) n++; }
-  save(); renderSources();
-  const cats = Array.from(new Set(items.map(x => x.group)));
-  const shown = cats.slice(0, 3).join('、') + (cats.length > 3 ? ' 等' : '');
-  if (n) toast('✅ 导入 ' + n + ' 个文件 · 分成 ' + cats.length + ' 类：' + shown, 'long');
+  for (const it of mats) { if (await addSource(it.file, it.path, it.group)) n++; }
+  if (n) {
+    save(); renderSources();
+    const cats = Array.from(new Set(mats.map(x => x.group)));
+    const shown = cats.slice(0, 3).join('、') + (cats.length > 3 ? ' 等' : '');
+    toast('✅ 导入 ' + n + ' 个文件 · 分成 ' + cats.length + ' 类：' + shown, 'long');
+  }
 }
 
 async function addSource(f, path, group) {
@@ -3770,14 +3778,11 @@ function parseBankFile(fname, text) {
 
 $('#btn-import-bank').onclick = () => $('#import-bank-file').click();
 $('#import-bank-file').onchange = async e => {
-  const f = e.target.files && e.target.files[0];
+  const fs = Array.from(e.target.files || []);
   e.target.value = '';
-  if (!f) return;
-  let pack;
-  try { pack = parseBankFile(f.name, await f.text()); }
-  catch (err) { return toast('解析失败：' + err.message, 'long'); }
-  if (!pack.questions.length) return toast('这个文件里没解析出题目');
-  openImportModal(pack, f.name);
+  if (!fs.length) return;
+  // 单个文件走原有弹窗（可新建/合并）；多个文件批量导入（每个文件一个题库 + 按题干去重）
+  await importBankFiles(fs.map(f => ({ file: f, path: f.name, group: '' })));
 };
 
 function openImportModal(pack, fname) {
@@ -3833,6 +3838,53 @@ function openImportModal(pack, fname) {
         (skipped ? '　· 跳过重复 ' + skipped + ' 题' : ''), 'long');
     }, '导入');
 }
+
+/* 题库 JSON / CSV 文件直接进题库：导入页拖拽 / 选文件夹 / 题库管理「导入题库」/
+   ③ 卡「从文件导入」四个入口共用。
+   单个文件 → 原有弹窗（可新建可合并）；多个文件 → 批量导入，每个文件一个题库
+   （题库名优先用文件里写的 name，否则用文件名；拖进文件夹时一级子目录当分类），
+   按题干去重：既对现有题库去重，也对本批前面文件刚入库的题去重。 */
+async function importBankFiles(items) {
+  if (!items || !items.length) return 0;
+  if (items.length === 1) {
+    const it = items[0];
+    try {
+      const pack = parseBankFile(it.file.name, await it.file.text());
+      if (!pack.questions.length) { toast('这个文件里没解析出题目'); return 0; }
+      openImportModal(pack, it.file.name);
+      return 1;
+    } catch (err) { toast('解析失败：' + it.file.name + '（' + err.message + '）', 'long'); return 0; }
+  }
+  let okN = 0, addN = 0, skipN = 0;
+  const names = [];
+  for (const it of items) {
+    let pack;
+    try { pack = parseBankFile(it.file.name, await it.file.text()); }
+    catch (err) { toast('解析失败：' + it.file.name + '（' + err.message + '）', 'long'); continue; }
+    if (!pack.questions.length) { toast('没解析出题目：' + it.file.name, 'long'); continue; }
+    // allQ() 实时取：上一个文件刚 push 进 S.banks 的题也参与查重
+    const r = dedupByStem(pack.questions, allQ());
+    skipN += r.skip.length;
+    if (!r.add.length) continue;
+    const bankName = pack.name || String(it.file.name).replace(/\.(json|csv)$/i, '');
+    const nbk = makeBank(bankName, [], pack.cat || it.group || '');
+    nbk.questions.push(...r.add);
+    S.banks.push(nbk);
+    okN++; addN += r.add.length; names.push(bankName);
+  }
+  if (okN) {
+    S.activeBank = S.banks[S.banks.length - 1].id;
+    filters.cat = '';
+    save(); refreshBankUI();
+    toast('📚 导入 ' + okN + ' 个题库文件共 ' + addN + ' 题：' + names.slice(0, 3).join('、') +
+      (names.length > 3 ? ' 等' : '') + (skipN ? '　· 跳过重复 ' + skipN + ' 题' : ''), 'long');
+  } else if (skipN) {
+    toast('这些文件里的题都已存在，跳过重复 ' + skipN + ' 题', 'long');
+  }
+  return okN;
+}
+
+$('#btn-bankfile').onclick = () => $('#import-bank-file').click();
 
 /* ==================== 练习引擎 ==================== */
 let P = { list: [], idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null, selfDone: false, results: {} };

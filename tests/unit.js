@@ -2586,5 +2586,43 @@ group('自动备份到文件（数据不丢）');
     eq('恢复后结果里的 ok=2', R2('S.practice.ok'), 2);
   }
 
+  /* ==================== 题库文件直接导入（JSON/CSV 拖进导入页） ==================== */
+  group('题库文件批量导入');
+  {
+    const Rr = boot({});
+    Rr('S.banks = []; S.activeBank = null; save()');
+    const mkQ = (stem, ans) => ({ type: 'single', stem: stem, options: ['甲', '乙', '丙', '丁'], answer: ans || 'A', explanation: '', tags: [], difficulty: 2 });
+    const j1 = JSON.stringify({ name: '', cat: '', questions: [mkQ('二值图像的取值'), mkQ('灰度分辨率指')] });
+    const j2 = JSON.stringify({ name: '', cat: '', questions: [mkQ('二值图像的取值'), mkQ('直方图均衡的作用')] }); // 首题与 j1 重复
+    // 桩文件对象：importBankFiles 只用 file.name / file.text()
+    Rr('window.__mkf = (n, c) => ({ name: n, text: async () => c })');
+    const n = await Rr('(async () => importBankFiles([' +
+      '{ file: __mkf("01-绪论.json", ' + JSON.stringify(j1) + '), path: "题库/01-绪论.json", group: "数字图像处理" },' +
+      '{ file: __mkf("02-增强.json", ' + JSON.stringify(j2) + '), path: "题库/02-增强.json", group: "数字图像处理" }' +
+      ']))()');
+    eq('两个文件都导入', n, 2);
+    eq('新建了 2 个题库', Rr('S.banks.length'), 2);
+    eq('题库名取自文件名（去扩展名）', Rr('S.banks[0].name'), '01-绪论');
+    eq('文件夹一级目录当分类', Rr('S.banks[0].cat'), '数字图像处理');
+    eq('跨文件按题干去重（2+1）', Rr('S.banks.reduce((a,b)=>a+b.questions.length,0)'), 3);
+    eq('activeBank 指向最后导入的库', Rr('S.banks[1].questions.length'), 1);
+
+    // 坏 JSON 不炸，好文件照常入库
+    const n2 = await Rr('(async () => importBankFiles([' +
+      '{ file: __mkf("坏.json", "{ 不是 json"), path: "x", group: "" },' +
+      '{ file: __mkf("03-恢复.json", ' + JSON.stringify(JSON.stringify({ questions: [mkQ('维纳滤波用于')] })) + '), path: "y", group: "" }' +
+      ']))()');
+    eq('坏文件被跳过、好文件入库', n2, 1);
+    eq('坏文件没有建出空库', Rr('S.banks.length'), 3);
+
+    // 全部重复（批量路径，两个文件都是已存在的题）：不建库、给提示、不炸
+    const n3 = await Rr('(async () => importBankFiles([' +
+      '{ file: __mkf("重复1.json", ' + JSON.stringify(JSON.stringify({ questions: [mkQ('二值图像的取值')] })) + '), path: "z1", group: "" },' +
+      '{ file: __mkf("重复2.json", ' + JSON.stringify(JSON.stringify({ questions: [mkQ('二值图像的取值')] })) + '), path: "z2", group: "" }' +
+      ']))()');
+    eq('全是重复题时不建新库', n3, 0);
+    eq('题库数不变', Rr('S.banks.length'), 3);
+  }
+
   report();
 })();
