@@ -1308,14 +1308,14 @@ group('AI 接口与密钥');
     ok('manifest 注入不抛错', (() => { R('installManifest')(); return true; })());
     ok('滑动手势初始化不抛错', (() => { R('setupSwipe')(); return true; })());
     eq('上手引导标记默认关闭', R('S').touchTipSeen, false);
-    ok('引导展示不抛错', (() => { R('showTouchTip')(); return true; })());
-    eq('非触屏环境不会写标记', R('S').touchTipSeen, false);
+    eq('非触屏环境不引导（门在 shouldShow）', R('shouldShowPhoneDataTip')(), false);
+    ok('引导展示不抛错', (() => { R('showPhoneDataTip')(); return true; })());
     ok('练习态判定函数存在', typeof R('inPracticeRun') === 'function');
 
     // 触屏环境下引导只弹一次
-    const R2 = boot({});
+    const R2 = boot({ extraGlobals: { matchMedia: q => ({ matches: /coarse/.test(q) }) } });
     R2('S.touchTipSeen = true');
-    ok('已看过就不再弹', (() => { R2('showTouchTip')(); return R2('S').touchTipSeen === true; })());
+    ok('已看过就不再弹', (() => { R2('showPhoneDataTip')(); return R2('S').touchTipSeen === true; })());
 
     // 存档里 touchTipSeen 要能被读回
     const R3 = boot({ storage: { [LS_KEY]: JSON.stringify({
@@ -1919,6 +1919,96 @@ group('题目质量闭环（有问题标记）');
   ).bad, true);
 }
 
+/* ==================== 1p. 出题质量（按导入来源） ==================== */
+group('出题质量（按来源看好题率）');
+{
+  const Q = (over) => Object.assign({
+    id: 'x', type: 'single', stem: 's', options: ['A', 'B'], answer: 'A',
+    explanation: '', tags: [], difficulty: 3, needAnswer: false, star: false, bad: false,
+    st: { seen: 0, ok: 0, no: 0, last: 0 }, wrong: null
+  }, over);
+  const R = boot({});
+
+  // --- badBySource：按 source 聚合，👎 单独计数 ---
+  const bySrc = R('badBySource')([
+    Q({ id: 'a', source: '第一章.pdf', bad: false }),
+    Q({ id: 'b', source: '第一章.pdf', bad: true }),
+    Q({ id: 'c', source: '第一章.pdf', bad: true }),
+    Q({ id: 'd', source: '第二章.ppt', bad: false }),
+    Q({ id: 'e', source: '第二章.ppt', bad: false }),
+    Q({ id: 'f', source: '', bad: true }),         // 无来源的归一组
+    Q({ id: 'g', source: '', bad: false })         // 两条无来源 → 该组 50%
+  ]);
+  eq('按来源聚成 3 组', bySrc.length, 3);
+  const ch1 = bySrc.find(r => r.src === '第一章.pdf');
+  eq('第一章.pdf 题数', ch1.n, 3);
+  eq('第一章.pdf 👎 数', ch1.bad, 2);
+  eq('第一章.pdf 👎 率 67%', ch1.rate, 67);
+  ok('无来源的单独成组', bySrc.some(r => r.src === '' && r.n === 2 && r.bad === 1));
+
+  // --- sortByBadRate：率高的在前，同率看绝对数 ---
+  const sorted = R('sortByBadRate')(bySrc);
+  eq('👎 率最高的排第一', sorted[0].src, '第一章.pdf');
+  eq('没 👎 的排最后', sorted[sorted.length - 1].src, '第二章.ppt');
+  eq('排序不改原数组', bySrc[0].src, '第一章.pdf');
+
+  // --- 接筛选：点一行 → filters.src 跨题库筛 ---
+  const R1 = boot({ storage: { [LS_KEY]: JSON.stringify({
+    banks: [
+      { id: 'b1', name: '题库一', cat: '', created: 0, questions: [
+        { id: 'q1', type: 'single', stem: '一', options: ['A'], answer: 'A', bad: false, source: '第一章.pdf' },
+        { id: 'q2', type: 'single', stem: '二', options: ['A'], answer: 'A', bad: false, source: '第二章.ppt' }
+      ] },
+      { id: 'b2', name: '题库二', cat: '', created: 0, questions: [
+        { id: 'q3', type: 'single', stem: '三', options: ['A'], answer: 'A', bad: false, source: '第一章.pdf' }
+      ] }
+    ],
+    activeBank: 'b1', ai: {}, log: {}, theme: 'light', sources: []
+  }) } });
+  eq('默认只看当前库 2 道', R1('filtered().length'), 2);
+  R1('filters.src = "第一章.pdf";');
+  eq('按来源筛跨题库 2 道', R1('filtered()').map(q => q.id).sort(), ['q1', 'q3']);
+  eq('scopeQs 也走全库', R1('scopeQs().length'), 3);
+  R1('filters.src = "";');
+  eq('清掉回到当前库', R1('filtered().length'), 2);
+  R1('filters.src = "第二章.ppt"; syncFilterClear();');
+  eq('来源筛选时显示清除按钮', R1('$("#f-clear").style.display'), '');
+  eq('来源 chip 亮出并显示资料名', R1('$("#f-src-chip").style.display') + '|' + R1('$("#f-src-name").textContent'), '|第二章.ppt');
+  R1('$("#f-src-x").onclick();');   // stub 的 click() 是空桩，直接调挂上去的 handler
+  eq('点 chip 上的 ✕ 清掉来源', R1('filters.src'), '');
+  eq('✕ 后 chip 藏起来', R1('$("#f-src-chip").style.display'), 'none');
+
+  // --- showSourceQs：统计页点一行的落点 ---
+  const R2 = boot({ storage: { [LS_KEY]: JSON.stringify({
+    banks: [{ id: 'b1', name: '题库', cat: '第一章', created: 0, questions: [
+      { id: 'q1', type: 'single', stem: '一', options: ['A'], answer: 'A', bad: false, source: '第一章.pdf' }
+    ] }],
+    activeBank: 'b1', ai: {}, log: {}, theme: 'light', sources: []
+  }) } });
+  R2('filters.cat = "第一章"; showSourceQs("第一章.pdf");');
+  eq('showSourceQs 设上来源', R2('filters.src'), '第一章.pdf');
+  eq('同时清掉分类筛选', R2('filters.cat'), '');
+  eq('跳转后列表按来源筛', R2('filtered().map(q => q.id)'), ['q1']);
+
+  // --- renderSrcQuality：空库 / 有数据 ---
+  const R3 = boot({});
+  R3('S.banks = []; renderSrcQuality();');   // load() 空库会塞示例题库，先清掉再测空态
+  ok('空库显示空状态', R3('$("#s-src-list").innerHTML').includes('还没有题目'));
+  eq('空库总览 0 道', R3('$("#s-src-bad-n").textContent'), 0);
+  const R4 = boot({ storage: { [LS_KEY]: JSON.stringify({
+    banks: [{ id: 'b1', name: '题库', cat: '', created: 0, questions: [
+      { id: 'q1', type: 'single', stem: '一', options: ['A'], answer: 'A', bad: true, source: '第一章.pdf' },
+      { id: 'q2', type: 'single', stem: '二', options: ['A'], answer: 'A', bad: false, source: '第一章.pdf' }
+    ] }],
+    activeBank: 'b1', ai: {}, log: {}, theme: 'light', sources: []
+  }) } });
+  R4('renderSrcQuality()');
+  eq('总览 👎 数', R4('$("#s-src-bad-n").textContent'), 1);
+  eq('总览占比', R4('$("#s-src-bad-rate").textContent'), '50%');
+  ok('行里带来源名和条', /第一章\.pdf/.test(R4('$("#s-src-list").innerHTML')) &&
+    R4('$("#s-src-list").innerHTML').includes('weak-row'));
+}
+
 /* ==================== 1q. 自动备份到本地文件（数据不丢） ==================== */
 // 假 IndexedDB：store 用 Map，所有回调延迟到下一个宏任务（应用是「先调用后挂 onsuccess」）。
 // createObjectStore 只建一次（真实 IDB 只在版本升级时触发，重复建会把数据冲掉）。
@@ -2136,6 +2226,52 @@ group('自动备份到文件（数据不丢）');
     R8e('$("#modal-root").innerHTML = "<div>别的弹窗</div>"');
     eq('有别的弹窗在场时不引导', R8e('shouldShowAutoBakTip()'), false);
     eq('弹窗关掉后又该引导了', (R8e('$("#modal-root").innerHTML = ""'), R8e('shouldShowAutoBakTip()')), true);
+
+    // --- 手机端数据兜底引导：没有自动备份能力的触屏设备才弹，与桌面引导互斥 ---
+    const touch = { matchMedia: q => ({ matches: /coarse/.test(q) }) };
+    // 种子带 Key + apiSetupSeen：避开启动时的 AI 配置引导占位（已单测过 Guard）
+    const phoneSeed = { [LS_KEY]: JSON.stringify({ banks: [], activeBank: null, ai: { key: 'sk-x' }, log: {}, theme: 'light', sources: [], apiSetupSeen: true }) };
+    const R9 = boot({ storage: phoneSeed, extraGlobals: Object.assign({}, touch) });
+    eq('触屏且不能自动备份时应引导', R9('shouldShowPhoneDataTip()'), true);
+    await R9('showPhoneDataTip()');
+    ok('手机引导弹窗出现', R9('$("#modal-root").innerHTML').indexOf('手机上的题，这样保险') >= 0);
+    ok('讲了主屏幕 / 导出 / 粘贴三条路', /加到主屏幕/.test(R9('$("#modal-root").innerHTML')) && /导出备份文件/.test(R9('$("#modal-root").innerHTML')) && /粘贴备份文本/.test(R9('$("#modal-root").innerHTML')));
+    eq('弹出即记 seen', R9('S.touchTipSeen'), true);
+    eq('再不该弹', R9('shouldShowPhoneDataTip()'), false);
+    // 互斥：能自动备份（桌面 Chrome/Edge）的走桌面引导，不弹手机引导
+    const R9b = boot({ extraGlobals: Object.assign({}, touch, { showSaveFilePicker: async () => fakeHandle() }) });
+    eq('能自动备份时不弹手机引导（互斥）', R9b('shouldShowPhoneDataTip()'), false);
+    // 非触屏（桌面 Firefox 等）：也不弹，别把手机文案推到桌面用户脸上
+    const R9c = boot({ extraGlobals: { matchMedia: q => ({ matches: false }) } });
+    eq('非触屏设备不弹', R9c('shouldShowPhoneDataTip()'), false);
+    // 看过 / 弹窗被占 → 不弹
+    const R9d = boot({
+      storage: { [LS_KEY]: JSON.stringify({ banks: [], activeBank: null, ai: {}, log: {}, theme: 'light', sources: [], touchTipSeen: true }) },
+      extraGlobals: Object.assign({}, touch)
+    });
+    eq('看过就不再弹', R9d('shouldShowPhoneDataTip()'), false);
+    const R9e = boot({
+      storage: { [LS_KEY]: JSON.stringify({ banks: [], activeBank: null, ai: { key: 'k' }, log: {}, theme: 'light', sources: [], apiSetupSeen: true }) },
+      extraGlobals: Object.assign({}, touch)
+    });
+    R9e('$("#modal-root").innerHTML = "<div>别的弹窗</div>"');
+    eq('有别的弹窗在场时不弹手机引导', R9e('shouldShowPhoneDataTip()'), false);
+    // Chrome 的安装事件捕获后，弹窗里给出「一键安装」按钮
+    const R9f = boot({
+      storage: { [LS_KEY]: JSON.stringify({ banks: [], activeBank: null, ai: { key: 'k' }, log: {}, theme: 'light', sources: [], apiSetupSeen: true }) },
+      extraGlobals: Object.assign({}, touch)
+    });
+    R9f('document._fire("beforeinstallprompt", { preventDefault() {}, prompt: async () => ({ outcome: "accepted" }) })');
+    await R9f('showPhoneDataTip()');
+    ok('有安装事件时给出「一键安装」按钮', !!R9f('$("#btn-pwa-install")'));
+    // 点「去设置看看」：关弹窗 + 跳设置页（go 里碰 DOM 都在 try 里，沙箱不炸即可）
+    const R9g = boot({
+      storage: { [LS_KEY]: JSON.stringify({ banks: [], activeBank: null, ai: { key: 'k' }, log: {}, theme: 'light', sources: [], apiSetupSeen: true }) },
+      extraGlobals: Object.assign({}, touch)
+    });
+    await R9g('showPhoneDataTip()');
+    await R9g('$("#modal-root").querySelector("[data-ok]").onclick()');
+    eq('点「去设置看看」后弹窗关闭', R9g('$("#modal-root").innerHTML'), '');
 
     // --- pagehide 兜底监听已注册 ---
     ok('注册了关页前补写监听', R('document._listeners.pagehide && document._listeners.pagehide.length >= 1'));

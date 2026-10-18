@@ -27,6 +27,9 @@ function mkEl(sel, tag) {
     parentElement: null,
     innerHTML: '', textContent: '', value: '', checked: true,
     files: [], style: {}, dataset: {}, disabled: false,
+    /* 真 <select> 都有 options 集合；renderBankSel/renderPasteBank 二次渲染时
+       会 Array.from(sel.options) 续选，不给这个属性桩会直接炸 */
+    options: [],
     classList: {
       add(...c) { c.forEach(x => cls.add(x)); },
       remove(...c) { c.forEach(x => cls.delete(x)); },

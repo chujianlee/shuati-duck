@@ -576,6 +576,7 @@ body.has-topbar{padding-top:46px}
           <label class="chip"><input type="checkbox" id="f-need" /> 只看待补答案</label>
           <label class="chip"><input type="checkbox" id="f-star" /> ⭐ 只看收藏</label>
           <label class="chip"><input type="checkbox" id="f-bad" /> 👎 只看有问题</label>
+          <span class="chip" id="f-src-chip" style="display:none">📄 来源：<b id="f-src-name"></b><a href="javascript:void(0)" id="f-src-x" style="color:var(--text-3);margin-left:4px">✕</a></span>
           <button class="btn sm" id="f-clear" style="display:none">✕ 清除筛选</button>
         </div>
       </div>
@@ -719,6 +720,16 @@ body.has-topbar{padding-top:46px}
           </div>
           <div id="s-stuck" style="margin-top:10px"></div>
         </div>
+      </div>
+      <div class="card">
+        <h3>📋 出题质量</h3>
+        <p class="muted" style="font-size:12px;margin-top:-4px">按导入资料看「这题有问题」的比例 —— 👎 率高的资料，抽文字或出题效果差，重新出题时会优先重写它们；点一行查看这份资料的题</p>
+        <div class="row" style="margin:10px 0 12px">
+          <span class="muted" style="font-size:12px">全库共 <b id="s-src-bad-n">0</b> 道被标记有问题，占比 <b id="s-src-bad-rate">0%</b></span>
+          <div class="grow"></div>
+          <button class="btn sm" id="btn-src-bad">👎 只看有问题的题</button>
+        </div>
+        <div id="s-src-list"></div>
       </div>
     </section>
 
@@ -1085,7 +1096,7 @@ let S = {
   theme: 'light',
   sources: [],      // 导入的资料 { id, name, text, chars }
   lastExportQ: 0,   // 上次导出备份时的题数，用来提醒「该导出一份了」
-  touchTipSeen: false,  // 手机上「两边数据不相通」的提示是否已看过
+  touchTipSeen: false,  // 手机端「数据这样保险」引导是否已弹过（只弹一次）
   apiSetupSeen: false,  // AI 配置引导是否已弹过（只弹一次，别反复打扰）
   examName: '',         // 考试名称（如 英语四级）——考前计划用
   examDate: '',         // 考试日期 YYYY-MM-DD——考前计划用
@@ -3083,28 +3094,37 @@ function renderBadNote() {
   };
 }
 
-let filters = { kw: '', type: '', need: false, cat: '', star: false, bad: false };
+let filters = { kw: '', type: '', need: false, cat: '', star: false, bad: false, src: '' };
 $('#q-search').oninput = e => { filters.kw = e.target.value.trim().toLowerCase(); renderQList(); syncFilterClear(); };
 $('#f-type').onchange = e => { filters.type = e.target.value; renderQList(); syncFilterClear(); };
 $('#f-need').onchange = e => { filters.need = e.target.checked; renderQList(); syncFilterClear(); };
 $('#f-star').onchange = e => { filters.star = e.target.checked; renderQList(); syncFilterClear(); };
 $('#f-bad').onchange = e => { filters.bad = e.target.checked; renderQList(); syncFilterClear(); };
+// 来源筛选没有独立控件（统计页点一行设进来），chip 上的 ✕ 清掉它
+$('#f-src-x').onclick = () => { filters.src = ''; renderQList(); syncFilterClear(); };
 $('#f-clear').onclick = () => {
-  filters = { kw: '', type: '', need: false, cat: '', star: false, bad: false };
+  filters = { kw: '', type: '', need: false, cat: '', star: false, bad: false, src: '' };
   $('#q-search').value = ''; $('#f-type').value = ''; $('#f-need').checked = false; $('#f-star').checked = false;
   $('#f-bad').checked = false;
   renderCatBar(); renderQList(); syncFilterClear();
 };
-// 有任意筛选生效时显示「清除筛选」
+// 有任意筛选生效时显示「清除筛选」；来源筛选额外亮一个可 ✕ 的 chip
 function syncFilterClear() {
   const b = $('#f-clear');
   if (!b) return;
-  const active = !!(filters.kw || filters.type || filters.need || filters.cat || filters.star || filters.bad);
+  const active = !!(filters.kw || filters.type || filters.need || filters.cat || filters.star || filters.bad || filters.src);
   b.style.display = active ? '' : 'none';
+  const chip = $('#f-src-chip');
+  if (chip) {
+    chip.style.display = filters.src ? '' : 'none';
+    if (filters.src) { const nm = $('#f-src-name'); if (nm) nm.textContent = filters.src; }
+  }
 }
 
-// 当前查看范围：选中分类时 = 该分类下所有题库的题目，否则 = 当前题库
+// 当前查看范围：选中分类时 = 该分类下所有题库的题目，否则 = 当前题库；
+// 按来源筛选时 = 全部题库（一份资料出的题可能分散在多个题库里）
 function scopeQs() {
+  if (filters.src) return allQ();
   if (filters.cat) return banksOfCat(filters.cat).reduce((a, b) => a.concat(b.questions), []);
   return bank().questions;
 }
@@ -3115,6 +3135,7 @@ function filtered() {
     if (filters.need && !q.needAnswer) return false;
     if (filters.star && !q.star) return false;
     if (filters.bad && !q.bad) return false;
+    if (filters.src && (q.source || '') !== filters.src) return false;
     if (filters.kw) {
       const hay = (q.stem + ' ' + q.explanation + ' ' + q.tags.join(' ') + ' ' +
         (Array.isArray(q.answer) ? q.answer.join(' ') : q.answer) + ' ' + q.options.join(' ')).toLowerCase();
@@ -3164,7 +3185,8 @@ function renderQList() {
   const box = $('#q-list');
   const total = scopeQs().length;
   const scopeEl = $('#q-scope');
-  if (scopeEl) scopeEl.textContent = filters.cat ? '· 📁 ' + filters.cat + '（整类）' : '';
+  if (scopeEl) scopeEl.textContent = filters.src ? '· 📄 来源：' + filters.src + '（全部题库）'
+    : (filters.cat ? '· 📁 ' + filters.cat + '（整类）' : '');
   $('#q-total').textContent = total + (list.length !== total ? ' / 筛选 ' + list.length : '');
   syncFilterClear();
   if (!list.length) {
@@ -4631,6 +4653,59 @@ function renderWeak() {
     : '<div class="empty" style="padding:16px"><div>没有反复出错的题，很稳 👍</div></div>';
   bindQList($('#s-stuck'), false);
 }
+/* ---------- 出题质量（按导入来源） ----------
+   👎 是人工标的「这题有问题」。按导入资料聚合出 👎 率：率高的资料说明
+   抽文字质量差或 AI 对这类材料总出错 —— 重新出题时会优先重写它们，
+   这一页帮 HP 看出「该换问法/换资料重出」的是哪几份。 */
+function badBySource(qs) {
+  const m = new Map();
+  (qs || []).forEach(q => {
+    const s = (q.source || '').trim();
+    const key = s || '__none__';   // 没来源信息的题归一组，只展示、不可点
+    if (!m.has(key)) m.set(key, { src: s, n: 0, bad: 0 });
+    const r = m.get(key);
+    r.n += 1;
+    if (q.bad) r.bad += 1;
+  });
+  return Array.from(m.values()).map(r => ({ src: r.src, n: r.n, bad: r.bad, rate: Math.round(r.bad / r.n * 100) }));
+}
+// 👎 率高的在前；同率看绝对数；都没 👎 时题数多的在前（样本大更可信）
+function sortByBadRate(arr) {
+  return (arr || []).slice().sort((a, b) => {
+    if (b.rate !== a.rate) return b.rate - a.rate;
+    if (b.bad !== a.bad) return b.bad - a.bad;
+    return b.n - a.n;
+  });
+}
+function renderSrcQuality() {
+  const qs = allQ();
+  const rows = sortByBadRate(badBySource(qs));
+  const badN = qs.filter(q => q.bad).length;
+  $('#s-src-bad-n').textContent = badN;
+  $('#s-src-bad-rate').textContent = (qs.length ? Math.round(badN / qs.length * 100) : 0) + '%';
+  $('#s-src-list').innerHTML = rows.length ? rows.map(r => {
+    // 三档色：👎 率 ≥20% 红、>0 黄、0 绿（和正确率页相反，这里越高越糟）
+    const color = r.rate >= 20 ? 'var(--err)' : (r.rate > 0 ? 'var(--warn)' : 'var(--ok)');
+    const clickable = !!r.src;
+    return '<div class="weak-row"' + (clickable ? ' data-src="' + esc(r.src) + '" title="点击查看这份资料出的题"' : '') + '>' +
+      '<span class="wnm" title="' + esc(r.src || '无来源信息') + '">' + esc(r.src || '📄 无来源') + '</span>' +
+      '<span class="wtr"><i style="width:' + r.rate + '%;background:' + color + '"></i></span>' +
+      '<span class="wvv" style="color:' + color + '">' + r.rate + '%</span>' +
+      '<span class="wsub">👎 ' + r.bad + ' / ' + r.n + ' 题</span></div>';
+  }).join('') : '<div class="empty">还没有题目</div>';
+  $$('#s-src-list .weak-row[data-src]').forEach(el => el.onclick = () => showSourceQs(el.dataset.src));
+}
+// 点一行 = 去题库页只看这份资料的题（来源可能跨题库，scopeQs 对 src 走全库）
+function showSourceQs(src) {
+  filters.src = src; filters.cat = '';
+  go('library'); renderQList(); syncFilterClear();
+  toast('已筛选来源：' + src, 'long');
+}
+$('#btn-src-bad').onclick = () => {
+  filters.bad = true;
+  const cb = $('#f-bad'); if (cb) cb.checked = true;
+  go('library'); renderQList(); syncFilterClear();
+};
 // 用一份指定题目名单开练（弱项定位的入口）；review=true 按错题重练处理
 function startQsPractice(qs, review, label) {
   if (!qs.length) return toast('没有可刷的题');
@@ -4703,6 +4778,7 @@ function renderStats() {
   }).join('') || '<div class="empty">还没有题库</div>';
 
   renderWeak();
+  renderSrcQuality();
 }
 
 /* ==================== 设置 ==================== */
@@ -4942,24 +5018,71 @@ function syncTabbarH() {
 
 /* 手机上第一次打开：说明「电脑的题不在这儿」以及怎么搬过来。
    只显示一次（记在 S.touchTipSeen），别每次都弹。 */
-function showTouchTip() {
-  if (!isTouchDevice() || S.touchTipSeen) return;
-  const head = document.querySelector('#view-import .page-head');
-  if (!head) return;
-  const bar = document.createElement('div');
-  bar.className = 'banner ok';
-  bar.style.flexWrap = 'wrap';
-  bar.innerHTML = '<span>📱 <b>手机版已就绪</b>：左右滑动题目卡片可切换上一题 / 下一题。</span>' +
-    '<span class="muted" style="font-size:12px;flex-basis:100%">' +
-    '注意：手机上的题库和电脑上的<b>互不相通</b>，两边的做题进度也是分开的。' +
-    '要把电脑里的题搬过来 —— 在电脑上「设置 → ⬇ 导出备份文件」，' +
-    '把 JSON 传到手机，再在这里「设置 → ⬆ 导入备份」。</span>' +
-    '<button class="btn sm" id="touch-tip-x" style="margin-left:auto">知道了</button>';
-  head.parentNode.insertBefore(bar, head.nextSibling);
-  const x = document.getElementById('touch-tip-x');
-  if (x) x.onclick = () => { bar.remove(); S.touchTipSeen = true; save(); };
-  S.touchTipSeen = true;   // 先记下，避免没点「知道了」时下次又弹
+/* ==================== 手机端数据兜底引导 ====================
+   桌面有「自动备份到文件」，手机浏览器没有（File System Access API 只有
+   桌面 Chrome/Edge 支持）——手机上的题此前只靠「记得手动导出」吊着。
+   这里补上手机侧的「最后一公里」：一次性弹窗把三条路讲清楚，
+   并尽量把「添加到主屏幕」做成一键（Android 有原生安装事件，iOS 只能教手动步骤）。
+   与桌面保险引导互斥：能自动备份的走那条，不能的才走这条。 */
+let deferredInstall = null;   // Chrome 的 beforeinstallprompt 事件（可用来一键安装）
+try {
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();               // 别让浏览器自己弹，攒到我们的引导里用
+    deferredInstall = e;
+  });
+} catch (err) {}
+function shouldShowPhoneDataTip() {
+  if (!STORAGE_OK) return false;          // 存不住的环境弹了也白弹
+  if (!isTouchDevice()) return false;     // 这是手机引导，桌面不弹
+  if (autoBakSupported()) return false;   // 能自动备份的走桌面引导（互斥）
+  if (S.touchTipSeen) return false;       // 看过（或明确推过）就不再打扰
+  // 有别的弹窗占着（AI 配置引导等）：不覆盖，也不烧掉这唯一一次机会
+  try { if ($('#modal-root').innerHTML) return false; } catch (e) {}
+  return true;
+}
+function showPhoneDataTip() {
+  // 弹出即记：点「去设置」、点「知道了」、直接 ✕，都只弹这一次
+  S.touchTipSeen = true;
   save();
+  const closeTip = () => { try { $('#modal-root').innerHTML = ''; } catch (e) {} };
+  // Android/Chrome：有安装事件就塞一个「一键安装」按钮进去；iOS 只能教手动步骤
+  let installBtn = '';
+  if (deferredInstall) {
+    installBtn = '<button class="btn sm" id="btn-pwa-install" style="margin-top:6px">⬇ 一键安装到主屏幕</button>';
+  }
+  modal('📱 手机上的题，这样保险',
+    '<p style="font-size:13px;line-height:1.85;color:var(--text-2);margin-bottom:12px">' +
+      '手机浏览器<b>没法自动备份到文件</b>（只有电脑 Chrome/Edge 能），' +
+      '所以手机上多两步手动保险，学会一次，以后放心刷：</p>' +
+      '<ol style="font-size:13px;line-height:1.9;color:var(--text-2);margin:0 0 12px;padding-left:20px">' +
+      '<li><b>加到主屏幕</b>（最重要）：iPhone 上不加主屏幕的网页，' +
+      '数据 7 天不打开就可能被系统清掉；加了之后跟 App 一样稳，打开还快。' +
+      '<span id="pwa-install-slot">' + installBtn + '</span></li>' +
+      '<li><b>攒一阵就导出一份</b>：设置 → 数据管理 →「⬇ 导出备份文件」，' +
+      '存到微信「文件传输助手」——换手机、清缓存都不怕，拿文件点「⬆ 导入备份」全量回来</li>' +
+      '<li><b>有电脑常用</b>：设置 → 数据管理 →「📋 粘贴备份文本」，' +
+      '复制一段文字发到微信，另一边粘贴，题库就搬过来了</li></ol>' +
+      '<p class="muted" style="font-size:11.5px;line-height:1.7;margin:0">' +
+      '顺便：答题时左右滑动题目卡片 = 上一题 / 下一题。</p>',
+    () => {
+      // 「去设置看看」：直接跳到设置页，用户顺着就能找到导出/粘贴入口
+      closeTip();
+      try { if (typeof go === 'function') go('settings'); } catch (e) {}
+      return false;
+    }, '去设置看看');
+  const ib = $('#btn-pwa-install');
+  if (ib && deferredInstall) {
+    ib.onclick = async () => {
+      try { await deferredInstall.prompt(); } catch (e) {}
+      closeTip();
+    };
+  }
+  // modal() 的「✕」默认不记状态，包一层：点了也算看过
+  try {
+    $$('#modal-root [data-close]').forEach(b => {
+      b.onclick = () => { S.touchTipSeen = true; save(); closeTip(); };
+    });
+  } catch (e) {}
 }
 
 /* ==================== 启动 ==================== */
@@ -4975,7 +5098,6 @@ renderDataWhere();
 renderBadNote();
 renderSyncStatus();
 renderAutoBak();
-showTouchTip();
 syncTabbarH();
 try { window.addEventListener('resize', syncTabbarH); } catch (e) {}
 try { window.addEventListener('orientationchange', () => setTimeout(syncTabbarH, 120)); } catch (e) {}
@@ -4998,6 +5120,8 @@ try { setTimeout(() => { autoBakResume(); }, 1500); } catch (e) {}
 // 没开过自动备份就引导一次（一次性）：防丢的「最后一公里」只能由用户点一下，
 // 这里负责让这一次点击发生——之后每次保存自动备份，再不用管
 try { setTimeout(() => { if (shouldShowAutoBakTip()) showAutoBakTip(); }, 2500); } catch (e) {}
+// 手机（浏览器没有自动备份能力）：引导怎么手动保数据（与上面互斥，同一时刻只弹一个）
+try { setTimeout(() => { if (shouldShowPhoneDataTip()) showPhoneDataTip(); }, 2500); } catch (e) {}
 </script>
 </body>
 </html>
