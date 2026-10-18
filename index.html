@@ -606,7 +606,8 @@ body.has-topbar{padding-top:46px}
               <select id="p-bank"><option value="__all">全部题库</option></select></div>
             <div><label class="fld">题目顺序</label>
               <select id="p-order"><option value="random">随机乱序</option><option value="seq">按顺序</option>
-                <option value="new">只做没做过的</option><option value="weak">只做易错题</option></select></div>
+                <option value="new">只做没做过的</option><option value="weak">只做易错题</option>
+                <option value="rev">只做到复习期的</option></select></div>
             <div><label class="fld">题型</label>
               <select id="p-type"><option value="">全部题型</option><option value="single">单选</option>
                 <option value="multiple">多选</option><option value="judge">判断</option>
@@ -661,7 +662,16 @@ body.has-topbar{padding-top:46px}
 
     <!-- ============ 错题本 ============ -->
     <section class="view" id="view-wrong">
-      <div class="page-head"><h2>错题本</h2><p>按艾宾浩斯遗忘曲线自动安排重练 · 间隔 1/2/4/7/15/30 天</p></div>
+      <div class="page-head"><h2>错题本</h2><p>错题和做对的题，都按艾宾浩斯遗忘曲线自动安排重练 · 间隔 1/2/4/7/15/30 天</p></div>
+      <div class="card">
+        <div class="row">
+          <h3 style="margin:0">🔁 今日复习 <span class="chip b" id="w-rev">0</span></h3>
+          <div class="grow"></div>
+          <button class="btn primary sm" id="btn-rev">开始复习</button>
+        </div>
+        <p class="muted" style="font-size:12px;margin-top:-4px">做对的题也会忘——到期回来过一遍，记得更牢；连续复习 6 轮就出队</p>
+        <div id="w-rev-list" style="margin-top:12px"></div>
+      </div>
       <div class="card">
         <div class="row">
           <h3 style="margin:0">🔥 今日到期 <span class="chip err" id="w-due">0</span></h3>
@@ -730,6 +740,12 @@ body.has-topbar{padding-top:46px}
           <button class="btn sm" id="btn-src-bad">👎 只看有问题的题</button>
         </div>
         <div id="s-src-list"></div>
+      </div>
+      <div class="card">
+        <h3>🗺 资料覆盖度</h3>
+        <p class="muted" style="font-size:12px;margin-top:-4px">每份导入资料刷了几分之几 —— 红色的是可能整章没刷的；点一行只刷没练过的，期末前别漏学</p>
+        <div class="muted" style="font-size:12px;margin:8px 0 12px" id="s-cov-sum"></div>
+        <div id="s-cov-list"></div>
       </div>
     </section>
 
@@ -1688,12 +1704,21 @@ function syncMergeQ(a, b) {
     no: Math.max(num(sa.no), num(sb.no)),
     last: Math.max(num(sa.last), num(sb.last))
   };
-  out.wrong = {
-    level: Math.max(num(wa.level), num(wb.level)),
-    nextAt: Math.max(num(wa.nextAt), num(wb.nextAt)),
-    cnt: Math.max(num(wa.cnt), num(wb.cnt)),
-    last: Math.max(num(wa.last), num(wb.last))
-  };
+  // 调度字段（wrong/rev）必须「两边都没有就留 null」——不能无条件造空对象，
+  // 否则 wrongQs()/dueRevQs() 会把所有合并过的题都当成错题/待复习，
+  // 且 nextAt=0 意味着「今天立刻到期」，错题本会被灌满。
+  out.wrong = (a.wrong || b.wrong)
+    ? {
+        level: Math.max(num(wa.level), num(wb.level)),
+        nextAt: Math.max(num(wa.nextAt), num(wb.nextAt)),
+        cnt: Math.max(num(wa.cnt), num(wb.cnt)),
+        last: Math.max(num(wa.last), num(wb.last))
+      }
+    : null;
+  const ra = a.rev || {}, rb = b.rev || {};
+  out.rev = (a.rev || b.rev)
+    ? { level: Math.max(num(ra.level), num(rb.level)), nextAt: Math.max(num(ra.nextAt), num(rb.nextAt)) }
+    : null;
   return out;
 }
 // 合并一个题库里的题目：按题干指纹去重，重复的两份再 mergeQ
@@ -1959,7 +1984,8 @@ function normQ(q) {
     star: !!q.star,
     bad: !!q.bad,   // 「这题有问题」：重新出题时会把这些题干喂给 AI 避开/重写
     st: Object.assign({ seen: 0, ok: 0, no: 0, last: null }, q.st || {}),
-    wrong: q.wrong || null  // { level, nextAt, cnt }
+    wrong: q.wrong || null,  // { level, nextAt, cnt } 错题本的遗忘曲线（只管答错的）
+    rev: q.rev || null       // { level, nextAt } 全题库遗忘曲线：做对的题也按 1/2/4/7/15/30 天排复习
   };
 }
 function stripKey(s) { return s.replace(/^\s*[A-Da-d]\s*[.、)．:：]\s*/, '').trim(); }
@@ -3804,7 +3830,10 @@ function buildList(cfg) {
   } else qs = (S.banks.find(b => b.id === cfg.bank) || { questions: [] }).questions.slice();
   if (cfg.type) qs = qs.filter(q => q.type === cfg.type);
   if (cfg.tag) qs = qs.filter(q => (q.tags || []).indexOf(cfg.tag) >= 0);
+  if (cfg.src) qs = qs.filter(q => (q.source || '') === cfg.src);        // 只看某份资料出的题
+  if (cfg.unread) qs = qs.filter(q => !q.st.seen);                       // 只看没练过的（资料覆盖度入口）
   if (cfg.order === 'new') qs = qs.filter(q => !q.st.seen);
+  if (cfg.order === 'rev') qs = qs.filter(q => q.rev && q.rev.nextAt <= today());  // 只做到复习期的题
   if (cfg.order === 'weak') qs = qs.filter(q => q.wrong || (q.st.seen && q.st.ok / q.st.seen < 0.6));
   if (cfg.order === 'random') shuffle(qs);
   if (cfg.limit > 0) qs = qs.slice(0, cfg.limit);
@@ -4169,6 +4198,11 @@ function skipQ() {
   bumpToday(false);
   save(); updateDue();
 }
+/* 判分记录：一条链路同时喂三样东西——今日统计、错题本（wrong）、全题库复习（rev）。
+   为什么做对的题也要排复习：错题本只管答错的，可做对的题过两周同样忘光，
+   而它们占题库绝大多数——期末时「记得学过」却想不起来，最亏。
+   rev 与 wrong 互斥存在：答错就回错题本主线（rev 撤销，等错题毕业时自动重建），
+   这样同一题不会同一天既在「今日复习」又在「今日错题」里出现两次。 */
 function record(q, ok) {
   q.st.seen++; q.st.last = Date.now();
   P.done = (P.done || 0) + 1;
@@ -4180,9 +4214,17 @@ function record(q, ok) {
       q.wrong.nextAt = dayAdd(today(), INTERVALS[q.wrong.level]);
       if (q.wrong.level >= INTERVALS.length - 1) q.wrong = null; // 已掌握
     }
+    if (q.rev) {
+      q.rev.level = Math.min(q.rev.level + 1, INTERVALS.length - 1);
+      q.rev.nextAt = dayAdd(today(), INTERVALS[q.rev.level]);
+      if (q.rev.level >= INTERVALS.length - 1) q.rev = null;     // 复习满 6 轮，出队
+    } else if (!q.wrong) {
+      q.rev = { level: 0, nextAt: dayAdd(today(), INTERVALS[0]) }; // 首次答对：明天先回来一遍
+    }
   } else {
     q.st.no++; P.no++;
     q.wrong = { level: 0, nextAt: dayAdd(today(), INTERVALS[0]), cnt: (q.wrong?.cnt || 0) + 1, last: Date.now() };
+    q.rev = null;
   }
   save(); updateDue();
 }
@@ -4433,7 +4475,7 @@ function finishExam() {
 }
 
 /* ---------- 考前计划 ----------
-   填一个考试日期，按剩余天数把「到期错题 + 新题 + 易错题」排成每日题量。
+   填一个考试日期，按剩余天数把「到期复习 + 到期错题 + 新题 + 易错题」排成每日题量。
    期末前最怕的不是没题刷，是不知道今天该刷多少、刷什么。 */
 function daysUntil(dateStr, todayStr) {
   if (!dateStr) return null;
@@ -4444,24 +4486,28 @@ function daysUntil(dateStr, todayStr) {
 function examPlan(qs, examDate, todayStr) {
   const daysLeft = daysUntil(examDate, todayStr);
   const due = (qs || []).filter(q => q.wrong && q.wrong.nextAt <= todayStr).length;
+  const dueRev = (qs || []).filter(q => q.rev && q.rev.nextAt <= todayStr).length;
   const unread = (qs || []).filter(q => !q.st.seen).length;
   let target = 0;
   if (daysLeft !== null) {
-    // 当天/已过：把到期错题清完就行；否则总量平摊到剩余天数，
+    // 当天/已过：把到期任务清完就行；否则总量平摊到剩余天数，
     // 夹在 10~60 之间——低于 10 没存在感，高于 60 根本刷不完
-    target = daysLeft <= 0 ? due : Math.max(10, Math.min(60, Math.ceil((due + unread) / daysLeft)));
+    target = daysLeft <= 0 ? due + dueRev : Math.max(10, Math.min(60, Math.ceil((due + dueRev + unread) / daysLeft)));
   }
-  return { daysLeft: daysLeft, due: due, unread: unread, target: target };
+  return { daysLeft: daysLeft, due: due, dueRev: dueRev, unread: unread, target: target };
 }
 function buildDailyPlan(qs, examDate, todayStr) {
   const plan = examPlan(qs, examDate, todayStr);
   if (!plan.target) return [];
   const all = qs || [];
-  const out = shuffle(all.filter(q => q.wrong && q.wrong.nextAt <= todayStr));           // ① 到期错题
-  const unread = shuffle(all.filter(q => !q.st.seen));                                    // ② 新题
-  const weak = shuffle(all.filter(q => q.st.seen && !out.includes(q) && !unread.includes(q) &&
-    (q.wrong || q.st.ok / q.st.seen < 0.6)));                                              // ③ 易错兜底
+  const out = shuffle(all.filter(q => q.rev && q.rev.nextAt <= todayStr));               // ① 到期复习（做对的题）
+  for (const q of shuffle(all.filter(q => q.wrong && q.wrong.nextAt <= todayStr))) {     // ② 到期错题
+    if (out.length >= plan.target) break; out.push(q);
+  }
+  const unread = shuffle(all.filter(q => !q.st.seen));                                    // ③ 新题
   for (const q of unread) { if (out.length >= plan.target) break; out.push(q); }
+  const weak = shuffle(all.filter(q => q.st.seen && !out.includes(q) && !unread.includes(q) &&
+    (q.wrong || q.st.ok / q.st.seen < 0.6)));                                              // ④ 易错兜底
   for (const q of weak) { if (out.length >= plan.target) break; out.push(q); }
   return out;
 }
@@ -4483,12 +4529,13 @@ function renderExamPlan() {
   box.innerHTML =
     '<div class="row" style="flex-wrap:wrap;gap:8px">' +
     '<span class="chip ' + dlChip + '">' + dlTxt + '</span>' +
+    '<span class="chip b">今日复习 ' + plan.dueRev + '</span>' +
     '<span class="chip err">今日到期 ' + plan.due + '</span>' +
     '<span class="chip">没做过 ' + plan.unread + '</span>' +
     '<span class="chip ok">今日建议刷 <b>' + plan.target + '</b> 题</span>' +
     '<div class="grow"></div>' +
     '<button class="btn primary sm" id="btn-daily-plan">🚀 开始今日计划</button></div>' +
-    '<div class="muted" style="font-size:11.5px;margin-top:8px">到期错题优先，新题补齐，易错题兜底；刷完今天的量就停，不贪多。</div>';
+    '<div class="muted" style="font-size:11.5px;margin-top:8px">到期复习和错题优先，新题补齐，易错题兜底；刷完今天的量就停，不贪多。</div>';
   const b = $('#btn-daily-plan');
   if (b) b.onclick = () => {
     const list = buildDailyPlan(allQ(), S.examDate, today());
@@ -4522,7 +4569,8 @@ function renderPracticeOverview() {
   $('#p-overview').innerHTML = [
     ['题库总数', S.banks.length], ['题目总数', qs.length],
     ['已练题次', totalSeen], ['总正确率', acc + '%'],
-    ['今日刷题', todayLog.n], ['今日正确', todayLog.ok]
+    ['今日刷题', todayLog.n], ['今日正确', todayLog.ok],
+    ['今日复习', dueRevQs().length], ['今日错题', dueQs().length]
   ].map(([k, v]) => '<div class="stat"><div class="lb">' + k + '</div><div class="vl">' + v + '</div></div>').join('');
 }
 
@@ -4536,17 +4584,26 @@ function clearWrong(q) {
 }
 function wrongQs() { return allQ().filter(q => q.wrong); }
 function dueQs() { const t = today(); return wrongQs().filter(q => q.wrong.nextAt <= t); }
+// 全题库遗忘曲线：做对过、正在复习队列里的题（rev 与 wrong 互斥，不会同一天重复出现）
+function revQs() { return allQ().filter(q => q.rev); }
+function dueRevQs() { const t = today(); return revQs().filter(q => q.rev.nextAt <= t); }
 
 function renderWrong() {
-  const due = dueQs(), all = wrongQs();
+  const due = dueQs(), all = wrongQs(), dueRev = dueRevQs();
+  $('#w-rev').textContent = dueRev.length;
   $('#w-due').textContent = due.length;
   $('#w-all').textContent = all.length;
+  $('#w-rev-list').innerHTML = dueRev.length
+    ? dueRev.slice(0, 20).map((q, i) => qItemHTML(q, i, false, true)).join('')
+    : '<div class="empty" style="padding:26px"><div class="big">✨</div><div>今天没有到期要复习的题</div>' +
+      '<div style="font-size:12px;margin-top:6px">刷过的题答对后会自动排进来，明天开始就有</div></div>';
   $('#w-due-list').innerHTML = due.length
     ? due.slice(0, 20).map((q, i) => qItemHTML(q, i, false, true)).join('')
     : '<div class="empty" style="padding:26px"><div class="big">✨</div><div>今天没有到期要复习的错题</div></div>';
   $('#w-list').innerHTML = all.length
     ? all.map((q, i) => qItemHTML(q, i, false, true)).join('')
     : '<div class="empty"><div class="big">🎯</div><div>错题本是空的，说明你很稳</div></div>';
+  bindQList($('#w-rev-list'), false);
   bindQList($('#w-due-list'), false);
   bindQList($('#w-list'), false);
   updateDue();
@@ -4570,14 +4627,28 @@ function startWrongPractice(all) {
 }
 $('#btn-review').onclick = () => startWrongPractice(false);
 $('#btn-review-all').onclick = () => startWrongPractice(true);
+// 今日复习（做对的题）：只取今天到期的；答对继续升档，答错回错题本主线
+function startRevPractice() {
+  const qs = shuffle(dueRevQs());
+  if (!qs.length) return toast('今天没有到期要复习的题');
+  go('practice');
+  P = { list: qs, idx: 0, ok: 0, no: 0, done: 0, answered: false, review: true, picked: null, selfDone: false, results: {} };
+  $('#p-setup').style.display = 'none';
+  $('#p-run').style.display = '';
+  renderQ();
+  syncJump();
+  toast('开始复习 ' + qs.length + ' 道', 'long');
+}
+$('#btn-rev').onclick = () => startRevPractice();
 $('#btn-clear-wrong').onclick = () => modal('清空错题本',
   '<p>会清除所有错题的复习计划（题目本身保留在题库里）。</p>', () => {
     allQ().forEach(q => (q.wrong = null)); save(); renderWrong(); toast('已清空');
   }, '确认清空');
 function updateDue() {
-  const n = dueQs().length;
+  // 侧边栏「今日待复习」= 到期错题 + 到期复习题，两类都点得进错题本
+  const n = dueQs().length + dueRevQs().length;
   const el = $('#due-num'); if (el) el.textContent = n;
-  const tip = $('#due-tip'); if (tip) tip.textContent = n ? '点击错题本开始复习' : '暂时没有复习任务';
+  const tip = $('#due-tip'); if (tip) tip.textContent = n ? '点错题本开始复习' : '暂时没有复习任务';
 }
 
 /* ==================== 统计 ==================== */
@@ -4706,6 +4777,57 @@ $('#btn-src-bad').onclick = () => {
   const cb = $('#f-bad'); if (cb) cb.checked = true;
   go('library'); renderQList(); syncFilterClear();
 };
+/* ---------- 资料覆盖度 ----------
+   弱项定位只统计练过的题，「哪份资料还没刷」一直是盲区——
+   期末前漏刷一整份讲义，到考场上才发现就晚了。 */
+function coverageBySource(qs) {
+  const m = new Map();
+  (qs || []).forEach(q => {
+    const s = (q.source || '').trim();
+    const key = s || '__none__';   // 没来源信息的归一组，只展示
+    if (!m.has(key)) m.set(key, { src: s, n: 0, seen: 0, att: 0, ok: 0 });
+    const r = m.get(key);
+    r.n += 1;
+    if (q.st && q.st.seen) { r.seen += 1; r.att += q.st.seen; r.ok += q.st.ok; }
+  });
+  return Array.from(m.values()).map(r => ({
+    src: r.src, n: r.n, seen: r.seen, unread: r.n - r.seen,
+    cover: r.n ? Math.round(r.seen / r.n * 100) : 0,
+    acc: r.att ? Math.round(r.ok / r.att * 100) : 0
+  }));
+}
+// 没练得多的排前面（最该补的）；都没没练时题数多的在前
+function sortByUnread(arr) {
+  return (arr || []).slice().sort((a, b) => {
+    if (b.unread !== a.unread) return b.unread - a.unread;
+    return b.n - a.n;
+  });
+}
+function renderCoverage() {
+  const qs = allQ();
+  const rows = sortByUnread(coverageBySource(qs));
+  const unreadN = qs.filter(q => !q.st.seen).length;
+  $('#s-cov-sum').innerHTML = '全库还有 <b>' + unreadN + '</b> 道没练过' +
+    (qs.length ? '（占 ' + Math.round(unreadN / qs.length * 100) + '%）' : '');
+  $('#s-cov-list').innerHTML = rows.length ? rows.map(r => {
+    // 覆盖度三档：<40% 红（可能整章没刷）、<80% 黄、≥80% 绿
+    const color = r.cover < 40 ? 'var(--err)' : (r.cover < 80 ? 'var(--warn)' : 'var(--ok)');
+    const clickable = r.unread > 0;
+    return '<div class="weak-row"' + (clickable ? ' data-src="' + esc(r.src) + '"' : '') +
+      ' title="已练部分正确率 ' + r.acc + '%' + (clickable ? ' · 点击只刷没练过的 ' + r.unread + ' 道' : ' · 已全部练过') + '">' +
+      '<span class="wnm" title="' + esc(r.src || '无来源信息') + '">' + esc(r.src || '📄 无来源') + '</span>' +
+      '<span class="wtr"><i style="width:' + r.cover + '%;background:' + color + '"></i></span>' +
+      '<span class="wvv" style="color:' + color + '">' + r.cover + '%</span>' +
+      '<span class="wsub">未练 ' + r.unread + ' / ' + r.n + '</span></div>';
+  }).join('') : '<div class="empty">还没有题目</div>';
+  $$('#s-cov-list .weak-row[data-src]').forEach(el => el.onclick = () => startUnreadPractice(el.dataset.src));
+}
+// 点一行 = 只刷这份资料没练过的题（跨题库取：来源可能分散在多个库）
+function startUnreadPractice(src) {
+  const qs = buildList({ bank: '__all', src: src, unread: true, order: 'random' });
+  if (!qs.length) return toast('这份资料没有没练过的题了');
+  startQsPractice(qs, false, '未练 ' + src + ' ' + qs.length + ' 道');
+}
 // 用一份指定题目名单开练（弱项定位的入口）；review=true 按错题重练处理
 function startQsPractice(qs, review, label) {
   if (!qs.length) return toast('没有可刷的题');
@@ -4779,6 +4901,7 @@ function renderStats() {
 
   renderWeak();
   renderSrcQuality();
+  renderCoverage();
 }
 
 /* ==================== 设置 ==================== */

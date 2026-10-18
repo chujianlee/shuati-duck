@@ -2009,6 +2009,253 @@ group('出题质量（按来源看好题率）');
     R4('$("#s-src-list").innerHTML').includes('weak-row'));
 }
 
+/* ==================== 1r. 全题库遗忘曲线（做对的题也排复习） ==================== */
+group('全题库遗忘曲线（做对的题也排复习）');
+{
+  const R = boot({});
+  const rec = R('record'), N = R('normQ');
+  const mk = () => N({ type: 'single', stem: 'x', options: ['a', 'b'], answer: 'A' });
+  const dayAdd = R('dayAdd'), today = R('today');
+
+  // --- normQ 默认值 ---
+  eq('新题 rev 默认为 null', mk().rev, null);
+
+  // --- 首次答对：建 rev，明天先回来一遍 ---
+  let q = mk(); rec(q, true);
+  ok('首次答对排进复习队列', !!q.rev);
+  eq('复习从 0 档开始', q.rev.level, 0);
+  eq('明天先复习', q.rev.nextAt, dayAdd(today(), 1));
+  ok('首次答对仍不进错题本', q.wrong === null);
+
+  // --- 答对升档：1 → 2 → 4 天 ---
+  q = mk(); rec(q, true); rec(q, true);
+  eq('答对升到 1 档', q.rev.level, 1);
+  eq('2 天后再复习', q.rev.nextAt, dayAdd(today(), 2));
+  q = mk(); for (let i = 0; i < 3; i++) rec(q, true);
+  eq('连对 3 次到 2 档', q.rev.level, 2);
+  eq('4 天后再复习', q.rev.nextAt, dayAdd(today(), 4));
+
+  // --- 满 6 轮（1/2/4/7/15/30 天）出队 ---
+  q = mk(); for (let i = 0; i < 6; i++) rec(q, true);
+  ok('复习满 6 轮自动出队', q.rev === null);
+
+  // --- 答错清空 rev，回错题本主线 ---
+  q = mk(); rec(q, true); rec(q, true); rec(q, true);
+  rec(q, false);
+  ok('答错清空复习进度', q.rev === null);
+  ok('答错同时进错题本', !!q.wrong);
+
+  // --- 互斥：错题复习期间答对不排 rev（不会同一天两边都出现） ---
+  q = mk(); rec(q, false); rec(q, true);
+  ok('错题升级期间不排全库复习', q.rev === null);
+  eq('错题照常升级', q.wrong.level, 1);
+
+  // --- 错题毕业时自动重建 rev ---
+  q = mk(); rec(q, false);
+  for (let i = 0; i < 5; i++) rec(q, true);   // level 0→5，第 5 次毕业
+  ok('错题毕业时自动重建复习', !!q.rev);
+  eq('重建后从 0 档开始', q.rev.level, 0);
+  eq('毕业后明天再复习', q.rev.nextAt, dayAdd(today(), 1));
+
+  // --- 不变量：任何题不会同时在两个队列 ---
+  q = mk();
+  [true, false, true, true, false, true].forEach(r => rec(q, r));
+  ok('rev 与 wrong 互斥', !(q.rev && q.wrong));
+  ok('交替作答后仍在某个队列里', !!(q.rev || q.wrong));
+}
+{
+  // --- 复习队列 / 到期判定 / 列表构建 / 错题本页卡片 ---
+  const storage = { [LS_KEY]: JSON.stringify({
+    banks: [{ id: 'b1', name: '库', cat: '', created: 0, questions: [
+      { id: 'r1', type: 'single', stem: '今天到期', options: ['A'], answer: 'A', tags: [], source: '第一章.pdf', st: { seen: 2, ok: 2, no: 0, last: 0 }, wrong: null, rev: { level: 0, nextAt: '2000-01-01' } },
+      { id: 'r2', type: 'single', stem: '以后到期', options: ['A'], answer: 'A', tags: [], source: '第一章.pdf', st: { seen: 3, ok: 3, no: 0, last: 0 }, wrong: null, rev: { level: 2, nextAt: '2999-12-31' } },
+      { id: 'r3', type: 'single', stem: '到期错题', options: ['A'], answer: 'A', tags: [], source: '第二章.ppt', st: { seen: 1, ok: 0, no: 1, last: 0 }, wrong: { level: 0, nextAt: '2000-01-01', cnt: 1, last: 0 }, rev: null },
+      { id: 'r4', type: 'single', stem: '没练过', options: ['A'], answer: 'A', tags: [], source: '第二章.ppt', st: { seen: 0, ok: 0, no: 0, last: 0 }, wrong: null, rev: null }
+    ] }],
+    activeBank: 'b1', ai: {}, log: {}, theme: 'light', sources: []
+  }) };
+  const R2 = boot({ storage: storage });
+  eq('复习队列只含排了 rev 的', R2('revQs')().map(q => q.id), ['r1', 'r2']);
+  eq('今日复习只含今天到期的', R2('dueRevQs')().map(q => q.id), ['r1']);
+  eq('到期错题与复习互不重叠', R2('dueQs')().map(q => q.id), ['r3']);
+
+  // --- buildList 新参数 ---
+  eq('order=rev 只取到期复习题',
+    R2('buildList')({ bank: '__all', order: 'rev', type: '', limit: 0 }).map(q => q.id), ['r1']);
+  eq('按来源筛（跨题库）',
+    R2('buildList')({ bank: '__all', src: '第一章.pdf', order: 'seq', type: '', limit: 0 }).map(q => q.id), ['r1', 'r2']);
+  eq('来源+没练过',
+    R2('buildList')({ bank: '__all', src: '第二章.ppt', unread: true, order: 'seq', type: '', limit: 0 }).map(q => q.id), ['r4']);
+
+  // --- 错题本页「今日复习」卡 ---
+  const R3 = boot({ storage: storage });
+  R3('renderWrong()');
+  eq('复习角标=到期复习数', R3('$("#w-rev").textContent'), 1);
+  eq('错题角标不变', R3('$("#w-due").textContent'), 1);
+  ok('复习清单列出到期题', /今天到期/.test(R3('$("#w-rev-list").innerHTML')));
+  eq('侧边栏合并计数（错题+复习）', R3('$("#due-num").textContent'), 2);
+  eq('合并计数的提示文案', R3('$("#due-tip").textContent'), '点错题本开始复习');
+
+  // --- startRevPractice ---
+  const R4 = boot({ storage: storage });
+  R4('startRevPractice()');
+  eq('复习名单=今日到期', R4('P.list').map(q => q.id), ['r1']);
+  eq('复习按重练通道处理', R4('P.review'), true);
+  eq('开练后收起设置页', R4('$("#p-setup").style.display'), 'none');
+
+  // --- 没有到期复习时的空态 ---
+  const R5 = boot({ storage: { [LS_KEY]: JSON.stringify({
+    banks: [{ id: 'b1', name: '库', cat: '', created: 0, questions: [
+      { id: 'q1', type: 'single', stem: '普通题', options: ['A'], answer: 'A', tags: [], st: { seen: 1, ok: 1, no: 0, last: 0 }, wrong: null, rev: null }
+    ] }],
+    activeBank: 'b1', ai: {}, log: {}, theme: 'light', sources: []
+  }) } });
+  R5('renderWrong()');
+  eq('没有复习题角标为 0', R5('$("#w-rev").textContent'), 0);
+  ok('空态说明答对后会自动排进来', /答对后会自动排进来/.test(R5('$("#w-rev-list").innerHTML')));
+  R5('startRevPractice()');
+  eq('没到期复习就不开练', R5('P.list').length, 0);
+}
+
+/* ==================== 1s. 复习排程：考前计划与多端合并 ==================== */
+group('复习排程进考前计划与同步合并');
+{
+  const R = boot({});
+  const T = R('today')();
+  const mk2 = (id, seen, ok, wrong, rev) => ({
+    id, type: 'single', stem: 's-' + id, options: ['A', 'B'], answer: 'B', explanation: '',
+    tags: [], difficulty: 3, needAnswer: false, star: false,
+    st: { seen: seen, ok: ok, no: seen - ok, last: 0 }, wrong: wrong || null, rev: rev || null
+  });
+  const W = nextAt => ({ level: 1, nextAt: nextAt, cnt: 2, last: 0 });
+  const RV = nextAt => ({ level: 2, nextAt: nextAt });
+  const revs = [mk2('r1', 2, 2, null, RV(T)), mk2('r2', 2, 2, null, RV(T))];
+  const wrones = [mk2('d1', 1, 0, W(T)), mk2('d2', 1, 0, W(T)), mk2('d3', 1, 0, W(T))];
+  const news = Array.from({ length: 15 }, (_, i) => mk2('n' + i, 0, 0));
+  const qs = revs.concat(wrones, news);
+
+  // --- examPlan：复习量计入目标 ---
+  const p1 = R('examPlan')(qs, R('dayAdd')(T, 1), T);
+  eq('今日复习计入计划', p1.dueRev, 2);
+  eq('目标=复习+错题+新题平摊', p1.target, 20);
+  eq('当天目标=复习+到期错题', R('examPlan')(qs, T, T).target, 5);
+
+  // --- buildDailyPlan 四级池：① 复习 → ② 错题 → ③ 新题 → ④ 易错兜底 ---
+  const list = R('buildDailyPlan')(qs, T, T);
+  eq('当天计划=复习+到期错题', list.map(q => q.id).sort(), ['d1', 'd2', 'd3', 'r1', 'r2']);
+  const list2 = R('buildDailyPlan')(qs, R('dayAdd')(T, 1), T);
+  eq('目标够大时三类全收', list2.length, 20);
+  ok('复习题排在错题前', list2.findIndex(q => q.id === 'r1') < list2.findIndex(q => q.id === 'd1'));
+  ok('错题排在新题前', list2.findIndex(q => q.id === 'd3') < list2.findIndex(q => q.id === 'n0'));
+  // 目标装不下时：复习全收、错题截断、刷完就停
+  const many = revs.concat(Array.from({ length: 20 }, (_, i) => mk2('d' + i, 1, 0, W(T))));
+  const list3 = R('buildDailyPlan')(many, R('dayAdd')(T, 3), T);
+  eq('总量 22、3 天 → 目标 10', list3.length, 10);
+  ok('复习题永远优先纳入', ['r1', 'r2'].every(id => list3.some(q => q.id === id)));
+  eq('错题按剩余目标截断', list3.filter(q => q.wrong).length, 8);
+  eq('没设日期返回空', R('buildDailyPlan')(qs, '', T).length, 0);
+}
+{
+  // --- syncMergeQ：调度字段 null 保护 + rev 合并 ---
+  const R2 = boot({});
+  const MQ = R2('syncMergeQ');
+  const base = over => Object.assign({
+    id: 'x', type: 'single', stem: '同一道题', options: ['A'], answer: 'A', explanation: '',
+    tags: [], difficulty: 3, source: '', needAnswer: false, star: false,
+    st: { seen: 1, ok: 1, no: 0, last: 100 }, wrong: null, rev: null
+  }, over || {});
+  // 两边都没有调度 → 必须留 null（老代码无条件造空对象，nextAt=0 会立刻全漂进错题本）
+  const m0 = MQ(base(), base());
+  ok('两边无错题调度时 wrong 保持 null', m0.wrong === null);
+  ok('两边无复习调度时 rev 保持 null', m0.rev === null);
+  // 复习进度：等级/日期取大
+  const m1 = MQ(base({ rev: { level: 1, nextAt: 100 } }), base({ rev: { level: 3, nextAt: 200 } }));
+  eq('复习等级取高的', m1.rev.level, 3);
+  eq('复习日期取远的', m1.rev.nextAt, 200);
+  const m2 = MQ(base({ rev: { level: 0, nextAt: 50 } }), base());
+  ok('一边有复习进度就保留', m2.rev && m2.rev.nextAt === 50);
+  // 错题调度的 null 保护同样生效
+  const m3 = MQ(base({ wrong: { level: 2, nextAt: 100, cnt: 1, last: 5 } }), base());
+  ok('一边有错题调度就保留', m3.wrong && m3.wrong.level === 2);
+  ok('合并结果字段完整（合并不过 normQ，不能留 undefined）', 'rev' in m3 && m3.rev === null);
+}
+
+/* ==================== 1t. 资料覆盖度（哪份资料还没刷） ==================== */
+group('资料覆盖度（哪份资料还没刷）');
+{
+  const R = boot({});
+  const Q = over => Object.assign({
+    id: 'x', type: 'single', stem: 's', options: ['A', 'B'], answer: 'A',
+    explanation: '', tags: [], difficulty: 3, needAnswer: false, star: false, bad: false, source: '',
+    st: { seen: 0, ok: 0, no: 0, last: 0 }, wrong: null, rev: null
+  }, over || {});
+
+  // --- coverageBySource 聚合 ---
+  const rows = R('coverageBySource')([
+    Q({ id: 'a', source: '第一章.pdf', st: { seen: 2, ok: 1, no: 1, last: 0 } }),
+    Q({ id: 'b', source: '第一章.pdf', st: { seen: 0, ok: 0, no: 0, last: 0 } }),
+    Q({ id: 'c', source: '第二章.ppt', st: { seen: 3, ok: 3, no: 0, last: 0 } }),
+    Q({ id: 'd', source: '' }),
+    Q({ id: 'e', source: '' })
+  ]);
+  eq('按来源聚成 3 组', rows.length, 3);
+  const ch1 = rows.find(r => r.src === '第一章.pdf');
+  eq('第一章 2 题', ch1.n, 2);
+  eq('第一章练过 1 题', ch1.seen, 1);
+  eq('第一章没练 1 题', ch1.unread, 1);
+  eq('第一章覆盖 50%', ch1.cover, 50);
+  eq('第一章已练部分正确率 50%', ch1.acc, 50);
+  ok('无来源的归一组只展示', rows.some(r => r.src === '' && r.n === 2 && r.unread === 2));
+
+  // --- sortByUnread：没练多的在前；不改原数组 ---
+  const sorted = R('sortByUnread')(rows);
+  eq('没练最多的排第一', sorted[0].src, '');
+  eq('都刷完的排最后', sorted[sorted.length - 1].src, '第二章.ppt');
+  eq('排序不改原数组', rows[0].src, '第一章.pdf');
+
+  // --- renderCoverage：汇总 + 三档色 + 可点行 ---
+  const storage = { [LS_KEY]: JSON.stringify({
+    banks: [{ id: 'b1', name: '库', cat: '', created: 0, questions: [
+      Q({ id: 'a', source: '第一章.pdf', st: { seen: 1, ok: 1, no: 0, last: 0 } }),
+      Q({ id: 'b', source: '第一章.pdf', st: { seen: 0, ok: 0, no: 0, last: 0 } }),
+      Q({ id: 'c', source: '第二章.ppt', st: { seen: 2, ok: 2, no: 0, last: 0 } })
+    ] }],
+    activeBank: 'b1', ai: {}, log: {}, theme: 'light', sources: []
+  }) };
+  const R2 = boot({ storage: storage });
+  R2('renderCoverage()');
+  ok('汇总说明还有几道没练', /还有 <b>1<\/b> 道没练过/.test(R2('$("#s-cov-sum").innerHTML')));
+  ok('覆盖 50% 用警示黄', /width:50%;background:var\(--warn\)/.test(R2('$("#s-cov-list").innerHTML')));
+  ok('覆盖 100% 用通过绿', /width:100%;background:var\(--ok\)/.test(R2('$("#s-cov-list").innerHTML')));
+  ok('没刷完的行可点开练', R2('$("#s-cov-list").innerHTML').includes('data-src="第一章.pdf"'));
+  ok('已刷完的行不给入口', !R2('$("#s-cov-list").innerHTML').includes('data-src="第二章.ppt"'));
+
+  // 低覆盖（<40%）标红：可能整章没刷
+  const R3 = boot({ storage: { [LS_KEY]: JSON.stringify({
+    banks: [{ id: 'b1', name: '库', cat: '', created: 0, questions: [
+      Q({ id: 'a', source: '整章.pdf', st: { seen: 1, ok: 0, no: 1, last: 0 } }),
+      Q({ id: 'b', source: '整章.pdf' }), Q({ id: 'c', source: '整章.pdf' }), Q({ id: 'd', source: '整章.pdf' })
+    ] }],
+    activeBank: 'b1', ai: {}, log: {}, theme: 'light', sources: []
+  }) } });
+  R3('renderCoverage()');
+  ok('覆盖 25% 标红（可能整章没刷）', /width:25%;background:var\(--err\)/.test(R3('$("#s-cov-list").innerHTML')));
+
+  // --- 空态 ---
+  const R4 = boot({});
+  R4('S.banks = []; renderCoverage();');
+  ok('空库显示空状态', R4('$("#s-cov-list").innerHTML').includes('还没有题目'));
+  ok('空库汇总 0 道', /还有 <b>0<\/b> 道没练过/.test(R4('$("#s-cov-sum").innerHTML')));
+
+  // --- startUnreadPractice：点一行只刷没练过的 ---
+  const R5 = boot({ storage: storage });
+  R5('startUnreadPractice("第一章.pdf")');
+  eq('只刷这份资料没练过的', R5('P.list').map(q => q.id), ['b']);
+  const R6 = boot({ storage: storage });
+  R6('startUnreadPractice("第二章.ppt")');
+  eq('资料已刷完不强行开练', R6('P.list').length, 0);
+}
+
 /* ==================== 1q. 自动备份到本地文件（数据不丢） ==================== */
 // 假 IndexedDB：store 用 Map，所有回调延迟到下一个宏任务（应用是「先调用后挂 onsuccess」）。
 // createObjectStore 只建一次（真实 IDB 只在版本升级时触发，重复建会把数据冲掉）。
