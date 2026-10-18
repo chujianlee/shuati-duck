@@ -831,6 +831,7 @@ body.has-topbar{padding-top:46px}
           <input type="file" id="restore-file" accept=".json" hidden />
           <button class="btn" id="btn-recover" title="从自动备份 / 快照里找回">🛟 找回数据</button>
           <button class="btn" id="btn-slim" title="清空已导入资料的原文（PDF/PPT 全文）给存储腾地方——题库、做题记录、错题进度都不受影响">🧹 一键瘦身</button>
+          <button class="btn" id="btn-reorg" title="把每题自带的章节标签（如「第1章 绪论」）重新整理成独立题库/分类，修掉“整门课被塞进一个分类”的问题">🔧 按题目分类重新整理</button>
           <span class="grp-sep"></span>
           <button class="btn danger" id="btn-wipe">清空所有数据</button>
         </div>
@@ -1947,6 +1948,18 @@ function ensureCatBank(cat) {
   if (!cat) return bank();
   let b = S.banks.find(x => x.cat === cat) || S.banks.find(x => x.name === cat);
   if (!b) { b = makeBank(cat, [], cat); S.banks.push(b); }
+  if (!b.cat) b.cat = cat;
+  return b;
+}
+// 按题目自带的章节标签（_cat，如「第1章 绪论」）定位 / 新建题库：
+// 题库名用章节名，分类优先沿用导入来源文件夹名（课程，如「数字图像处理」），没有就用章节名本身。
+// 这样「数字图像处理」文件夹里的 01-绪论.json 会落进名为「第1章 绪论」的题库，而不是被套上
+// 「数字图像处理 包含 01-绪论」这种没意义的一级归类。
+function ensureChapterBank(chapterCat, group) {
+  chapterCat = String(chapterCat || '').trim();
+  const cat = (group || chapterCat);
+  let b = S.banks.find(x => x.name === chapterCat && x.cat === cat);
+  if (!b) { b = makeBank(chapterCat, [], cat); S.banks.push(b); }
   if (!b.cat) b.cat = cat;
   return b;
 }
@@ -3598,6 +3611,15 @@ function openRecover() {
 }
 $('#btn-recover').onclick = openRecover;
 $('#btn-slim').onclick = () => slimSources();
+$('#btn-reorg').onclick = () => {
+  const n = S.banks.reduce((a, b) => a + b.questions.filter(q => q._cat).length, 0);
+  if (!n) { toast('当前题库里的题目没有自带分类标签，无需整理'); return; }
+  modal('🔧 按题目分类重新整理',
+    '<p>检测到 <b>' + n + '</b> 道题带有「分章标签」（如「第1章 绪论」）。' +
+    '整理后会把每章的题归到以章节命名的题库里，并尽量沿用原来的课程分类（如「数字图像处理」）。</p>' +
+    '<p class="muted">操作前会自动留一份快照，后悔了可在「🛟 找回数据」里回退。</p>',
+    () => { reorganizeByCatTags(); return true; }, '开始整理');
+};
 
 /* ---------- 多设备同步 ---------- */
 $('#btn-sync-now').onclick = () => doSync(true);
@@ -3866,6 +3888,20 @@ async function importBankFiles(items) {
     const r = dedupByStem(pack.questions, allQ());
     skipN += r.skip.length;
     if (!r.add.length) continue;
+    // 题目自带章节标签（_cat，如「第1章 绪论」）→ 按章节拆成独立题库，
+    // 而不是把整份文件塞进一个以文件命名的题库、再套上文件夹名当分类
+    // （否则会出现「数字图像处理 包含 01-绪论」这种没意义的一级归类）。
+    if (r.add.some(q => q._cat)) {
+      const buckets = new Map();
+      r.add.forEach(q => {
+        const c = q._cat;
+        if (!buckets.has(c)) buckets.set(c, ensureChapterBank(c, it.group));
+        buckets.get(c).questions.push(q);
+      });
+      buckets.forEach(o => o.questions.forEach(q => delete q._cat));
+      okN++; addN += r.add.length; names.push([...buckets.keys()].join('、'));
+      continue;
+    }
     const bankName = pack.name || String(it.file.name).replace(/\.(json|csv)$/i, '');
     const nbk = makeBank(bankName, [], pack.cat || it.group || '');
     nbk.questions.push(...r.add);
@@ -5248,6 +5284,66 @@ function renderDataWhere() {
     (STORAGE_OK ? '' : '　·　<span style="color:var(--warn)">当前环境无法保存，刷新即丢失</span>') +
     '<br>上次导出备份：' + (S.lastExportQ ? '题数 ' + S.lastExportQ + ' 道' +
       (since > 0 ? '（之后新增 ' + since + ' 道，建议再导一份）' : '（已是最新）') : '从未导出');
+}
+
+/* ==================== 按题目自带分类重新整理 ==================== */
+// 修「数字图像处理 包含 绪论」这类问题：批量导入时若丢了每题的章节标签（_cat），
+// 整门课的题会被塞进一个以文件名命名的题库、再套上文件夹名当分类。这个按钮把每题的
+// _cat 重新整理成「以章节命名的题库」，分类沿用原来的课程名（如「数字图像处理」）。
+// 操作前先留快照，可在「🛟 找回数据」回退。
+function reorganizeByCatTags() {
+  // 1) 汇总：_cat -> {qs, cats(来源题库的分类)}；同时记下每个旧题库里不带标签的题
+  const byCat = new Map();
+  const noTagByBank = new Map();
+  S.banks.forEach(b => {
+    const tagged = [], noTag = [];
+    b.questions.forEach(q => (q._cat ? tagged : noTag).push(q));
+    noTagByBank.set(b, noTag);
+    if (!tagged.length) return;
+    tagged.forEach(q => {
+      const c = q._cat;
+      if (!byCat.has(c)) byCat.set(c, { qs: [], cats: new Set() });
+      byCat.get(c).qs.push(q);
+      if (b.cat) byCat.get(c).cats.add(b.cat);
+    });
+  });
+  if (!byCat.size) { toast('当前题库里的题目没有自带分类标签，无需整理'); return; }
+
+  pushSnap(S); // 先留快照，出错也能找回
+
+  const targets = new Set();
+  byCat.forEach((info, c) => {
+    // 来源题库分类一致（如都是「数字图像处理」）就沿用它，否则用章节名自身当分类
+    let cat = c;
+    if (info.cats.size === 1) cat = [...info.cats][0];
+    let tb = S.banks.find(x => x.name === c && x.cat === cat);
+    if (!tb) { tb = makeBank(c, [], cat); S.banks.push(tb); }
+    targets.add(tb);
+    const seen = new Set(tb.questions.map(q => stemKey(q.stem)));
+    info.qs.forEach(q => {
+      const k = stemKey(q.stem);
+      if (seen.has(k)) return;            // 同一章节内按题干去重，避免重复
+      seen.add(k);
+      const nq = Object.assign({}, q); delete nq._cat;
+      tb.questions.push(nq);
+    });
+  });
+
+  // 2) 旧题库只保留不带标签的题；被彻底搬空的文件型旧库删掉（已是目标的题库必留）
+  const keep = [];
+  S.banks.forEach(b => {
+    if (targets.has(b)) { keep.push(b); return; }
+    const had = b.questions.some(q => q._cat);
+    b.questions = noTagByBank.get(b) || [];
+    if (had && b.questions.length === 0) return; // 文件型旧库被搬空 → 删除
+    keep.push(b);
+  });
+  S.banks = keep;
+  if (!S.activeBank || !S.banks.some(b => b.id === S.activeBank)) {
+    S.activeBank = S.banks.length ? S.banks[0].id : '';
+  }
+  save(); refreshBankUI();
+  toast('已按题目自带分类重新整理：归并出 ' + targets.size + ' 个分类题库。不满意可在「🛟 找回数据」回退', 'long');
 }
 
 /* ==================== 手机端支持 ==================== */

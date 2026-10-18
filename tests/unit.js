@@ -2624,5 +2624,66 @@ group('自动备份到文件（数据不丢）');
     eq('题库数不变', Rr('S.banks.length'), 3);
   }
 
+  /* ==================== 批量导入·按题目自带章节拆分（修“数字图像处理 包含 绪论”） ==================== */
+  group('批量导入·按题目自带章节拆分');
+  {
+    const Rr = boot({});
+    Rr('S.banks = []; S.activeBank = null; save()');
+    const mkQ = (stem, ans) => ({ type: 'single', stem: stem, options: ['甲', '乙', '丙', '丁'], answer: ans || 'A', explanation: '', tags: [], difficulty: 2 });
+    Rr('window.__mkf = (n, c) => ({ name: n, text: async () => c })');
+    // AI 常见多章节格式：{ cats:[{cat,questions}...] }，每题带 _cat 章节标签
+    // 拖整个文件夹 = 多个文件 → 走批量导入路径（正是“数字图像处理 包含 绪论”出问题的地方）
+    const cj1 = JSON.stringify({ cats: [
+      { cat: '第1章 绪论', questions: [mkQ('绪论题一'), mkQ('绪论题二')] },
+      { cat: '第2章 数字图像基础', questions: [mkQ('像素的亮度叫什么')] }
+    ] });
+    const cj2 = JSON.stringify({ cats: [
+      { cat: '第3章 空域增强', questions: [mkQ('空域滤波指')] }
+    ] });
+    const m = await Rr('(async () => importBankFiles([' +
+      '{ file: __mkf("00-总题库.json", ' + JSON.stringify(cj1) + '), path: "数字图像处理/00-总题库.json", group: "数字图像处理" },' +
+      '{ file: __mkf("03-空域.json", ' + JSON.stringify(cj2) + '), path: "数字图像处理/03-空域.json", group: "数字图像处理" }' +
+      ']))()');
+    eq('导入 2 个文件', m, 2);
+    eq('按章节拆成 3 个题库（不是套在“数字图像处理”下的一份）', Rr('S.banks.length'), 3);
+    eq('题库名取自章节标签', Rr('S.banks[0].name'), '第1章 绪论');
+    eq('分类沿用来源文件夹名（课程）', Rr('S.banks[0].cat'), '数字图像处理');
+    eq('章节二也独立成库', Rr('S.banks[1].name'), '第2章 数字图像基础');
+    eq('章节三也独立成库', Rr('S.banks[2].name'), '第3章 空域增强');
+    eq('共 4 题', Rr('S.banks.reduce((a, b) => a + b.questions.length, 0)'), 4);
+    eq('题目不再残留 _cat 临时字段', Rr('S.banks.every(b => b.questions.every(q => !q._cat))'), true);
+  }
+
+  /* ==================== 按题目分类重新整理（reorganizeByCatTags） ==================== */
+  group('按题目分类重新整理（reorganizeByCatTags）');
+  {
+    const Rr = boot({});
+    Rr('S.banks = []; S.activeBank = null;');
+    // 模拟“数字图像处理 包含 01-绪论 / 02-基础”的烂结构：文件名当题库名、分类被文件夹名套住、
+    // 但每题仍带着章节标签 _cat
+    Rr(`S.banks.push(
+      { id:'b0', name:'00-总题库', cat:'数字图像处理', created:0, questions:[
+        Object.assign(normQ({type:'single',stem:'绪论题一',options:['1'],answer:'A'}),{_cat:'第1章 绪论'}),
+        Object.assign(normQ({type:'single',stem:'像素亮度叫',options:['1'],answer:'A'}),{_cat:'第2章 数字图像基础'})
+      ]},
+      { id:'b1', name:'01-绪论', cat:'数字图像处理', created:0, questions:[
+        Object.assign(normQ({type:'single',stem:'绪论题一',options:['1'],answer:'A'}),{_cat:'第1章 绪论'})
+      ]},
+      { id:'b2', name:'杂项', cat:'其它', created:0, questions:[
+        Object.assign(normQ({type:'single',stem:'无标签题',options:['1'],answer:'A'}),{})
+      ]}
+    ); save();`);
+    const snapBefore = Rr('readSnaps().length');
+    Rr('reorganizeByCatTags()');
+    eq('生成 2 个章节题库 + 保留 1 个无标签题库', Rr('S.banks.length'), 3);
+    eq('章节一题库名正确', Rr('S.banks.find(b=>b.name==="第1章 绪论").name'), '第1章 绪论');
+    eq('章节一分类沿用课程名', Rr('S.banks.find(b=>b.name==="第1章 绪论").cat'), '数字图像处理');
+    eq('章节一按题干去重（b0 与 b1 的“绪论题一”只留一份）', Rr('S.banks.find(b=>b.name==="第1章 绪论").questions.length'), 1);
+    eq('章节二题库正确', Rr('S.banks.find(b=>b.name==="第2章 数字图像基础").questions.length'), 1);
+    eq('无标签题库原样保留', Rr('S.banks.find(b=>b.name==="杂项").questions.length'), 1);
+    eq('旧的文件型题库（00-总题库/01-绪论）已被移除', Rr('S.banks.some(b=>b.name==="00-总题库"||b.name==="01-绪论")'), false);
+    eq('操作前留了快照可回退', Rr('readSnaps().length'), snapBefore + 1);
+  }
+
   report();
 })();
