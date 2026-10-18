@@ -2685,5 +2685,38 @@ group('自动备份到文件（数据不丢）');
     eq('操作前留了快照可回退', Rr('readSnaps().length'), snapBefore + 1);
   }
 
+  /* ==================== 章节归课 + 清空壳（修“每章自己当一级分类”） ==================== */
+  group('重新整理·章节归课 + 清空壳');
+  {
+    const Rr = boot({});
+    // 复刻真实翻车现场：章节题库各自带同名分类 + 一个 0 题空壳「数字图像处理」
+    Rr(`S.banks = [
+      { id:'c0', name:'英语四级', cat:'', created:0, questions:[
+        Object.assign(normQ({type:'single',stem:'四级题',options:['1'],answer:'A'}),{}) ]},
+      { id:'c1', name:'第1章 绪论', cat:'第1章 绪论', created:0, questions:[
+        Object.assign(normQ({type:'single',stem:'绪论题',options:['1'],answer:'A'}),{}) ]},
+      { id:'c2', name:'第2章 数字图像基础', cat:'第2章 数字图像基础', created:0, questions:[
+        Object.assign(normQ({type:'single',stem:'像素题',options:['1'],answer:'A'}),{}) ]},
+      { id:'c3', name:'数字图像处理', cat:'数字图像处理', created:0, questions:[] }
+    ]; S.activeBank='c0'; save();`);
+    const snapBefore = Rr('readSnaps().length');
+    Rr('reorganizeByCatTags()');
+    eq('空壳「数字图像处理（0题）」被清掉', Rr('S.banks.some(b=>b.name==="数字图像处理"&&b.questions.length===0)'), false);
+    eq('章节题库都在（英语四级 + 2 章）', Rr('S.banks.length'), 3);
+    eq('章节归到「数字图像处理」分类下', Rr('S.banks.filter(b=>/^第/.test(b.name)).every(b=>b.cat==="数字图像处理")'), true);
+    eq('无关题库（英语四级）原样保留', Rr('S.banks.find(b=>b.name==="英语四级").questions.length'), 1);
+    eq('章节的题没丢', Rr('S.banks.reduce((a,b)=>a+b.questions.length,0)'), 3);
+    eq('操作前留了快照可回退', Rr('readSnaps().length'), snapBefore + 1);
+
+    // 没活儿可干时：不动存档、不留快照
+    const Rr2 = boot({});
+    Rr2(`S.banks = [{ id:'x', name:'杂项', cat:'', created:0, questions:[
+      Object.assign(normQ({type:'single',stem:'普通题',options:['1'],answer:'A'}),{}) ]}]; save();`);
+    const snap2 = Rr2('readSnaps().length');
+    Rr2('reorganizeByCatTags()');
+    eq('无可整理时题库不动', Rr2('S.banks.length'), 1);
+    eq('无可整理时不留快照', Rr2('readSnaps().length'), snap2);
+  }
+
   report();
 })();

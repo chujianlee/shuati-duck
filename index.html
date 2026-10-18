@@ -3613,10 +3613,13 @@ $('#btn-recover').onclick = openRecover;
 $('#btn-slim').onclick = () => slimSources();
 $('#btn-reorg').onclick = () => {
   const n = S.banks.reduce((a, b) => a + b.questions.filter(q => q._cat).length, 0);
-  if (!n) { toast('当前题库里的题目没有自带分类标签，无需整理'); return; }
+  const chN = S.banks.filter(b => /^第\s*[0-9一二三四五六七八九十百]+\s*章/.test(b.name)).length;
+  if (!n && !chN) { toast('没找到可整理的内容：题目没有自带分类标签，也没有「第N章 ××」命名的题库'); return; }
+  let desc = '';
+  if (n) desc = '检测到 <b>' + n + '</b> 道题带有「分章标签」（如「第1章 绪论」），会把每章的题归到以章节命名的题库里；';
+  else if (chN) desc = '检测到 <b>' + chN + '</b> 个「第N章 ××」命名的章节题库，会把它们归到课程分类（如「数字图像处理」）下，并清掉 0 题的空壳题库；';
   modal('🔧 按题目分类重新整理',
-    '<p>检测到 <b>' + n + '</b> 道题带有「分章标签」（如「第1章 绪论」）。' +
-    '整理后会把每章的题归到以章节命名的题库里，并尽量沿用原来的课程分类（如「数字图像处理」）。</p>' +
+    '<p>' + desc + '整理后练习下拉里会是一个「📁 课程」分组带着各章，而不是每章自己当一级分类。</p>' +
     '<p class="muted">操作前会自动留一份快照，后悔了可在「🛟 找回数据」里回退。</p>',
     () => { reorganizeByCatTags(); return true; }, '开始整理');
 };
@@ -5292,7 +5295,9 @@ function renderDataWhere() {
 // _cat 重新整理成「以章节命名的题库」，分类沿用原来的课程名（如「数字图像处理」）。
 // 操作前先留快照，可在「🛟 找回数据」回退。
 function reorganizeByCatTags() {
-  // 1) 汇总：_cat -> {qs, cats(来源题库的分类)}；同时记下每个旧题库里不带标签的题
+  const chapterRe = /^第\s*[0-9一二三四五六七八九十百]+\s*章/;
+  // —— 先「计划」再动手：算清楚有活儿才碰存档，并留快照 ——
+  // A. 按题目自带 _cat 归并（老版本导入把章节标签丢在每题上的旧数据）
   const byCat = new Map();
   const noTagByBank = new Map();
   S.banks.forEach(b => {
@@ -5307,10 +5312,24 @@ function reorganizeByCatTags() {
       if (b.cat) byCat.get(c).cats.add(b.cat);
     });
   });
-  if (!byCat.size) { toast('当前题库里的题目没有自带分类标签，无需整理'); return; }
+  // B. 章节归课：名字形如「第N章 ××」的题库，归到课程分类（如「数字图像处理」）下。
+  //    课程名的线索：① 章节们已有的统一非章节分类；② 一个非章节名的 0 题空壳题库
+  //    （老版本导入残留的「数字图像处理（0）」就是这种）。
+  const chapters = S.banks.filter(b => chapterRe.test(b.name));
+  let course = '';
+  if (chapters.length) {
+    const cats = new Set(chapters.map(b => b.cat).filter(c => c && !chapterRe.test(c)));
+    const hollow = S.banks.find(b => !chapterRe.test(b.name) && b.questions.length === 0);
+    if (cats.size === 1) course = [...cats][0];
+    else if (hollow) course = hollow.name;
+  }
+  if (!byCat.size && !(chapters.length && course)) {
+    toast('没找到可整理的内容：题目没有自带分类标签，也没有「第N章 ××」命名的题库'); return;
+  }
 
   pushSnap(S); // 先留快照，出错也能找回
 
+  // —— 执行 A：按 _cat 归并成章节题库 ——
   const targets = new Set();
   byCat.forEach((info, c) => {
     // 来源题库分类一致（如都是「数字图像处理」）就沿用它，否则用章节名自身当分类
@@ -5329,7 +5348,7 @@ function reorganizeByCatTags() {
     });
   });
 
-  // 2) 旧题库只保留不带标签的题；被彻底搬空的文件型旧库删掉（已是目标的题库必留）
+  // —— 执行 A 收尾：旧题库只保留不带标签的题；被彻底搬空的文件型旧库删掉（已是目标的题库必留）
   const keep = [];
   S.banks.forEach(b => {
     if (targets.has(b)) { keep.push(b); return; }
@@ -5339,11 +5358,28 @@ function reorganizeByCatTags() {
     keep.push(b);
   });
   S.banks = keep;
+
+  // —— 执行 B：章节归到课程分类下；0 题的空壳课程库没存在的必要，一并清掉 ——
+  let regrouped = 0, removedHusk = 0;
+  if (course) {
+    S.banks.forEach(b => {
+      if (chapterRe.test(b.name) && b.cat !== course) { b.cat = course; regrouped++; }
+    });
+    for (let i = S.banks.length - 1; i >= 0; i--) {
+      const b = S.banks[i];
+      if (b.questions.length === 0 && b.name === course) { S.banks.splice(i, 1); removedHusk++; }
+    }
+  }
+
   if (!S.activeBank || !S.banks.some(b => b.id === S.activeBank)) {
     S.activeBank = S.banks.length ? S.banks[0].id : '';
   }
   save(); refreshBankUI();
-  toast('已按题目自带分类重新整理：归并出 ' + targets.size + ' 个分类题库。不满意可在「🛟 找回数据」回退', 'long');
+  const parts = [];
+  if (targets.size) parts.push('按自带分类归并出 ' + targets.size + ' 个题库');
+  if (regrouped) parts.push(regrouped + ' 个章节归到「' + course + '」分类下');
+  if (removedHusk) parts.push('清掉 ' + removedHusk + ' 个空壳题库');
+  toast('✅ ' + parts.join('，') + '。不满意可在「🛟 找回数据」回退', 'long');
 }
 
 /* ==================== 手机端支持 ==================== */
