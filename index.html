@@ -2863,23 +2863,23 @@ function renderBankSel() {
 const PICKER_STATE = { expanded: {}, cssDone: false };
 const PICKER_CSS =
   '.pick{position:relative}' +
-  '.pick-cur{width:100%;text-align:left;padding:9px 12px;border:1px solid var(--line);border-radius:10px;' +
-    'background:var(--card);color:var(--ink);cursor:pointer;font-size:14px;display:flex;' +
+  '.pick-cur{width:100%;text-align:left;padding:9px 12px;border:1px solid var(--border);border-radius:10px;' +
+    'background:var(--surface);color:var(--text);cursor:pointer;font-size:14px;display:flex;' +
     'justify-content:space-between;align-items:center;gap:8px}' +
-  '.pick-panel{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:125;background:var(--card);' +
-    'border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.14);' +
+  '.pick-panel{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:125;background:var(--surface);' +
+    'border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.14);' +
     'max-height:320px;overflow:auto;padding:4px}' +
   '.pick-opt{padding:7px 10px;border-radius:8px;cursor:pointer;font-size:13.5px}' +
-  '.pick-opt:hover{background:rgba(108,92,231,.10)}' +
-  '.pick-opt.on{background:rgba(108,92,231,.16);font-weight:600}' +
+  '.pick-opt:hover{background:var(--brand-soft)}' +
+  '.pick-opt.on{background:var(--brand-soft);font-weight:600;color:var(--brand)}' +
   '.pick-h{padding:7px 10px;border-radius:8px;cursor:pointer;font-size:13.5px;font-weight:600;' +
     'display:flex;align-items:center;gap:6px}' +
-  '.pick-h:hover{background:rgba(108,92,231,.08)}' +
-  '.pick-tw{display:inline-block;width:1em;color:var(--muted)}' +
-  '.pick-n{color:var(--muted);font-weight:400;font-size:12px}' +
-  '.pick-all{margin-left:auto;font-size:11.5px;font-weight:400;color:var(--muted);' +
-    'border:1px solid var(--line);border-radius:99px;padding:1px 8px;cursor:pointer}' +
-  '.pick-all:hover{color:var(--pri);border-color:var(--pri)}' +
+  '.pick-h:hover{background:var(--brand-soft)}' +
+  '.pick-tw{display:inline-block;width:1em;color:var(--text-3)}' +
+  '.pick-n{color:var(--text-3);font-weight:400;font-size:12px}' +
+  '.pick-all{margin-left:auto;font-size:11.5px;font-weight:400;color:var(--text-3);' +
+    'border:1px solid var(--border);border-radius:99px;padding:1px 8px;cursor:pointer}' +
+  '.pick-all:hover{color:var(--brand);border-color:var(--brand)}' +
   '.pick-sub{margin-left:14px}';
 function pickerRow(v, t, on) {
   return '<div class="pick-opt' + (on ? ' on' : '') + '" data-v="' + esc(v) + '">' + esc(t) + '</div>';
