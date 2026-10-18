@@ -2524,5 +2524,67 @@ group('自动备份到文件（数据不丢）');
     ok('注册了关页前补写监听', R('document._listeners.pagehide && document._listeners.pagehide.length >= 1'));
   }
 
+  /* ==================== 断点续刷 ==================== */
+  group('断点续刷');
+  {
+    const Rr = boot({});
+    const Sr = Rr('S');
+    // 用真实题库的题做一份练习名单（至少 3 题，确保能删一个测重建）
+    eq('示例题库够测（>=3 题）', Sr.banks[0].questions.length >= 3, true);
+    const qs = Sr.banks[0].questions.slice();
+    Rr('P = { list: S.banks[0].questions.slice(), idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null, selfDone: false, results: {} }');
+    // 手动模拟作答：第 0 题答对、第 1 题答错，停在第 2 题
+    Rr('P.results[0] = { picked: "A", ok: true }');
+    Rr('P.results[1] = { picked: "B", ok: false }');
+    Rr('P.ok = 1; P.no = 1; P.done = 2; P.idx = 2');
+    Rr('persistPractice()');
+    ok('persist 后 S.practice 已写书签', !!Rr('S.practice'));
+    eq('书签 ids 与名单等长', Rr('S.practice.ids.length'), qs.length);
+    ok('hasResume 为真', Rr('hasResume()') === true);
+
+    // 模拟刷新：清空运行态再从书签恢复
+    Rr('P = null');
+    Rr('resumePractice()');
+    eq('恢复后名单重建', Rr('P').list.length, qs.length);
+    eq('恢复后停在第 3 题(idx=2)', Rr('P').idx, 2);
+    ok('恢复后第 1 题保持已作答', Rr('P').results[0] && Rr('P').results[0].ok === true);
+    ok('恢复后第 3 题处于未作答', Rr('P').answered === false);
+
+    // 删掉队首题（断点指向的题仍在）后恢复：下标前移一位
+    const delId = qs[0].id;
+    Rr('S.banks[0].questions = S.banks[0].questions.filter(q => q.id !== ' + JSON.stringify(delId) + ')');
+    eq('删题后题库少 1', Sr.banks[0].questions.length, qs.length - 1);
+    Rr('P = null');
+    Rr('resumePractice()');
+    eq('删掉队首题后下标前移一位', Rr('P').idx, 1);
+    eq('删题后名单少 1', Rr('P').list.length, qs.length - 1);
+
+    // clearPractice 清掉书签
+    Rr('clearPractice()');
+    ok('clear 后无续刷', Rr('hasResume()') === false);
+
+    // 模考不进续刷
+    Rr('P = { list: S.banks[0].questions.slice(), idx:0, ok:0, no:0, done:0, answered:false, review:false, picked:null, selfDone:false, results:{}, examMode:true }');
+    Rr('persistPractice()');
+    ok('模考不进续刷（S.practice 仍为空）', Rr('S.practice') === null);
+  }
+
+  // 存档恢复（load 搬运 S.practice）
+  group('load 搬运 practice 书签');
+  {
+    const Rr = boot({});
+    const Sr = Rr('S');
+    Rr('P = { list: S.banks[0].questions.slice(), idx: 1, ok: 2, no: 1, done: 3, answered: false, review: false, picked: null, selfDone: false, results: { 1: { picked: "C", ok: true } } }');
+    Rr('persistPractice()');
+    const saved = Rr('localStorage.getItem("' + LS_KEY + '")');
+    ok('存档里含 practice', saved.indexOf('"practice"') >= 0);
+    // 用同一份存档重启一个新实例
+    const R2 = boot({ storage: { [LS_KEY]: saved } });
+    ok('新实例从存档恢复 practice', !!R2('S.practice'));
+    eq('恢复后 ids 数一致', R2('S.practice.ids.length'), Sr.banks[0].questions.length);
+    eq('恢复后 idx 为 1', R2('S.practice.idx'), 1);
+    eq('恢复后结果里的 ok=2', R2('S.practice.ok'), 2);
+  }
+
   report();
 })();

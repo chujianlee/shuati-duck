@@ -599,6 +599,14 @@ body.has-topbar{padding-top:46px}
     <section class="view" id="view-practice">
       <div id="p-setup">
         <div class="page-head"><h2>开始练习</h2><p>挑个模式，开刷</p></div>
+        <div class="card" id="p-resume" style="display:none;border-left:4px solid var(--accent)">
+          <h3>⏯ 继续上次练习</h3>
+          <p class="muted" id="p-resume-info" style="font-size:13px;margin:4px 0 12px"></p>
+          <div class="row" style="gap:10px;flex-wrap:wrap">
+            <button class="btn primary" id="btn-resume">继续刷 →</button>
+            <button class="btn ghost" id="btn-resume-discard">丢弃进度</button>
+          </div>
+        </div>
         <div class="card">
           <h3>练习设置</h3>
           <div class="grid2">
@@ -1117,7 +1125,11 @@ let S = {
   examName: '',         // 考试名称（如 英语四级）——考前计划用
   examDate: '',         // 考试日期 YYYY-MM-DD——考前计划用
   autoBak: { on: false, at: 0, qs: 0, name: '' },  // 自动备份到本地文件的状态（句柄另存 IndexedDB）
-  autoBakTipSeen: false  // 「给题库上份保险」的一次性引导是否已弹过
+  autoBakTipSeen: false,  // 「给题库上份保险」的一次性引导是否已弹过
+  /* 断点续刷：刷到一半被切断（手机上最容易被锁屏/切微信打断）时留下的一张「书签」。
+     只存题目 id 名单 + 进度 + 作答结果，不存题目副本 —— 题目可能被编辑或删除，
+     按 id 现查才是准的，也不会把题库在存档里抄第二份撑大 localStorage。 */
+  practice: null
 };
 
 /* ---------- 数据保险箱（纯函数为主，便于单测） ---------- */
@@ -1403,6 +1415,9 @@ function load() {
     // 同步配置（服务器地址 / 房间号 / 密码 / 上次同步时间）
     S.sync = (d.sync && typeof d.sync === 'object') ? d.sync
       : { on: false, url: '', room: '', token: '', lastAt: 0, lastMsg: '' };
+    // 断点续刷的书签（漏搬这行的话，刚刷一半的进度刷新后就凭空消失了）
+    S.practice = (d.practice && typeof d.practice === 'object' && Array.isArray(d.practice.ids))
+      ? d.practice : null;
   }
   // 本地没存过 Key 时，用代码里预置的值兜底（方便提前配好，开箱即用）
   if (!S.ai.key && AI_KEY_PRESET) S.ai.key = AI_KEY_PRESET;
@@ -3840,6 +3855,78 @@ function buildList(cfg) {
   return qs;
 }
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+/* ---------- 断点续刷 ----------
+   练习运行态 P 完全不落盘：刷到一半关掉网页 / 误触切走，进度就丢了。
+   S.practice 是一张「书签」：只存题目 id 名单 + 当前进度 + 作答结果，不存题目副本，
+   恢复时按 id 现查。模考不进续刷（go() 里按「中途切走=放弃这一轮」处理）。 */
+function findQById(id) {
+  for (const b of S.banks) {
+    const q = b.questions.find(x => x.id === id);
+    if (q) return q;
+  }
+  return null;
+}
+function persistPractice() {
+  if (P.examMode || !P.list || !P.list.length) return;  // 模考不进续刷
+  S.practice = {
+    ids: P.list.map(q => q.id),
+    idx: P.idx,
+    ok: P.ok, no: P.no, done: P.done,
+    results: P.results
+  };
+  save();
+}
+function clearPractice() {
+  if (S.practice) { S.practice = null; save(); }
+}
+function hasResume() {
+  return !!(S.practice && Array.isArray(S.practice.ids) && S.practice.ids.length);
+}
+function renderResumeCard() {
+  const card = $('#p-resume');
+  if (!card) return;
+  if (!hasResume()) { card.style.display = 'none'; return; }
+  const bm = S.practice;
+  const done = bm.results ? Object.keys(bm.results).length : 0;
+  $('#p-resume-info').textContent =
+    '上次刷到一半：共 ' + bm.ids.length + ' 题，已答 ' + done + ' 题（✓' + (bm.ok || 0) + ' ✗' + (bm.no || 0) +
+    '）。重开页面或切走也没关系，点「继续刷」从断点接着来。';
+  card.style.display = '';
+}
+function resumePractice() {
+  const bm = S.practice;
+  if (!bm || !Array.isArray(bm.ids)) return;
+  // 按 id 重建名单；被删掉的题直接丢掉（不阻断续刷）
+  const list = [];
+  for (const id of bm.ids) {
+    const q = findQById(id);
+    if (q) list.push(q);
+  }
+  if (!list.length) { clearPractice(); renderResumeCard(); return toast('上次的题都找不到了，已清空断点'); }
+  // 把断点指向的题，在新名单里重新定位（被删的题会让下标前移）
+  let idx = 0;
+  if (typeof bm.idx === 'number' && bm.idx >= 0 && bm.idx < bm.ids.length) {
+    const curId = bm.ids[bm.idx];
+    const pos = list.findIndex(q => q.id === curId);
+    idx = pos >= 0 ? pos : Math.min(bm.idx, list.length - 1);
+  } else idx = 0;
+  P = { list: list, idx: idx, ok: bm.ok || 0, no: bm.no || 0, done: bm.done || 0,
+        answered: false, review: false, picked: null, selfDone: false, results: bm.results || {} };
+  const r = P.results[idx];
+  P.answered = !!r;
+  P.picked = r ? r.picked : null;
+  P.selfDone = !!(r && r.essay);
+  $('#p-setup').style.display = 'none';
+  $('#p-done').style.display = 'none';
+  $('#p-run').style.display = '';
+  renderQ();
+  if (r) {
+    const q = P.list[idx];
+    if (r.essay) showEssayReview(q);
+    else $('#fb-slot').innerHTML = objFeedbackHTML(q, { ok: r.ok, detail: r.detail || '' });
+  }
+  syncJump();
+}
 
 $('#btn-start').onclick = () => {
   if ($('#p-exam').checked) return startExam();   // 模考模式：另一套流程
@@ -3848,12 +3935,15 @@ $('#btn-start').onclick = () => {
     type: $('#p-type').value, limit: +$('#p-limit').value || 0
   });
   if (!qs.length) return toast('这个条件下没有可刷的题，换个筛选试试');
+  clearPractice();  // 开新的一轮：先把旧的断点清掉，避免和这次混在一起
   P = { list: qs, idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null, selfDone: false, results: {} };
   $('#p-setup').style.display = 'none';
   $('#p-run').style.display = '';
   renderQ();
   syncJump();
 };
+$('#btn-resume').onclick = resumePractice;
+$('#btn-resume-discard').onclick = () => { clearPractice(); renderResumeCard(); toast('已丢弃上次的进度'); };
 $('#btn-quit').onclick = () => { if (P.examMode) return finishExam(); finishPractice(); };
 $('#btn-skip').onclick = () => { if (P.examMode) return next(); if (!P.answered) skipQ(); next(); };
 $('#btn-next').onclick = () => {
@@ -4033,8 +4123,8 @@ function submit() {
   $('#p-ok').textContent = '✓ ' + P.ok;
   $('#p-no').textContent = '✗ ' + P.no;
   syncJump();
+  persistPractice();
 }
-
 // 填空题 / 简答题在作答前的「不会」出口
 function peekBtnHTML(txt) {
   return '<div class="row" style="margin-top:2px"><button class="btn sm" id="btn-peek">' +
@@ -4066,6 +4156,7 @@ function peekAnswer() {
   $('#p-ok').textContent = '✓ ' + P.ok;
   $('#p-no').textContent = '✗ ' + P.no;
   syncJump();
+  persistPractice();
   toast('📌 已记入错题本，之后会自动安排重练');
   return true;
 }
@@ -4115,6 +4206,7 @@ function selfAssess(q, isOk) {
   record(q, isOk);
   P.results[P.idx] = { picked: P.picked, ok: isOk, essay: true };
   syncJump();
+  persistPractice();
   return true;
 }
 
@@ -4196,7 +4288,7 @@ function skipQ() {
   q.st.seen++; q.st.last = Date.now();
   P.done = (P.done || 0) + 1;
   bumpToday(false);
-  save(); updateDue();
+  persistPractice(); updateDue();
 }
 /* 判分记录：一条链路同时喂三样东西——今日统计、错题本（wrong）、全题库复习（rev）。
    为什么做对的题也要排复习：错题本只管答错的，可做对的题过两周同样忘光，
@@ -4266,6 +4358,7 @@ function gotoQ(i) {
     else $('#fb-slot').innerHTML = objFeedbackHTML(q, { ok: r.ok, detail: r.detail || '' });
   }
   syncJump();
+  persistPractice();
 }
 function prevQ() {
   if (P.idx <= 0) return toast('已经是第一题');
@@ -4334,6 +4427,7 @@ setupSwipe();
 function finishPractice() {
   $('#p-run').style.display = 'none';
   $('#p-setup').style.display = '';
+  clearPractice();  // 本轮正常结束：断点书签使命完成，清掉，免得下次进来还显示"继续"
   // done 含跳过的题，跟统计页的「今日刷题」口径一致；
   // 正确率仍只按有判分结果的题算，跳过不该被当成答错。
   const total = P.done || (P.ok + P.no);
@@ -4377,6 +4471,7 @@ function startExam() {
   if (!qs.length) return toast('这个条件下没有可考的题（简答题不支持模考）');
   if (essayN) toast('模考暂不支持简答题，已排除 ' + essayN + ' 道', 'long');
   go('practice'); // 重置到设置页态，再打开运行态
+  clearPractice();  // 模考不进续刷：开考先清掉任何旧书签
   P = { list: qs, idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null,
         selfDone: false, results: {}, examMode: true, examMinutes: minutes,
         examEndsAt: Date.now() + minutes * 60000 };
@@ -4420,6 +4515,7 @@ function pickedText(q, p) {
 // 交卷：统一判分、统一记账、逐题回顾。未作答按答错记（进错题本安排重练）
 function finishExam() {
   clearExamTimer();
+  clearPractice();  // 模考不进续刷
   harvestExamPick();   // 最后一题的作答可能还在输入框里，先收进来再判分
   const list = P.list || [];
   let unanswered = 0;
@@ -4572,6 +4668,7 @@ function renderPracticeOverview() {
     ['今日刷题', todayLog.n], ['今日正确', todayLog.ok],
     ['今日复习', dueRevQs().length], ['今日错题', dueQs().length]
   ].map(([k, v]) => '<div class="stat"><div class="lb">' + k + '</div><div class="vl">' + v + '</div></div>').join('');
+  renderResumeCard();
 }
 
 /* ==================== 错题本 ==================== */
@@ -4624,6 +4721,7 @@ function startWrongPractice(all) {
   $('#p-run').style.display = '';
   renderQ();
   syncJump();
+  persistPractice();
 }
 $('#btn-review').onclick = () => startWrongPractice(false);
 $('#btn-review-all').onclick = () => startWrongPractice(true);
@@ -4637,6 +4735,7 @@ function startRevPractice() {
   $('#p-run').style.display = '';
   renderQ();
   syncJump();
+  persistPractice();
   toast('开始复习 ' + qs.length + ' 道', 'long');
 }
 $('#btn-rev').onclick = () => startRevPractice();
@@ -4837,6 +4936,7 @@ function startQsPractice(qs, review, label) {
   $('#p-run').style.display = '';
   renderQ();
   syncJump();
+  persistPractice();
   if (label) toast('开始练习：' + label, 'long');
 }
 function startTagPractice(tag) {
@@ -5245,6 +5345,14 @@ try { setTimeout(() => { autoBakResume(); }, 1500); } catch (e) {}
 try { setTimeout(() => { if (shouldShowAutoBakTip()) showAutoBakTip(); }, 2500); } catch (e) {}
 // 手机（浏览器没有自动备份能力）：引导怎么手动保数据（与上面互斥，同一时刻只弹一个）
 try { setTimeout(() => { if (shouldShowPhoneDataTip()) showPhoneDataTip(); }, 2500); } catch (e) {}
+// 关页前再补一次断点书签（节流可能还没到间隔，这里尽力写一份最新进度）
+try { window.addEventListener('pagehide', () => { try { persistPractice(); } catch (e) {} }); } catch (e) {}
+// 离线打开：仅网页版注册 Service Worker（file:// 双击版浏览器不支持 SW，且本就不依赖网络）
+try {
+  if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  }
+} catch (e) {}
 </script>
 </body>
 </html>
