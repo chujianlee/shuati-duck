@@ -207,8 +207,12 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
 .modal .hd h4{font-size:15px;font-weight:700}
 .modal .bd{padding:18px 20px}
 .modal .ft{padding:14px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:9px}
-#toast-root{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:200;display:flex;
+#toast-root{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:330;display:flex;
   flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+/* 弹窗层必须压过所有顶部提示条（storage-warn 300 / origin-warn 301 / quota-warn 302）：
+   空存档提示条文案很长，盖住弹窗的 ✕ 会把用户卡在引导里关不掉。
+   用 :not(:empty) 而不是常开层——没弹窗时绝不给页面加一层遮挡。 */
+#modal-root:not(:empty){position:relative;z-index:320}
 /* 沙箱环境（数据不可保存）顶部提示条 */
 #storage-warn{position:fixed;top:0;left:0;right:0;z-index:300;display:flex;align-items:center;gap:12px;
   justify-content:center;padding:10px 16px;font-size:13px;background:var(--warn-soft);color:var(--warn);
@@ -794,6 +798,12 @@ body.has-topbar{padding-top:46px}
           <span class="grp-sep"></span>
           <button class="btn danger" id="btn-wipe">清空所有数据</button>
         </div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn" id="btn-autobak" title="选一个文件，之后每次保存都自动写一份完整备份，和浏览器缓存彻底分开">🔒 自动备份到文件</button>
+          <button class="btn" id="btn-autobak-now" style="display:none">立即备份一次</button>
+          <button class="btn" id="btn-autobak-off" style="display:none">关闭自动备份</button>
+        </div>
+        <div id="autobak-status" class="muted" style="font-size:11.5px;margin-top:8px"></div>
         <div id="storage-meter" class="muted" style="font-size:11.5px;margin-top:10px"></div>
         <div id="data-where" class="muted" style="font-size:11.5px;margin-top:8px"></div>
         <div class="muted" style="font-size:11.5px;margin-top:6px">
@@ -1021,16 +1031,23 @@ function showFreshStartTip() {
   try {
     const bar = document.createElement('div');
     bar.id = 'origin-warn';
-    bar.innerHTML = '<span>ℹ️ 当前这个窗口里<b>还没有你的题库</b>（只看到 8 道内置示例题）。'
-      + '如果你之前加过题——多半是<b>换了个方式打开</b>（比如预览面板的端口变了、'
-      + '预览 vs 双击、或换了浏览器），各个位置的存档互不相通，<b>题还在原来那里，没有丢</b>。'
-      + '加题/刷题请固定用你常用的那种打开方式。</span>'
+    bar.innerHTML = '<span>ℹ️ 这个窗口里<b>还没有你的题库</b>（只看到 8 道内置示例题）。'
+      + '<br>你的题没有丢 —— 手机网页版和电脑双击打开是<b>两套分开的存档</b>，'
+      + '题在另一边。想在这里刷，二选一：'
+      + '<br>① 去你平时加题的那个打开方式，点「设置 → 数据管理 → ⬇ 导出备份文件」，'
+      + '再把文件发到这个设备上，回来点「⬆ 导入备份」；'
+      + '<br>② 手机 ↔ 电脑搬家：在那边点「📋 粘贴备份文本」复制一段文字，在这边粘贴即可。'
+      + '<br>想彻底不再丢：在有题的设备上开启「🔒 自动备份到文件」。</span>'
+      + '<button id="fresh-import">⬆ 导入备份</button>'
+      + '<button id="fresh-paste">📋 粘贴备份文本</button>'
       + '<button id="fresh-recover">🛟 找回数据</button>'
       + '<button id="fresh-x">知道了</button>';
     document.body.appendChild(bar);
     try { document.body.classList.add('has-topbar'); } catch (e) {}
     const close = () => { bar.remove(); try { document.body.classList.remove('has-topbar'); } catch (e) {} };
     const x = $('#fresh-x'); if (x) x.onclick = close;
+    const im = $('#fresh-import'); if (im) im.onclick = () => { close(); go('settings'); $('#btn-restore').click(); };
+    const pa = $('#fresh-paste'); if (pa) pa.onclick = () => { close(); go('settings'); $('#btn-paste-restore').click(); };
     const rc = $('#fresh-recover'); if (rc) rc.onclick = () => { close(); go('settings'); openRecover(); };
   } catch (e) { /* 提示条只是锦上添花，绝不能让它绊倒启动流程 */ }
 }
@@ -1071,7 +1088,8 @@ let S = {
   touchTipSeen: false,  // 手机上「两边数据不相通」的提示是否已看过
   apiSetupSeen: false,  // AI 配置引导是否已弹过（只弹一次，别反复打扰）
   examName: '',         // 考试名称（如 英语四级）——考前计划用
-  examDate: ''          // 考试日期 YYYY-MM-DD——考前计划用
+  examDate: '',         // 考试日期 YYYY-MM-DD——考前计划用
+  autoBak: { on: false, at: 0, qs: 0, name: '' }  // 自动备份到本地文件的状态（句柄另存 IndexedDB）
 };
 
 /* ---------- 数据保险箱（纯函数为主，便于单测） ---------- */
@@ -1281,6 +1299,7 @@ function save() {
     if (countQs(S) > 0 && now - lastSnapAt > SNAP_GAP) {
       if (pushSnap(S)) lastSnapAt = now;
     }
+    maybeAutoBak(s);   // 开了自动备份就顺手往用户的文件里写一份（内部节流，失败静默）
     maybeNagExport();
     // 同步写回本地时不要再触发一次推送，否则会自己踢自己形成循环
     if (!syncApplying) scheduleSync();
@@ -1347,6 +1366,10 @@ function load() {
     // 考前计划：考试名称与日期（缺省就是没设，相关 UI 会引导去设置）
     if (typeof d.examName === 'string') S.examName = d.examName;
     if (typeof d.examDate === 'string') S.examDate = d.examDate;
+    // 自动备份状态（句柄本体在 IndexedDB，这里只恢复开关/文件名/时间）
+    if (d.autoBak && typeof d.autoBak === 'object') {
+      S.autoBak = Object.assign({}, S.autoBak, d.autoBak);
+    }
     // 同步配置（服务器地址 / 房间号 / 密码 / 上次同步时间）
     S.sync = (d.sync && typeof d.sync === 'object') ? d.sync
       : { on: false, url: '', room: '', token: '', lastAt: 0, lastMsg: '' };
@@ -1359,6 +1382,246 @@ function load() {
   save();
   if (rescued) toast('🛟 主存档是空的，已自动从备份恢复 ' + rescued + ' 道题', 'long');
 }
+
+/* ==================== 自动备份：把存档写进用户自选的本地文件 ====================
+   为什么需要：localStorage 按 origin 隔离——手机线上、电脑双击、预览面板是三套
+   互不相通的存档；清缓存 / 换浏览器 / 换打开方式都会让某一套整片消失。
+   「换位置打不开」有提示条引导，但真正保险的是让数据离开浏览器：
+   授权一次文件句柄（File System Access API），之后每次保存都往这个文件里
+   静默写一份完整 JSON。哪怕浏览器数据全没了，拿这个文件点「⬆ 导入备份」
+   就能全量恢复。句柄存 IndexedDB，刷新/重启后仍然连着同一个文件。
+   设计底线：不支持的环境（Safari/Firefox/手机）只隐藏入口，绝不影响其它功能；
+   写入失败静默计数，连续失败才在设置页提示，绝不打断刷题。 */
+const AUTOBAK_DB = 'shuati_duck_fs';
+const AUTOBAK_STORE = 'handles';
+const AUTOBAK_KEY = 'autobak';
+const AUTOBAK_GAP = 3000;        // 两次写入最小间隔（答题是高频操作，不必每题都写）
+const AUTOBAK_FAIL_GAP = 10000;  // 写入失败后的退避间隔：文件被删/权限没了时别每答一题就重试
+const AUTOBAK_MAX_FAIL = 3;      // 连续失败这么多次，设置页才提示异常
+let autoBakHandle = null;        // 当前会话的文件句柄（null = 没连上）
+let autoBakPerm = 'unknown';     // granted / prompt / denied / unknown
+let autoBakWriting = false;      // 正在写（避免多题连点导致并发 createWritable）
+let autoBakLastAt = 0;           // 上次成功写入的时间戳（会话内节流）
+let autoBakFailAt = 0;           // 上次失败的时间戳（失败退避）
+let autoBakFail = 0;             // 连续失败次数
+
+function autoBakSupported() {
+  return typeof window.showSaveFilePicker === 'function';
+}
+function autoBakOn() {
+  return !!(S.autoBak && S.autoBak.on);
+}
+/* 句柄仓库：优先 IndexedDB（跨会话留住句柄），不可用时退化内存（仅本次会话）。
+   包一层 promise + 内存兜底，调用方不用关心底层通不通。 */
+const autoBakStore = (() => {
+  let mem = null;
+  const idb = () => (typeof indexedDB !== 'undefined' ? indexedDB : null);
+  function openDb() {
+    const db = idb();
+    if (!db) return Promise.resolve(null);
+    return new Promise((res, rej) => {
+      const rq = db.open(AUTOBAK_DB, 1);
+      rq.onupgradeneeded = () => {
+        try { rq.result.createObjectStore(AUTOBAK_STORE); } catch (e) {}
+      };
+      rq.onsuccess = () => res(rq.result);
+      rq.onerror = () => rej(rq.error || new Error('indexedDB 失败'));
+    });
+  }
+  return {
+    get() {
+      return openDb().then(d => {
+        if (!d) return mem;
+        return new Promise((res) => {
+          const rq = d.transaction(AUTOBAK_STORE, 'readonly').objectStore(AUTOBAK_STORE).get(AUTOBAK_KEY);
+          rq.onsuccess = () => res(rq.result || mem);
+          rq.onerror = () => res(mem);
+        });
+      }).catch(() => mem);
+    },    set(h) {
+      mem = h;
+      return openDb().then(d => {
+        if (!d) return false;   // 没有 IndexedDB：句柄只活在本次会话里
+        const t = d.transaction(AUTOBAK_STORE, 'readwrite');
+        t.objectStore(AUTOBAK_STORE).put(h, AUTOBAK_KEY);
+        return new Promise(res => {
+          t.oncomplete = () => res(true);
+          t.onerror = () => res(false);
+          t.onabort = () => res(false);
+        });
+      }).catch(() => false);
+    },
+    clear() {
+      mem = null;
+      return openDb().then(d => {
+        if (!d || !d.objectStoreNames.contains(AUTOBAK_STORE)) return;
+        d.transaction(AUTOBAK_STORE, 'readwrite').objectStore(AUTOBAK_STORE).delete(AUTOBAK_KEY);
+      }).catch(() => {});
+    }
+  };
+})();
+
+/* 写一次文件。json = 完整存档字符串（save() 里算好的那份，紧凑格式即可，
+   导入备份按 JSON 解析，不挑格式）。force = 绕过节流（开启时/恢复授权时/关页前）。 */
+async function autoBakWrite(json, force) {
+  if (!autoBakHandle) return false;
+  const now = Date.now();
+  if (!force) {
+    if (now - autoBakLastAt < AUTOBAK_GAP) return false;
+    if (autoBakFail > 0 && now - autoBakFailAt < AUTOBAK_FAIL_GAP) return false;  // 失败退避
+  }
+  if (autoBakWriting) return false;
+  autoBakWriting = true;
+  try {
+    const w = await autoBakHandle.createWritable();
+    await w.write(json);
+    await w.close();               // close 时才真正替换文件，写失败原文件不动
+    autoBakLastAt = Date.now();
+    autoBakFail = 0;
+    S.autoBak.at = autoBakLastAt;
+    S.autoBak.qs = countQs(S);
+    return true;
+  } catch (e) {
+    autoBakFail++;
+    autoBakFailAt = Date.now();
+    // 句柄失效（文件被删/被移/权限没了）→ 标记需要重新授权
+    if (e && (e.name === 'NotAllowedError' || e.name === 'NotFoundError' || e.name === 'NotReadableError')) {
+      autoBakPerm = 'prompt';
+    }
+    return false;
+  } finally {
+    autoBakWriting = false;
+  }
+}
+/* save() 挂钩：节流触发，失败静默（刷题不能被打断） */
+function maybeAutoBak(json) {
+  if (!autoBakHandle || !autoBakOn()) return;
+  autoBakWrite(json, false).then(wrote => { if (wrote) renderAutoBak(); }).catch(() => {});
+}
+/* 开启：必须由用户手势调用（浏览器要求文件选择器有手势） */
+async function autoBakOpen() {
+  if (!autoBakSupported()) { toast('当前浏览器不支持自动写文件，请用「⬇ 导出备份文件」', 'long'); return; }
+  let h;
+  try {
+    h = await window.showSaveFilePicker({
+      suggestedName: '刷题鸭自动备份.json',
+      types: [{ description: '刷题鸭备份', accept: { 'application/json': ['.json'] } }]
+    });
+  } catch (e) { return; }   // 用户取消 → 什么都不做
+  autoBakHandle = h;
+  autoBakPerm = 'granted';
+  S.autoBak.on = true;
+  S.autoBak.name = (h && h.name) || '刷题鸭自动备份.json';
+  const remembered = await autoBakStore.set(h);   // false = 没能记住句柄（重启后要重新选文件）
+  await autoBakWrite(JSON.stringify(S), true);   // 立刻写一份，让文件当场有内容
+  save();                                        // 把 autoBak 状态也落进存档
+  renderAutoBak();
+  if (remembered) toast('🔒 自动备份已开启，之后每次保存都会自动写入这个文件', 'long');
+  else toast('🔒 自动备份已开启，但这个浏览器记不住文件位置，重启后要重新选一次', 'long');
+}
+/* 关闭：清句柄 + 状态，不删用户文件 */
+async function autoBakClose() {
+  autoBakHandle = null; autoBakPerm = 'unknown'; autoBakFail = 0; autoBakFailAt = 0;
+  S.autoBak.on = false; S.autoBak.name = '';
+  await autoBakStore.clear();
+  save(); renderAutoBak();
+  toast('已关闭自动备份（已备份的文件还在，随时可以「⬆ 导入备份」恢复）');
+}
+/* 重新授权：句柄还在但权限过期（重启浏览器后常见）——按钮由用户手势触发 */
+async function autoBakReauth() {
+  if (!autoBakHandle) { autoBakOpen(); return; }
+  try {
+    autoBakPerm = await autoBakHandle.requestPermission({ mode: 'readwrite' });
+  } catch (e) { autoBakPerm = 'prompt'; }
+  if (autoBakPerm === 'granted') {
+    await autoBakWrite(JSON.stringify(S), true);
+    save(); renderAutoBak();
+    toast('🔒 自动备份已恢复');
+  } else {
+    renderAutoBak();
+    toast('没有拿到写入权限，自动备份暂不可用', 'long');
+  }
+}
+/* 启动时恢复连接：从 IndexedDB 取句柄，查权限；granted 就顺手补写一份最新数据。
+   注意：必须在启动序列的 load() 之后调用（文末「启动」处），否则还不知道 autoBak.on。 */
+async function autoBakResume() {
+  if (!autoBakOn()) return;
+  const h = await autoBakStore.get();
+  if (!h) {
+    // 句柄没了（IndexedDB 被清 / 换了浏览器 / 隐私模式）：别静默装作还在写，
+    // 保留开启状态 + 给出「恢复自动备份」一键修复（点了会重新弹文件选择器）
+    autoBakPerm = 'prompt';
+    renderAutoBak();
+    toast('自动备份的文件连接没找到，去设置页点「恢复自动备份」重新选一次文件', 'long');
+    return;
+  }
+  autoBakHandle = h;
+  try {
+    autoBakPerm = await h.queryPermission({ mode: 'readwrite' });
+    if (autoBakPerm !== 'granted') {
+      try { autoBakPerm = await h.requestPermission({ mode: 'readwrite' }); } catch (e) {}
+    }
+  } catch (e) { autoBakPerm = 'prompt'; }
+  if (autoBakPerm === 'granted') {
+    await autoBakWrite(JSON.stringify(S), true);
+    save();
+  }
+  renderAutoBak();
+}
+/* 设置页状态行 + 按钮显隐 */
+function renderAutoBak() {
+  const box = $('#autobak-status');
+  if (!box) return;
+  const btn = $('#btn-autobak'), now = $('#btn-autobak-now'), off = $('#btn-autobak-off');
+  if (!autoBakSupported()) {
+    if (btn) btn.style.display = 'none';
+    if (now) now.style.display = 'none';
+    if (off) off.style.display = 'none';
+    box.innerHTML = '🔒 自动备份：当前浏览器不支持往本地文件自动写入（电脑版 Chrome / Edge 才有）。'
+      + '防丢请用「⬇ 导出备份文件」存一份，或开启下方「☁️ 多设备同步」。';
+    return;
+  }
+  const st = S.autoBak || {};
+  if (btn) btn.style.display = autoBakOn() ? 'none' : '';
+  if (now) now.style.display = autoBakOn() && autoBakPerm === 'granted' ? '' : 'none';
+  if (off) off.style.display = autoBakOn() ? '' : 'none';
+  if (!autoBakOn()) {
+    box.innerHTML = '🔒 还没开自动备份。开启后选一个文件（比如放桌面），'
+      + '之后<b>每次保存都会自动写一份完整备份</b>进去——浏览器缓存清了、换打开方式了，'
+      + '拿这个文件点「⬆ 导入备份」就能全部恢复。';
+    return;
+  }
+  if (!autoBakHandle || autoBakPerm !== 'granted') {
+    box.innerHTML = '⚠ 自动备份需要重新授权才能继续写入' + (st.name ? '（' + esc(st.name) + '）' : '') + '。'
+      + '<button class="btn sm" id="btn-autobak-reauth" style="margin-left:8px">恢复自动备份</button>';
+    const rb = $('#btn-autobak-reauth');
+    if (rb) rb.onclick = autoBakReauth;
+    return;
+  }
+  const when = st.at ? fmtTime(new Date(st.at)) : '刚刚';
+  box.innerHTML = '🔒 自动备份已开启 · 写入 <b>' + esc(st.name || '备份文件') + '</b> · '
+    + '上次 ' + when + '（' + (st.qs || 0) + ' 题）'
+    + (autoBakFail >= AUTOBAK_MAX_FAIL ? '　·　<span style="color:var(--err)">最近几次写入失败，检查文件是否被移动/删除</span>' : '');
+}
+
+$('#btn-autobak').onclick = autoBakOpen;
+$('#btn-autobak-now').onclick = () => {
+  if (!autoBakHandle) { autoBakReauth(); return; }
+  autoBakWrite(JSON.stringify(S), true).then(wrote => {
+    if (wrote) { save(); renderAutoBak(); toast('已写入备份文件'); }
+    else toast('这次没写成，稍后再试或检查文件', 'long');
+  });
+};
+$('#btn-autobak-off').onclick = autoBakClose;
+/* 关页前最后补一次：答题节流可能还没到间隔，这里尽力写一份最新的 */
+try {
+  window.addEventListener('pagehide', () => {
+    if (autoBakHandle && autoBakOn()) autoBakWrite(JSON.stringify(S), true).catch(() => {});
+  });
+} catch (e) {}
+/* 启动恢复调用不放在这里——模块定义时 load() 还没跑，S.autoBak.on 是默认值。
+   真正的调用在文末「启动」序列里（load() 之后、延后 1.5 秒）。 */
+
 
 /* ==================== 多设备同步（自建服务器） ====================
    电脑双击打开和手机访问网址是两套互不相通的存档，光靠导出/导入太麻烦。
@@ -1746,7 +2009,7 @@ function go(v) {
   if (v === 'library') renderLibrary();
   if (v === 'wrong') renderWrong();
   if (v === 'stats') renderStats();
-  if (v === 'settings') { renderDataWhere(); fillExam(); }
+  if (v === 'settings') { renderDataWhere(); fillExam(); renderAutoBak(); }
   if (v === 'import') renderBadNote();
   if (v === 'practice') {
     $('#p-run').style.display = 'none';
@@ -4668,6 +4931,7 @@ renderQList();
 renderDataWhere();
 renderBadNote();
 renderSyncStatus();
+renderAutoBak();
 showTouchTip();
 syncTabbarH();
 try { window.addEventListener('resize', syncTabbarH); } catch (e) {}
@@ -4686,6 +4950,8 @@ if (STORAGE_OK) {
 if (shouldShowApiSetup()) showApiSetup();
 // 配了同步就开自动拉一次（延后一点，别跟首屏渲染抢时间；失败也静默，不影响刷题）
 try { setTimeout(() => { autoSync(); }, 2000); } catch (e) {}
+// 恢复自动备份的文件连接（必须晚于上面的 load()：这时才知道 autoBak.on；失败静默）
+try { setTimeout(() => { autoBakResume(); }, 1500); } catch (e) {}
 </script>
 </body>
 </html>

@@ -68,6 +68,7 @@ function makeStorage(init) {
  *   - localKey: 模拟 apikey.local.js 提供的 window.AI_KEY_LOCAL
  *   - fetchImpl: 注入的 fetch（默认直接抛错，避免误发真实请求）
  *   - storage: 预置的 localStorage 数据
+ *   - extraGlobals: 额外注入 sandbox 的全局（如 { showSaveFilePicker, indexedDB }）
  * @returns {Function} R(expr) —— 在应用作用域内求值
  */
 function boot(o) {
@@ -112,10 +113,14 @@ function boot(o) {
     clearInterval: () => {},
     /* go() 会滚回顶部，沙箱里静默即可 */
     scrollTo() {},
+    /* window 级事件（pagehide 等）转嫁到 document 的监听记录上 */
+    addEventListener(t, fn) { (listeners[t] = listeners[t] || []).push(fn); },
     Date, Math, JSON, RegExp, String, Number, Array, Object, Error, Promise
   };
   sb.window = sb;
   if (o.localKey) sb.AI_KEY_LOCAL = o.localKey;
+  // 额外全局（自动备份测试要桩 showSaveFilePicker / indexedDB）
+  if (o.extraGlobals) Object.keys(o.extraGlobals).forEach(k => { sb[k] = o.extraGlobals[k]; });
 
   const ctx = vm.createContext(sb);
   vm.runInContext(code, ctx);

@@ -1919,5 +1919,187 @@ group('题目质量闭环（有问题标记）');
   ).bad, true);
 }
 
+/* ==================== 1q. 自动备份到本地文件（数据不丢） ==================== */
+// 假 IndexedDB：store 用 Map，所有回调延迟到下一个宏任务（应用是「先调用后挂 onsuccess」）。
+// createObjectStore 只建一次（真实 IDB 只在版本升级时触发，重复建会把数据冲掉）。
+function fakeIDB() {
+  const stores = {};
+  const later = fn => setTimeout(fn, 0);
+  return {
+    open(name, ver) {
+      const rq = {};
+      later(() => {
+        rq.result = {
+          objectStoreNames: { contains: n => Object.prototype.hasOwnProperty.call(stores, n) },
+          createObjectStore(n) { if (!stores[n]) stores[n] = new Map(); },
+          transaction(name) {
+            const s = stores[name] || (stores[name] = new Map());
+            const t = {
+              objectStore: () => ({
+                put(v, k) { s.set(k, v); },
+                get(k) {
+                  const g = {};
+                  later(() => { g.result = s.get(k); if (g.onsuccess) g.onsuccess(); });
+                  return g;
+                },
+                delete(k) { s.delete(k); }
+              })
+            };
+            later(() => { if (t.oncomplete) t.oncomplete(); });
+            return t;
+          }
+        };
+        if (rq.onupgradeneeded) rq.onupgradeneeded();
+        if (rq.onsuccess) rq.onsuccess();
+      });
+      return rq;
+    }
+  };
+}
+// 假文件句柄：记录每次 write 的内容，权限/是否拒绝可动态修改
+function fakeHandle(opt) {
+  opt = opt || {};
+  const h = {
+    name: opt.name || '刷题鸭自动备份.json',
+    writes: [],
+    perm: opt.perm || 'granted',
+    denied: !!opt.denied,
+    queryPermission: async () => h.perm,
+    requestPermission: async () => h.perm,
+    createWritable: async () => {
+      if (h.denied) { const e = new Error('denied'); e.name = 'NotAllowedError'; throw e; }
+      return {
+        write: async s => { h.writes.push(s); },
+        close: async () => {}
+      };
+    }
+  };
+  return h;
+}
+const tick = () => new Promise(r => setTimeout(r, 10));
+
+group('自动备份到文件（数据不丢）');
+{
+    // --- 不支持的环境：只隐藏入口 + 给替代方案，绝不影响其它功能 ---
+    const R0 = boot({});
+    R0('renderAutoBak()');
+    eq('不支持时开启按钮隐藏', R0('$("#btn-autobak").style.display'), 'none');
+    ok('不支持时指路导出/同步', /导出备份文件/.test(R0('$("#autobak-status").innerHTML')));
+    ok('没开时 maybeAutoBak 是空转', (R0('maybeAutoBak("{}")'), true));
+
+    // --- 完整开启流程：选文件 → 立刻写一份 → 状态落档 ---
+    const h = fakeHandle();
+    const R = boot({ extraGlobals: { showSaveFilePicker: async () => h, indexedDB: fakeIDB() } });
+    eq('有 picker 时支持', R('autoBakSupported()'), true);
+    await R('autoBakOpen()');
+    eq('开启后开关落档', R('S.autoBak.on'), true);
+    eq('记住文件名', R('S.autoBak.name'), h.name);
+    eq('开启时立刻写第一份', h.writes.length, 1);
+    const w0 = JSON.parse(h.writes[0]);
+    ok('写的是完整存档（含 banks）', Array.isArray(w0.banks) && w0.banks.length > 0);
+    eq('记录写入时题数', R('S.autoBak.qs'), R('countQs(S)'));
+    ok('状态持久化到 localStorage', R('JSON.parse(localStorage.getItem("shuati_duck_v1")).autoBak.on') === true);
+    R('renderAutoBak()');
+    ok('状态行显示文件名', R('$("#autobak-status").innerHTML').indexOf(h.name) >= 0);
+
+    // --- save() 挂钩：改动后自动写（节流外的） ---
+    R('autoBakLastAt = 0');
+    R('save()');
+    await tick();
+    eq('save 后自动补写一份', h.writes.length, 2);
+    R('autoBakLastAt = 0; save(); save();');
+    await tick();
+    eq('节流窗口内连存两次只写一份', h.writes.length, 3);
+
+    // --- 写入失败（权限没了）：计数 + 标记需重新授权，不炸 ---
+    const h2 = fakeHandle({ denied: true });
+    const R2 = boot({ extraGlobals: { showSaveFilePicker: async () => h2, indexedDB: fakeIDB() } });
+    await R2('autoBakOpen()');
+    await tick();                      // 等 save() 里可能排队的写入落定
+    eq('权限没了写不进去', h2.writes.length, 0);
+    eq('失败计数 +1（失败后退避，不会连击）', R2('autoBakFail'), 1);
+    eq('权限标记为待重新授权', R2('autoBakPerm'), 'prompt');
+    R2('renderAutoBak()');
+    ok('状态行提示重新授权', /重新授权/.test(R2('$("#autobak-status").innerHTML')));
+
+    // --- 重新授权成功后恢复写入 ---
+    h2.perm = 'granted'; h2.denied = false;
+    await R2('autoBakReauth()');
+    await tick();
+    eq('重新授权后补写成功', h2.writes.length, 1);
+    eq('失败计数清零', R2('autoBakFail'), 0);
+
+    // --- 关闭：句柄清掉、状态复位、用户文件不动 ---
+    await R('autoBakClose()');
+    eq('关闭后开关复位', R('S.autoBak.on'), false);
+    eq('关闭后句柄释放', R('autoBakHandle'), null);
+    R('autoBakLastAt = 0; save();');
+    await tick();
+    eq('关闭后不再写文件', h.writes.length, 3);
+
+    // --- 重启恢复：句柄存 IndexedDB，重新打开还连着同一个文件 ---
+    const idb = fakeIDB();
+    const h3 = fakeHandle();
+    const R3 = boot({ extraGlobals: { showSaveFilePicker: async () => h3, indexedDB: idb } });
+    await R3('autoBakOpen()');
+    const n3 = h3.writes.length;
+    // 模拟重开：同一份 IndexedDB，存档里 autoBak.on=true
+    const R4 = boot({
+      storage: { [LS_KEY]: JSON.stringify({ banks: [{ id: 'b1', name: '四级', cat: '', created: 0, questions: [
+        { id: 'q1', type: 'single', stem: '题', options: ['A', 'B'], answer: 'B' }] }],
+        activeBank: 'b1', ai: {}, log: {}, theme: 'light', sources: [],
+        autoBak: { on: true, at: 1, qs: 1, name: h3.name } }) },
+      extraGlobals: { showSaveFilePicker: async () => h3, indexedDB: idb }
+    });
+    await R4('autoBakResume()');
+    await tick();
+    eq('重开后恢复自动写入', h3.writes.length, n3 + 1);
+    R4('renderAutoBak()');
+    ok('重开后状态行仍显示文件名', R4('$("#autobak-status").innerHTML').indexOf(h3.name) >= 0);
+
+    // --- 权限处于 prompt：不写、提示重新授权 ---
+    const h5 = fakeHandle({ perm: 'prompt' });
+    const idb5 = fakeIDB();
+    const R5a = boot({ extraGlobals: { showSaveFilePicker: async () => h5, indexedDB: idb5 } });
+    await R5a('autoBakOpen()');          // 先把句柄存进 idb5（开启时写了 1 份）
+    const n5 = h5.writes.length;
+    const R5 = boot({
+      storage: { [LS_KEY]: JSON.stringify({ banks: [], activeBank: null, ai: {}, log: {}, theme: 'light', sources: [], autoBak: { on: true, at: 0, qs: 0, name: 'x.json' } }) },
+      extraGlobals: { showSaveFilePicker: async () => h5, indexedDB: idb5 }
+    });
+    await R5('autoBakResume()');
+    await tick();
+    eq('权限没过就不写', h5.writes.length, n5);
+    R5('renderAutoBak()');
+    ok('提示需要重新授权', /重新授权/.test(R5('$("#autobak-status").innerHTML')));
+
+    // --- IndexedDB 不可用 → 内存兜底（本次会话照样能写） ---
+    const h6 = fakeHandle();
+    const R6 = boot({ extraGlobals: { showSaveFilePicker: async () => h6 } });
+    await R6('autoBakOpen()');
+    const n6 = h6.writes.length;
+    R6('autoBakHandle = null');           // 模拟会话内句柄丢失
+    await R6('autoBakResume()');
+    eq('内存兜底找回句柄', h6.writes.length, n6 + 1);
+    eq('没有 IndexedDB 时如实报告没能记住', await R6('autoBakStore.set(autoBakHandle)'), false);
+
+    // --- 句柄彻底丢了（IndexedDB 被清/换浏览器）：不静默装作在写，给一键修复 ---
+    const R7 = boot({
+      storage: { [LS_KEY]: JSON.stringify({ banks: [], activeBank: null, ai: {}, log: {}, theme: 'light', sources: [], autoBak: { on: true, at: 0, qs: 0, name: 'old.json' } }) },
+      extraGlobals: { showSaveFilePicker: async () => fakeHandle(), indexedDB: fakeIDB() }
+    });
+    await R7('autoBakResume()');
+    eq('句柄丢了标记待重新授权', R7('autoBakPerm'), 'prompt');
+    eq('句柄丢了保留开启状态（等用户点恢复）', R7('S.autoBak.on'), true);
+    R7('renderAutoBak()');
+    ok('句柄丢了提示重新授权', /重新授权/.test(R7('$("#autobak-status").innerHTML')));
+
+    // --- 有 IndexedDB 时 set() 报告成功（跨会话留住句柄） ---
+    eq('句柄成功存进 IndexedDB', await R('autoBakStore.set({ name: "x.json" })'), true);
+
+    // --- pagehide 兜底监听已注册 ---
+    ok('注册了关页前补写监听', R('document._listeners.pagehide && document._listeners.pagehide.length >= 1'));
+  }
+
   report();
 })();
