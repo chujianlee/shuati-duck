@@ -1089,7 +1089,8 @@ let S = {
   apiSetupSeen: false,  // AI 配置引导是否已弹过（只弹一次，别反复打扰）
   examName: '',         // 考试名称（如 英语四级）——考前计划用
   examDate: '',         // 考试日期 YYYY-MM-DD——考前计划用
-  autoBak: { on: false, at: 0, qs: 0, name: '' }  // 自动备份到本地文件的状态（句柄另存 IndexedDB）
+  autoBak: { on: false, at: 0, qs: 0, name: '' },  // 自动备份到本地文件的状态（句柄另存 IndexedDB）
+  autoBakTipSeen: false  // 「给题库上份保险」的一次性引导是否已弹过
 };
 
 /* ---------- 数据保险箱（纯函数为主，便于单测） ---------- */
@@ -1363,6 +1364,8 @@ function load() {
     S.touchTipSeen = !!d.touchTipSeen;
     // 不恢复的话，每次刷新都会重新弹 AI 配置引导（用户抱怨过「保存完还让我再创一次」）
     S.apiSetupSeen = !!d.apiSetupSeen;
+    // 自动备份引导只弹一次（不搬这行，点过「暂不」刷新后又会弹）
+    S.autoBakTipSeen = !!d.autoBakTipSeen;
     // 考前计划：考试名称与日期（缺省就是没设，相关 UI 会引导去设置）
     if (typeof d.examName === 'string') S.examName = d.examName;
     if (typeof d.examDate === 'string') S.examDate = d.examDate;
@@ -4763,6 +4766,46 @@ function showApiSetup() {
     }, '保存');
 }
 $('#btn-reconfig').onclick = showApiSetup;
+
+/* 「给题库上份保险」一次性引导：浏览器只允许「本人点一次」授权写文件，
+   所以防丢全自动的最后一公里就是这首次引导——弹一次，点一下，之后永远不用管。 */
+function shouldShowAutoBakTip() {
+  if (!STORAGE_OK) return false;          // 预览窗口存不住，弹了也白弹
+  if (!autoBakSupported()) return false;  // Safari/Firefox/手机：设了也开不了，别弹
+  if (autoBakOn()) return false;          // 已经开了还弹什么
+  if (S.autoBakTipSeen) return false;     // 引导过（或明确推过）就不再打扰
+  // 有别的弹窗占着（首次的 AI 配置引导 / 用户自己开的）：不覆盖它，
+  // 也不烧掉这唯一一次机会——下次打开再引导（AI 引导弹出即记 seen，不会再来）
+  try { if ($('#modal-root').innerHTML) return false; } catch (e) {}
+  return true;
+}
+function showAutoBakTip() {
+  // 弹出即记：点开启、点暂不、直接 ✕，三条路都只弹这一次
+  S.autoBakTipSeen = true;
+  save();
+  modal('🔒 给题库上份保险（30 秒，之后全自动）',
+    '<p style="font-size:13px;line-height:1.85;color:var(--text-2);margin-bottom:12px">' +
+      '你的题存在浏览器里——<b>清缓存、换浏览器、换电脑，数据就没了</b>。' +
+      '开启自动备份后，这些都不会再发生：</p>' +
+      '<ul style="font-size:13px;line-height:1.9;color:var(--text-2);margin:0 0 12px;padding-left:20px">' +
+      '<li>选一个文件放桌面，之后<b>每次保存都自动写一份完整备份</b>，全程无感</li>' +
+      '<li>刷新、重启浏览器后自动连上同一个文件，打开还会补写最新数据</li>' +
+      '<li>真出了事，拿这个文件点「⬆ 导入备份」，题目全部回来</li></ul>' +
+      '<p class="muted" style="font-size:11.5px;line-height:1.7;margin:0">' +
+      '浏览器规矩：第一次要你亲手选一下文件（之后全自动）。' +
+      '随时可以在 设置 → 数据管理 里关掉。</p>',
+    () => {
+      // 「一键开启」：走标准开启流程（文件选择器必须有用户手势，这里正是点击）
+      autoBakOpen().then(() => { try { $('#modal-root').innerHTML = ''; } catch (e) {} });
+      return false;   // 先别关弹窗，等选完文件再关
+    }, '🔒 一键开启');
+  // modal() 的「取消 / ✕」默认不记状态，这里给它们包一层：点了就算引导过
+  try {
+    $$('#modal-root [data-close]').forEach(b => {
+      b.onclick = () => { S.autoBakTipSeen = true; save(); $('#modal-root').innerHTML = ''; };
+    });
+  } catch (e) {}
+}
 $('#s-preset').onchange = e => {
   const p = PRESETS[e.target.value];
   if (p) { $('#s-endpoint').value = p.endpoint; $('#s-model').value = p.model; }
@@ -4952,6 +4995,9 @@ if (shouldShowApiSetup()) showApiSetup();
 try { setTimeout(() => { autoSync(); }, 2000); } catch (e) {}
 // 恢复自动备份的文件连接（必须晚于上面的 load()：这时才知道 autoBak.on；失败静默）
 try { setTimeout(() => { autoBakResume(); }, 1500); } catch (e) {}
+// 没开过自动备份就引导一次（一次性）：防丢的「最后一公里」只能由用户点一下，
+// 这里负责让这一次点击发生——之后每次保存自动备份，再不用管
+try { setTimeout(() => { if (shouldShowAutoBakTip()) showAutoBakTip(); }, 2500); } catch (e) {}
 </script>
 </body>
 </html>

@@ -2097,6 +2097,46 @@ group('自动备份到文件（数据不丢）');
     // --- 有 IndexedDB 时 set() 报告成功（跨会话留住句柄） ---
     eq('句柄成功存进 IndexedDB', await R('autoBakStore.set({ name: "x.json" })'), true);
 
+    // --- 「给题库上份保险」一次性引导：浏览器只允许本人点一次授权写文件，
+    //    首次引导负责让这一次点击发生，之后全自动 ---
+    const h8 = fakeHandle();
+    const R8 = boot({ extraGlobals: { showSaveFilePicker: async () => h8, indexedDB: fakeIDB() } });
+    // 启动时 AI 配置引导会先占住弹窗（无 Key 新用户的常态）：保险引导不覆盖它
+    eq('AI 引导占着弹窗时不引导', R8('shouldShowAutoBakTip()'), false);
+    R8('$("#modal-root").innerHTML = ""');   // 用户关掉 AI 引导
+    eq('条件齐全时应引导', R8('shouldShowAutoBakTip()'), true);
+    await R8('showAutoBakTip()');
+    ok('引导弹窗出现', R8('$("#modal-root").innerHTML').indexOf('给题库上份保险') >= 0);
+    eq('弹出即记 seen（暂不/✕ 都不再弹）', R8('S.autoBakTipSeen'), true);
+    eq('再不该弹', R8('shouldShowAutoBakTip()'), false);
+    // 点「一键开启」→ 走标准开启流程（modal 的 data-ok 按钮）。
+    // 开启链是异步的（选文件 → 句柄存 IDB → 立刻写一份），轮询等它真正走完，
+    // 不用固定 tick 时长——事件循环被前文 650 项测试拖慢时 10ms 可能不够。
+    await R8('$("#modal-root").querySelector("[data-ok]").onclick()');
+    for (let i = 0; i < 100 && h8.writes.length === 0; i++) await tick();
+    eq('一键开启后开关落档', R8('S.autoBak.on'), true);
+    eq('开启后弹窗自动关掉', R8('$("#modal-root").innerHTML'), '');
+    eq('开启时立刻写一份', h8.writes.length, 1);
+    // 三种情况都不再引导
+    const R8b = boot({ extraGlobals: { showSaveFilePicker: async () => fakeHandle() } });
+    await R8b('autoBakOpen()');
+    eq('开了就不再引导', R8b('shouldShowAutoBakTip()'), false);
+    const R8c = boot({
+      storage: { [LS_KEY]: JSON.stringify({ banks: [], activeBank: null, ai: {}, log: {}, theme: 'light', sources: [], autoBakTipSeen: true }) },
+      extraGlobals: { showSaveFilePicker: async () => fakeHandle() }
+    });
+    eq('引导过就不再弹', R8c('shouldShowAutoBakTip()'), false);
+    const R8d = boot({});
+    eq('浏览器不支持时不弹', R8d('shouldShowAutoBakTip()'), false);
+    // 有别的弹窗占着（用户自己开的）：不覆盖、也不烧掉机会
+    const R8e = boot({
+      storage: { [LS_KEY]: JSON.stringify({ banks: [], activeBank: null, ai: { key: 'sk-x' }, log: {}, theme: 'light', sources: [], apiSetupSeen: true }) },
+      extraGlobals: { showSaveFilePicker: async () => fakeHandle() }
+    });
+    R8e('$("#modal-root").innerHTML = "<div>别的弹窗</div>"');
+    eq('有别的弹窗在场时不引导', R8e('shouldShowAutoBakTip()'), false);
+    eq('弹窗关掉后又该引导了', (R8e('$("#modal-root").innerHTML = ""'), R8e('shouldShowAutoBakTip()')), true);
+
     // --- pagehide 兜底监听已注册 ---
     ok('注册了关页前补写监听', R('document._listeners.pagehide && document._listeners.pagehide.length >= 1'));
   }
