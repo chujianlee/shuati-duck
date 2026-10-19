@@ -3996,6 +3996,31 @@ function openImportModal(pack, fname) {
    单个文件 → 原有弹窗（可新建可合并）；多个文件 → 批量导入，每个文件一个题库
    （题库名优先用文件里写的 name，否则用文件名；拖进文件夹时一级子目录当分类），
    按题干去重：既对现有题库去重，也对本批前面文件刚入库的题去重。 */
+/* 批量导入一整套「按章节组织」的题库时，问一次课程名当一级分类。
+   返回 Promise<string>；用户取消/留空则返回 ''（此时回退成章节各自成分类）。 */
+function askCourseName() {
+  return new Promise(resolve => {
+    let done = false;
+    const fin = v => { if (!done) { done = true; resolve(v || ''); } };
+    try {
+      modal('这门课叫什么？',
+        '<p style="color:var(--text-2);margin-bottom:10px">这些题目是按「第N章 ××」分好章节的。' +
+        '填一个课程名作为一级分类，章节都挂在它下面；留空则每个章节各自成一个分类。</p>' +
+        '<input id="course-in" class="inp" style="width:100%" placeholder="如：数字图像处理" />',
+        () => { const el = $('#course-in'); fin(el ? String(el.value || '').trim() : ''); }, '确定');
+      const el = $('#course-in');
+      if (el) {
+        el.focus();
+        el.onkeydown = e => { if (e.key === 'Enter') { const b = $('[data-ok]', $('#modal-root')); if (b) b.click(); } };
+      }
+      const root = $('#modal-root');
+      $$('[data-close]', root).forEach(b => {
+        const prev = b.onclick;
+        b.onclick = () => { fin(''); if (typeof prev === 'function') prev(); };
+      });
+    } catch (e) { fin(''); }
+  });
+}
 async function importBankFiles(items) {
   if (!items || !items.length) return 0;
   if (items.length === 1) {
@@ -4009,10 +4034,24 @@ async function importBankFiles(items) {
   }
   let okN = 0, addN = 0, skipN = 0;
   const names = [];
+  // 先整批预读：要判断这批文件是不是「按章节组织的课程题库」
+  const packs = [];
   for (const it of items) {
-    let pack;
+    let pack = null;
     try { pack = parseBankFile(it.file.name, await it.file.text()); }
-    catch (err) { toast('解析失败：' + it.file.name + '（' + err.message + '）', 'long'); continue; }
+    catch (err) { toast('解析失败：' + it.file.name + '（' + err.message + '）', 'long'); }
+    packs.push({ it: it, pack: pack });
+  }
+  // 走「📥 导入题库」按钮多选文件时拿不到文件夹名（group 为空），
+  // 章节库会各自当一级分类（下拉里冒出十几个「第N章」）。这里问一次课程名，
+  // 让所有章节挂到同一个课程下面。拖整个文件夹进来有 group，就不用问。
+  let course = '';
+  const needCourse = !items.some(x => x.group) &&
+    packs.some(p => p.pack && p.pack.questions.some(q => q._cat));
+  if (needCourse) course = await askCourseName();
+  for (const rec of packs) {
+    const it = rec.it, pack = rec.pack;
+    if (!pack) continue;
     if (!pack.questions.length) { toast('没解析出题目：' + it.file.name, 'long'); continue; }
     // allQ() 实时取：上一个文件刚 push 进 S.banks 的题也参与查重
     const r = dedupByStem(pack.questions, allQ());
@@ -4021,11 +4060,12 @@ async function importBankFiles(items) {
     // 题目自带章节标签（_cat，如「第1章 绪论」）→ 按章节拆成独立题库，
     // 而不是把整份文件塞进一个以文件命名的题库、再套上文件夹名当分类
     // （否则会出现「数字图像处理 包含 01-绪论」这种没意义的一级归类）。
+    const grp = it.group || course;
     if (r.add.some(q => q._cat)) {
       const buckets = new Map();
       r.add.forEach(q => {
         const c = q._cat;
-        if (!buckets.has(c)) buckets.set(c, ensureChapterBank(c, it.group));
+        if (!buckets.has(c)) buckets.set(c, ensureChapterBank(c, grp));
         buckets.get(c).questions.push(q);
       });
       buckets.forEach(o => o.questions.forEach(q => delete q._cat));
@@ -4033,7 +4073,7 @@ async function importBankFiles(items) {
       continue;
     }
     const bankName = pack.name || String(it.file.name).replace(/\.(json|csv)$/i, '');
-    const nbk = makeBank(bankName, [], pack.cat || it.group || '');
+    const nbk = makeBank(bankName, [], pack.cat || grp || '');
     nbk.questions.push(...r.add);
     S.banks.push(nbk);
     okN++; addN += r.add.length; names.push(bankName);
