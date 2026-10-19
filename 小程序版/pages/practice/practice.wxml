@@ -1,0 +1,104 @@
+<view class="wrap">
+  <!-- 未开始：选范围 -->
+  <block wx:if="{{stage === 'setup'}}">
+    <view class="card" wx:if="{{resume}}">
+      <view class="h">⏯ 上次没刷完</view>
+      <view class="sub">第 {{resume.idx + 1}} / {{resume.ids.length}} 题，已答对 {{resume.okN}} 题</view>
+      <view class="row" style="margin-top:20rpx">
+        <view class="btn sm" bindtap="resumeGo">继续刷</view>
+        <view class="btn sm gray" bindtap="resumeDrop">放弃</view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="h">🎯 开始练习</view>
+      <view class="sub" style="margin-bottom:16rpx">刷哪个范围</view>
+      <picker mode="selector" range="{{scopes}}" range-key="label" value="{{scopeIdx}}" bindchange="onScope">
+        <view class="opt"><text>{{scopes[scopeIdx].label}}</text><text style="margin-left:auto;color:#9298b3">▾</text></view>
+      </picker>
+      <view class="sub" style="margin:20rpx 0 16rpx">怎么刷</view>
+      <picker mode="selector" range="{{modes}}" value="{{modeIdx}}" bindchange="onMode">
+        <view class="opt"><text>{{modes[modeIdx]}}</text><text style="margin-left:auto;color:#9298b3">▾</text></view>
+      </picker>
+      <view class="sub" style="margin:20rpx 0 16rpx">题量</view>
+      <picker mode="selector" range="{{limits}}" value="{{limitIdx}}" bindchange="onLimit">
+        <view class="opt"><text>{{limits[limitIdx]}}</text><text style="margin-left:auto;color:#9298b3">▾</text></view>
+      </picker>
+      <view class="btn" style="margin-top:28rpx" bindtap="start">开始刷题</view>
+    </view>
+
+    <view class="card" wx:if="{{!hasQ}}">
+      <view class="empty"><view class="big">🦆</view><view>还没有题目</view>
+        <view class="sub">去「题库」页，从微信聊天记录里导入 JSON</view></view>
+    </view>
+  </block>
+
+  <!-- 答题中 -->
+  <block wx:if="{{stage === 'doing'}}">
+    <view class="card tight">
+      <view class="between">
+        <text class="muted">第 {{idx + 1}} / {{total}} 题</text>
+        <text class="muted">✅ {{okN}}　❌ {{noN}}</text>
+      </view>
+      <view class="bar" style="margin-top:12rpx"><view style="width:{{(idx) * 100 / total}}%"></view></view>
+    </view>
+
+    <view class="card">
+      <view style="margin-bottom:16rpx">
+        <text class="tag">{{cur.type === 'judge' ? '判断' : cur.type === 'blank' ? '填空' : cur.type === 'essay' ? '简答' : cur.type === 'multiple' ? '多选' : '单选'}}</text>
+        <text class="tag gray" wx:for="{{cur.tags}}" wx:key="*this">{{item}}</text>
+      </view>
+      <view class="qstem">{{cur.stem}}</view>
+
+      <!-- 选择 / 判断 -->
+      <block wx:if="{{cur.type === 'single' || cur.type === 'multiple' || cur.type === 'judge'}}">
+        <view wx:for="{{opts}}" wx:key="k"
+              class="opt {{picked === item.k || (picked && picked.indexOf && picked.indexOf(item.k) >= 0) ? 'on' : ''}} {{answered && (item.k === cur.answer || (cur.answer.indexOf && cur.answer.indexOf(item.k) >= 0)) ? 'right' : ''}} {{answered && !(item.k === cur.answer || (cur.answer.indexOf && cur.answer.indexOf(item.k) >= 0)) && (picked === item.k || (picked && picked.indexOf && picked.indexOf(item.k) >= 0)) ? 'wrong' : ''}}"
+              data-k="{{item.k}}" bindtap="pick">
+          <text class="k">{{item.k}}.</text><text>{{item.text}}</text>
+        </view>
+      </block>
+
+      <!-- 填空 -->
+      <block wx:if="{{cur.type === 'blank'}}">
+        <input wx:for="{{blankCount}}" wx:key="*this" class="blank-in"
+               data-i="{{index}}" value="{{inputs[index]}}" placeholder="第 {{index + 1}} 空"
+               bindinput="onInput" disabled="{{answered}}" />
+      </block>
+
+      <!-- 简答：先自己写，再看参考答案自评 -->
+      <block wx:if="{{cur.type === 'essay'}}">
+        <textarea class="blank-in" style="height:200rpx" placeholder="先写一遍答案，再对照参考答案自评"
+                  disabled="{{answered}}"></textarea>
+      </block>
+
+      <view wx:if="{{resultText}}" class="exp"><text style="font-weight:700">{{resultText}}</text></view>
+      <view wx:if="{{expShown && cur.explanation}}" class="exp">解析：{{cur.explanation}}</view>
+
+      <view class="row" style="margin-top:28rpx">
+        <block wx:if="{{!answered}}">
+          <view wx:if="{{cur.type === 'essay'}}" class="btn ghost" style="flex:1" bindtap="submit">看参考答案</view>
+          <view wx:else class="btn" style="flex:1" bindtap="submit">提交答案</view>
+        </block>
+        <block wx:else>
+          <view class="btn" style="flex:1" bindtap="next">{{idx + 1 >= total ? '完成' : '下一题'}}</view>
+        </block>
+      </view>
+      <block wx:if="{{cur.type === 'essay' && expShown && !answered}}">
+        <view class="row" style="margin-top:16rpx">
+          <view class="btn sm" style="flex:1" bindtap="selfOk">✅ 会了</view>
+          <view class="btn sm gray" style="flex:1;margin-left:16rpx" bindtap="selfNo">❌ 不会</view>
+        </view>
+      </block>
+    </view>
+  </block>
+
+  <!-- 结束 -->
+  <block wx:if="{{stage === 'done'}}">
+    <view class="card">
+      <view class="empty"><view class="big">🎉</view><view class="h">这一轮刷完了</view>
+        <view class="sub">{{accText}}</view></view>
+      <view class="btn" bindtap="backSetup">再来一轮</view>
+    </view>
+  </block>
+</view>

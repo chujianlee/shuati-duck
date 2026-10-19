@@ -1,0 +1,51 @@
+<view class="wrap">
+  <view class="card tight">
+    <view class="between">
+      <text>共 {{bankN}} 个题库 · {{total}} 题</text>
+      <text class="btn sm" bindtap="chooseImport">📥 导入题库</text>
+    </view>
+  </view>
+
+  <view wx:if="{{!bankN}}" class="card">
+    <view class="empty">
+      <view class="big">🦆</view>
+      <view>还没有题库</view>
+      <view class="sub" style="margin-top:8rpx">点上面「导入题库」，直接从微信聊天记录里选 JSON 文件</view>
+      <view class="sub">电脑上刷题鸭导出的备份、或分章节的题库 JSON 都能用</view>
+    </view>
+  </view>
+
+  <!-- 课程分组（可折叠） -->
+  <view wx:for="{{groups}}" wx:key="cat" class="card tight" style="margin-bottom:16rpx">
+    <view class="between" data-cat="{{item.cat}}" bindtap="toggle">
+      <text style="font-weight:700">📁 {{item.cat}}</text>
+      <text class="muted">{{item.n}} 题　{{open[item.cat] ? '▾' : '▸'}}</text>
+    </view>
+    <view wx:if="{{open[item.cat]}}" style="margin-top:16rpx">
+      <view wx:for="{{item.banks}}" wx:for-item="b" wx:key="id"
+            style="padding:16rpx 0 16rpx 24rpx;border-top:2rpx solid #f2f3f8">
+        <view class="between">
+          <view style="flex:1" data-id="{{b.id}}" bindtap="gotoPractice">
+            <text>{{b.name}}</text>
+            <view class="muted">{{b.n}} 题 · 已练 {{b.seen}} 次 · 正确率 {{b.acc}}%</view>
+          </view>
+          <text class="tag gray" data-id="{{b.id}}" catchtap="delBank">删除</text>
+        </view>
+      </view>
+      <view class="btn sm ghost" style="margin-top:12rpx" data-cat="{{item.cat}}" bindtap="gotoCat">整类刷（{{item.n}} 题）</view>
+    </view>
+  </view>
+
+  <!-- 单库成组的，直接摊平 -->
+  <view wx:if="{{flat.length}}" class="card tight">
+    <view wx:for="{{flat}}" wx:for-item="b" wx:key="id" style="padding:16rpx 0;border-top:2rpx solid #f2f3f8">
+      <view class="between">
+        <view style="flex:1" data-id="{{b.id}}" bindtap="gotoPractice">
+          <text>{{b.name}}</text>
+          <view class="muted">{{b.n}} 题 · 已练 {{b.seen}} 次 · 正确率 {{b.acc}}%</view>
+        </view>
+        <text class="tag gray" data-id="{{b.id}}" catchtap="delBank">删除</text>
+      </view>
+    </view>
+  </view>
+</view>

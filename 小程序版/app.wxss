@@ -1,0 +1,68 @@
+/* 全局样式：沿用网页版配色（--brand #6c5ce7 那套），用 rpx 适配手机 */
+page {
+  background: #f4f5fb;
+  color: #1b1d2e;
+  font-size: 28rpx;
+  line-height: 1.6;
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.wrap { padding: 24rpx 24rpx 40rpx; }
+.card {
+  background: #fff;
+  border-radius: 24rpx;
+  padding: 28rpx;
+  margin-bottom: 24rpx;
+  box-shadow: 0 4rpx 20rpx rgba(28, 30, 60, .06);
+}
+.card.tight { padding: 20rpx 24rpx; }
+.h { font-size: 32rpx; font-weight: 700; margin-bottom: 12rpx; }
+.sub { color: #5a5f80; font-size: 26rpx; }
+.muted { color: #9298b3; font-size: 24rpx; }
+.row { display: flex; align-items: center; }
+.between { display: flex; align-items: center; justify-content: space-between; }
+.gap8 > * + * { margin-left: 16rpx; }
+.grid2 { display: flex; flex-wrap: wrap; }
+.grid2 > view { width: 50%; }
+
+/* 按钮 */
+.btn {
+  background: #6c5ce7; color: #fff; border-radius: 16rpx;
+  padding: 20rpx 28rpx; text-align: center; font-size: 30rpx; font-weight: 600;
+}
+.btn.ghost { background: #fff; color: #6c5ce7; border: 2rpx solid #d9d5ff; }
+.btn.gray { background: #f2f3f8; color: #5a5f80; }
+.btn.danger { background: #e17055; }
+.btn.sm { padding: 12rpx 20rpx; font-size: 26rpx; border-radius: 12rpx; }
+.btn:active { opacity: .85; }
+
+/* 徽标 */
+.tag {
+  display: inline-block; padding: 4rpx 14rpx; border-radius: 99rpx;
+  background: #efedff; color: #6c5ce7; font-size: 22rpx; margin-right: 10rpx;
+}
+.tag.gray { background: #f2f3f8; color: #9298b3; }
+.tag.ok { background: #e6f9f4; color: #00b894; }
+.tag.err { background: #fdece8; color: #e17055; }
+
+/* 题目卡 */
+.qstem { font-size: 32rpx; line-height: 1.7; margin-bottom: 24rpx; font-weight: 600; }
+.opt {
+  border: 2rpx solid #e9ebf3; border-radius: 16rpx; padding: 22rpx 24rpx;
+  margin-bottom: 16rpx; display: flex; align-items: flex-start; background: #fff;
+}
+.opt .k { font-weight: 700; margin-right: 16rpx; color: #6c5ce7; }
+.opt.on { border-color: #6c5ce7; background: #efedff; }
+.opt.right { border-color: #00b894; background: #e6f9f4; }
+.opt.wrong { border-color: #e17055; background: #fdece8; }
+.blank-in {
+  border: 2rpx solid #e9ebf3; border-radius: 16rpx; padding: 20rpx 24rpx;
+  margin-bottom: 16rpx; background: #fff; width: 100%; font-size: 30rpx;
+}
+.exp {
+  background: #fafbff; border-left: 8rpx solid #6c5ce7; border-radius: 12rpx;
+  padding: 20rpx 24rpx; margin-top: 20rpx; font-size: 27rpx; color: #5a5f80;
+}
+.bar { height: 12rpx; background: #eef0f7; border-radius: 99rpx; overflow: hidden; }
+.bar > view { height: 100%; background: linear-gradient(135deg, #6c5ce7, #a29bfe); border-radius: 99rpx; }
+.empty { text-align: center; padding: 80rpx 40rpx; color: #9298b3; }
+.empty .big { font-size: 90rpx; margin-bottom: 20rpx; }

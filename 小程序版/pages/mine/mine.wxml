@@ -1,0 +1,40 @@
+<view class="wrap">
+  <view class="card tight">
+    <view class="between">
+      <view>
+        <view style="font-size:32rpx;font-weight:700">🦆 刷题鸭</view>
+        <view class="muted">{{bankN}} 个题库 · {{total}} 题 · {{today}}</view>
+      </view>
+    </view>
+    <view style="margin-top:20rpx">
+      <view class="between"><text class="muted">本地存储</text><text class="muted">{{usedKB}} KB / {{limitKB}} KB</text></view>
+      <view class="bar" style="margin-top:8rpx"><view style="width:{{pct}}%"></view></view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="h">📤 导出到电脑</view>
+    <view class="sub">生成 JSON 文件，直接转发给「文件传输助手」，电脑上收到后拖进网页版刷题鸭即可。AI 出题、PDF 解析这些还是回网页版做。</view>
+    <view class="btn" style="margin-top:20rpx" bindtap="doExport">导出备份文件</view>
+  </view>
+
+  <view class="card">
+    <view class="h">📥 导入题库</view>
+    <view class="sub">从微信聊天记录里选 JSON：网页版导出的备份、或分章节的题库文件都行。</view>
+    <view class="btn ghost" style="margin-top:20rpx" bindtap="doImport">从聊天记录导入</view>
+  </view>
+
+  <view class="card">
+    <view class="h">🔗 网页版地址</view>
+    <view class="sub">刷题鸭网页版（能 AI 出题、解析 PDF/PPT）：</view>
+    <view class="sub" style="color:#6c5ce7">https://shuati-duck.app.workbuddy.host/</view>
+    <view class="btn sm gray" style="margin-top:16rpx" bindtap="copyTip">复制网址</view>
+  </view>
+
+  <view class="card">
+    <view class="h">⚠️ 危险操作</view>
+    <view class="btn danger" style="margin-top:16rpx" bindtap="clearAll">清空所有数据</view>
+  </view>
+
+  <view class="sub" style="text-align:center;margin-top:20rpx">小程序版只做刷题 / 错题 / 统计<br/>出题和资料解析请在网页版完成</view>
+</view>

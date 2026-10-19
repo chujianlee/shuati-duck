@@ -1,0 +1,19 @@
+{
+  "description": "刷题鸭 · 小程序版（精简客户端）",
+  "packOptions": { "ignore": [], "include": [] },
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "packNpmManually": false,
+    "packNpmRelationList": []
+  },
+  "compileType": "miniprogram",
+  "libVersion": "3.0.0",
+  "appid": "touristappid",
+  "projectname": "shuati-duck",
+  "isGameTourist": false,
+  "condition": {}
+}

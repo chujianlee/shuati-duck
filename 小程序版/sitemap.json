@@ -1,0 +1,4 @@
+{
+  "desc": "刷题鸭所有页面均不参与索引",
+  "rules": [{ "action": "disallow", "page": "*" }]
+}

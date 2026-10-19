@@ -1,0 +1,47 @@
+<view class="wrap">
+  <view wx:if="{{!ov || !ov.total}}" class="card">
+    <view class="empty"><view class="big">📊</view><view>还没有数据</view>
+      <view class="sub">导入题库、刷几题就有统计了</view></view>
+  </view>
+
+  <block wx:if="{{ov.total}}">
+    <view class="card">
+      <view class="h">总览</view>
+      <view class="grid2">
+        <view style="padding:16rpx 0"><view class="muted">题库</view><view style="font-size:40rpx;font-weight:700">{{ov.banks}}</view></view>
+        <view style="padding:16rpx 0"><view class="muted">题目总数</view><view style="font-size:40rpx;font-weight:700">{{ov.total}}</view></view>
+        <view style="padding:16rpx 0"><view class="muted">已练题次</view><view style="font-size:40rpx;font-weight:700">{{ov.seen}}</view></view>
+        <view style="padding:16rpx 0"><view class="muted">总正确率</view><view style="font-size:40rpx;font-weight:700">{{ov.acc}}%</view></view>
+        <view style="padding:16rpx 0"><view class="muted">今日刷题</view><view style="font-size:40rpx;font-weight:700">{{ov.todayN}}</view></view>
+        <view style="padding:16rpx 0"><view class="muted">今日正确</view><view style="font-size:40rpx;font-weight:700">{{ov.todayOk}}</view></view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="h">今日待办</view>
+      <view class="row" style="margin-top:8rpx">
+        <text class="tag err">到期错题 {{ov.dueWrong}}</text>
+        <text class="tag ok">到期复习 {{ov.dueRev}}</text>
+      </view>
+      <view class="sub" style="margin-top:12rpx">这两个数字归零，今天的复习就完成了</view>
+    </view>
+
+    <view class="card">
+      <view class="h">近 14 天</view>
+      <view class="row" style="align-items:flex-end;height:240rpx;margin-top:16rpx">
+        <view wx:for="{{days}}" wx:key="day" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%">
+          <view style="width:60%;height:{{item.n * 200 / maxN + 4}}rpx;background:linear-gradient(135deg,#6c5ce7,#a29bfe);border-radius:8rpx 8rpx 0 0"></view>
+          <view class="muted" style="font-size:18rpx;margin-top:6rpx">{{item.day}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="h">各题库掌握度</view>
+      <view wx:for="{{banks}}" wx:key="name" style="margin-top:18rpx">
+        <view class="between"><text>{{item.name}}</text><text class="muted">{{item.n}} 题 · {{item.seen ? item.acc + '%' : '未练'}}</text></view>
+        <view class="bar" style="margin-top:8rpx"><view style="width:{{item.acc}}%"></view></view>
+      </view>
+    </view>
+  </block>
+</view>
