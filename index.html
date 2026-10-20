@@ -175,10 +175,11 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
 .stat .vl{font-size:26px;font-weight:750;line-height:1.25;background:var(--grad);-webkit-background-clip:text;
   background-clip:text;-webkit-text-fill-color:transparent}
 .bars{display:flex;align-items:flex-end;gap:8px;height:150px;padding-top:10px}
-.bars .b{flex:1;background:var(--grad);border-radius:6px 6px 0 0;min-height:3px;position:relative;transition:.3s}
+.bars .b{background:var(--grad);border-radius:6px 6px 0 0;min-height:3px;position:relative;transition:.3s}
 .bars .lb{text-align:center;font-size:10px;color:var(--text-3);margin-top:5px}
 .dbar{display:flex;align-items:center;gap:10px;margin-bottom:9px}
-.dbar .nm{width:56px;font-size:12.5px;color:var(--text-2);flex-shrink:0}
+.dbar .nm{width:56px;font-size:12.5px;color:var(--text-2);flex-shrink:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dbar .tr{flex:1;height:9px;background:var(--surface-2);border-radius:99px;overflow:hidden}
 .dbar .tr i{display:block;height:100%;background:var(--grad);border-radius:99px}
 .dbar .vv{width:52px;text-align:right;font-size:12px;color:var(--text-3);flex-shrink:0}
@@ -925,10 +926,26 @@ const dayAdd = (d, n) => {
 };
 
 function toast(msg, type) {
+  const root = $('#toast-root');
+  // 顶部提示条（空存档引导等）可能占好几行，手机上尤其高；
+  // toast 固定 top:18 会直接叠在它上面，两层文字穿插都读不了。
+  // 每次弹之前量一下提示条的底边，把 toast 挪到它下方；条关了就回到 18px。
+  try {
+    let top = 18;
+    ['#storage-warn', '#origin-warn', '#quota-warn'].forEach(sel => {
+      const b = document.querySelector(sel);
+      if (b && typeof b.getBoundingClientRect === 'function' && b.offsetHeight) {
+        top = Math.max(top, b.getBoundingClientRect().bottom + 10);
+      }
+    });
+    root.style.top = top + 'px';
+  } catch (e) {}
   const el = document.createElement('div');
   el.className = 'toast';
   el.textContent = msg;
-  $('#toast-root').appendChild(el);
+  root.appendChild(el);
+  // 同屏最多 2 条：导入这类操作会连弹好几条，摞起来把第一屏内容全挡住
+  try { while (root.children && root.children.length > 2) root.firstChild.remove(); } catch (e) {}
   setTimeout(() => el.remove(), type === 'long' ? 5000 : 2400);
 }
 function modal(title, bodyHTML, onOk, okText) {
@@ -3824,6 +3841,25 @@ $('#btn-wipe').onclick = () => modal('清空所有数据',
 
 /* ==================== 导入他人题库（JSON / CSV 合并去重） ==================== */
 
+// 空存档启动时会塞一个「示例题库」给新手试玩。正式题库一进来它就是噪音——
+// 排在「未分类」第一位、统计里多出 8 题让数字对不上。导入成功后自动清掉：
+// 只删「没被练过、没收藏、没标记」的示例库，动过的保留（那是用户自己的数据了）。
+function dropSampleBanks() {
+  if (S.banks.length <= 1) return 0;
+  let n = 0;
+  S.banks = S.banks.filter(b => {
+    if (b.name !== '示例题库') return true;
+    const touched = (b.questions || []).some(q => (q.st && q.st.seen > 0) || q.star || q.bad);
+    if (touched) return true;
+    n++;
+    return false;
+  });
+  if (n && (!S.activeBank || !S.banks.some(b => b.id === S.activeBank))) {
+    S.activeBank = S.banks.length ? S.banks[0].id : null;
+  }
+  return n;
+}
+
 // 题干指纹：判断重复题（去所有空白 + 转小写）
 function stemKey(s) { return String(s == null ? '' : s).replace(/\s+/g, '').toLowerCase(); }
 
@@ -3985,6 +4021,7 @@ function openImportModal(pack, fname) {
       });
       S.activeBank = Array.from(buckets.values())[0].b.id;
       filters.cat = '';
+      dropSampleBanks();
       save(); refreshBankUI();
       toast('导入 ' + add.length + ' 题到：' + names.join('、') +
         (skipped ? '　· 跳过重复 ' + skipped + ' 题' : ''), 'long');
@@ -4081,6 +4118,7 @@ async function importBankFiles(items) {
   if (okN) {
     S.activeBank = S.banks[S.banks.length - 1].id;
     filters.cat = '';
+    dropSampleBanks();
     save(); refreshBankUI();
     toast('📚 导入 ' + okN + ' 个题库文件共 ' + addN + ' 题：' + names.slice(0, 3).join('、') +
       (names.length > 3 ? ' 等' : '') + (skipN ? '　· 跳过重复 ' + skipN + ' 题' : ''), 'long');
