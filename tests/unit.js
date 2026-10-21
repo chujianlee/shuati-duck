@@ -226,6 +226,19 @@ group('导入他人题库（JSON / CSV 合并去重）');
     { type: 'single', stem: 'd', options: ['1'], answer: 'A' }
   ]}));
   eq('没有章节标签时不乱加 _cat', noCat.questions[0]._cat, undefined);
+
+  /* 备份格式（{"banks":[...]}）混进题库导入：必须被认出来走恢复流程，
+     而不是掉进「没找到题目数组 → 误退回 CSV → 报 CSV 缺少 stem 列」。
+     手机上用户最容易拿到的就是这种文件（设置页导出的备份），真实踩过。 */
+  const bk = parseBankFile('英语四级_72题_备份.json', JSON.stringify({
+    banks: [{ id: 'b1', name: '英语四级', cat: '', created: 0, questions: [
+      { id: 'q1', type: 'single', stem: '备份里的题', options: ['1', '2'], answer: 'A' }] }]
+  }));
+  eq('备份格式被识别为 backup', bk.backup, true);
+  eq('备份里的 banks 原样带出', bk.data.banks.length, 1);
+  eq('备份不是普通题库（questions 为空）', bk.questions.length, 0);
+  const bom = parseBankFile('bom.json', '\uFEFF{"questions":[{"type":"single","stem":"带BOM","options":["1"],"answer":"A"}]}');
+  eq('UTF-8 BOM 不再炸 JSON 解析', bom.questions[0].stem, '带BOM');
 }
 
 /* ==================== 1f. 练习导航：上一题 / 跳转 ==================== */

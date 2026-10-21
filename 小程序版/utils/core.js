@@ -155,6 +155,8 @@ function record(q, ok, log) {
 /* ---------- 题库文件解析 ----------
    支持三种：备份包 {banks:[...]}、单题库 {questions:[...]}、分章节 {cats:[{cat,questions}]} */
 function parseBankFile(name, text) {
+  // 微信 / 部分编辑器转存的文件带 UTF-8 BOM，JSON.parse 会直接炸
+  text = String(text || '').replace(/^\uFEFF/, '').trim();
   let d;
   try { d = JSON.parse(text); }
   catch (e) { throw new Error('不是合法的 JSON'); }

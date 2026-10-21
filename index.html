@@ -2192,6 +2192,7 @@ function pickFailHint() {
 ['dragleave', 'drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
 drop.addEventListener('drop', ev => handleDrop(ev.dataTransfer));
 fileInput.onchange = e => {
+  pickArmedAt = 0; // 选到了：别再触发「没选到文件」的兜底引导
   handleFileList(Array.from(e.target.files).map(f => ({ file: f, path: f.name })));
   fileInput.value = '';
 };
@@ -3874,6 +3875,7 @@ function applyBackupObject(d) {
   return v;
 }
 $('#restore-file').onchange = async e => {
+  pickArmedAt = 0;
   const f = e.target.files[0]; if (!f) return;
   try {
     const v = applyBackupObject(JSON.parse(await f.text()));
@@ -4026,7 +4028,8 @@ function dedupByStem(qs, existing) {
 
 // 入口：文件名 + 文本 → { name, cat, questions }
 function parseBankFile(fname, text) {
-  const raw = String(text || '').trim();
+  // \uFEFF：手机上经微信 / 某些编辑器转存的文件常带 UTF-8 BOM，JSON.parse 会直接炸
+  const raw = String(text || '').replace(/^\uFEFF/, '').trim();
   if (!raw) throw new Error('文件内容为空');
   const tryCsv = () => {
     const qs = csvToQuestions(raw);
@@ -4034,16 +4037,26 @@ function parseBankFile(fname, text) {
     return { name: String(fname || '').replace(/\.(csv|txt|json)$/i, ''), cat: '', questions: qs };
   };
   if (/\.csv$/i.test(String(fname || ''))) return tryCsv();
+  let d = null;
   try {
     const s = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
-    return extractQuestions(JSON.parse(s));
+    d = JSON.parse(s);
   } catch (e) {
     return tryCsv(); // 有人把 CSV 存成 .txt / .json，退回按 CSV 解析
   }
+  // 备份格式（{"banks":[...]}，设置页导出的那种）：不是题库文件，
+  // 但用户手机上最容易拿到手的就是它。标记出来，让调用方直接走恢复流程。
+  // （之前会掉进 extractQuestions 的「没找到题目数组」→ 误退回 CSV → 报
+  //   「CSV 缺少 stem 列」，用户看着一头雾水，其实文件是好的。）
+  if (d && typeof d === 'object' && Array.isArray(d.banks)) {
+    return { backup: true, data: d, name: '', cat: '', questions: [] };
+  }
+  return extractQuestions(d);
 }
 
 $('#btn-import-bank').onclick = () => $('#import-bank-file').click();
 $('#import-bank-file').onchange = async e => {
+  pickArmedAt = 0;
   const fs = Array.from(e.target.files || []);
   e.target.value = '';
   if (!fs.length) return;
@@ -4183,31 +4196,31 @@ function openPasteBank() {
       const el = $('#paste-bank-text');
       const t = String((el && el.value) || '').trim();
       if (!t) { toast('还没粘贴内容'); return false; }
-      // ③ 整份备份：交给恢复流程，别当普通题库拆
-      let maybeBackup = null;
-      try {
-        const d = JSON.parse(t.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim());
-        if (d && Array.isArray(d.banks)) maybeBackup = d;
-      } catch (e) { /* 不是 JSON，走下面的题库解析 */ }
-      if (maybeBackup) {
-        try {
-          const v = applyBackupObject(maybeBackup);
-          go('library');
-          toast('✅ 备份已恢复：' + v.banks + ' 个题库 / ' + v.questions + ' 道题', 'long');
-        } catch (err) { toast('恢复失败：' + err.message, 'long'); }
-        return;
-      }
       let pack = null;
       try { pack = parseBankFile('粘贴的题库.json', t); }
       catch (err) {
         toast('这段内容没解析出题目：' + err.message + '。确认整段复制完整了吗？', 'long');
         return false;
       }
+      // 粘的是整份备份（{"banks":[...]}）→ 直接走恢复流程
+      if (pack.backup) { applyBackupPack(pack, '粘贴的备份'); return; }
       if (!pack.questions.length) { toast('这段内容里没有题目，检查一下是不是复制少了', 'long'); return false; }
       openImportModal(pack, '粘贴的题库');
     }, '导入这些题');
 }
 $$('.js-paste-bank').forEach(b => { b.onclick = () => openPasteBank(); });
+
+// 备份文件（{"banks":[...]}）混在题库导入里：直接按「恢复备份」落地。
+// 手机上用户分不清「题库 JSON」和「备份 JSON」，拿到哪个都得能用。
+function applyBackupPack(pack, fname) {
+  const v = applyBackupObject(pack.data);
+  filters.cat = '';
+  save(); refreshBankUI();
+  gotoLibraryAfterImport();
+  toast('✅ 这是备份文件，已按「恢复备份」处理：' + v.banks + ' 个题库 / ' +
+    v.questions + ' 道题（来自 ' + (fname || '粘贴内容') + '）', 'long');
+  return 1;
+}
 
 async function importBankFiles(items) {
   if (!items || !items.length) return 0;
@@ -4215,6 +4228,7 @@ async function importBankFiles(items) {
     const it = items[0];
     try {
       const pack = parseBankFile(it.file.name, await it.file.text());
+      if (pack.backup) return applyBackupPack(pack, it.file.name);
       if (!pack.questions.length) { toast('这个文件里没解析出题目'); return 0; }
       openImportModal(pack, it.file.name);
       return 1;
@@ -4229,6 +4243,23 @@ async function importBankFiles(items) {
     try { pack = parseBankFile(it.file.name, await it.file.text()); }
     catch (err) { toast('解析失败：' + it.file.name + '（' + err.message + '）', 'long'); }
     packs.push({ it: it, pack: pack });
+  }
+  // 多选里混了备份文件：先逐个恢复掉（备份会整体替换状态，放最后统一处理）
+  const backups = packs.filter(p => p.pack && p.pack.backup);
+  if (backups.length) {
+    packs.forEach(p => { if (p.pack && p.pack.backup) p.pack = null; });
+    let bi = 0, bq = 0;
+    backups.forEach(p => {
+      try {
+        const v = applyBackupObject(p.pack.data);
+        bi += v.banks; bq += v.questions;
+      } catch (err) { toast('恢复失败：' + p.it.file.name + '（' + err.message + '）', 'long'); }
+    });
+    if (bi) {
+      filters.cat = ''; save(); refreshBankUI(); gotoLibraryAfterImport();
+      toast('✅ 检测到 ' + backups.length + ' 个备份文件，已按「恢复备份」处理：' +
+        bi + ' 个题库 / ' + bq + ' 道题', 'long');
+    }
   }
   // 走「📥 导入题库」按钮多选文件时拿不到文件夹名（group 为空），
   // 章节库会各自当一级分类（下拉里冒出十几个「第N章」）。这里问一次课程名，
