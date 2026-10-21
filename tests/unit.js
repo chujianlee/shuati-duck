@@ -208,6 +208,24 @@ group('导入他人题库（JSON / CSV 合并去重）');
      parseBankFile('x.json', JSON.stringify({ questions: [
        { type: 'single', stem: 'z', options: ['1'], answer: 'A' }
      ]})).questions.length, 1);
+
+  /* 章节标签必须活着走出解析：AI 最常直接输出 {"questions":[{"_cat":"第1章 绪论"}]}
+     （不是 cats 包装格式）。之前 normQ 白名单重建会把 _cat 丢掉，导入时没法按章节拆库，
+     整份文件被塞进「文件名题库」、分类变「未分类」，下拉里冒出十几个「第N章」。 */
+  const flat = parseBankFile('x.json', JSON.stringify({ questions: [
+    { type: 'single', stem: 'a', options: ['1'], answer: 'A', _cat: '第1章 绪论' },
+    { type: 'single', stem: 'b', options: ['1'], answer: 'A', chapter: '第2章 增强' }
+  ]}));
+  eq('平铺 JSON 的 _cat 被保留', flat.questions[0]._cat, '第1章 绪论');
+  eq('chapter 字段也当章节标签', flat.questions[1]._cat, '第2章 增强');
+  const arr = parseBankFile('x.json', JSON.stringify([
+    { type: 'single', stem: 'c', options: ['1'], answer: 'A', _cat: '第3章 复原' }
+  ]));
+  eq('裸数组 JSON 的 _cat 也被保留', arr.questions[0]._cat, '第3章 复原');
+  const noCat = parseBankFile('x.json', JSON.stringify({ questions: [
+    { type: 'single', stem: 'd', options: ['1'], answer: 'A' }
+  ]}));
+  eq('没有章节标签时不乱加 _cat', noCat.questions[0]._cat, undefined);
 }
 
 /* ==================== 1f. 练习导航：上一题 / 跳转 ==================== */

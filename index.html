@@ -112,6 +112,12 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
   background:var(--surface-2);transition:.2s;cursor:pointer}
 .drop:hover,.drop.over{border-color:var(--brand-2);background:var(--brand-soft)}
 .drop .big{font-size:30px;margin-bottom:8px}
+/* 文件选择框：必须「看得见但摸不着」——不能用 display:none / hidden。
+   微信内置浏览器（Android X5）和部分老 WebView 对 display:none 的 input 调 .click()
+   会直接静默失败（点了没反应、也不报错），手机上表现就是「导入按钮点了没用」。
+   挪到屏幕外 + 透明 + 不挡点击，既不影响排版，又能保证各家 WebView 都认。 */
+.file-hidden{position:absolute!important;left:-9999px!important;top:0!important;
+  width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}
 /* ---------- question list ---------- */
 .qitem{border:1px solid var(--border);border-radius:var(--r-sm);padding:12px 14px;background:var(--surface-2);
   display:flex;gap:12px;align-items:flex-start;transition:.15s}
@@ -324,6 +330,8 @@ body.has-topbar{padding-top:46px}
   .lb-full{display:none}
   /* 手机上才显示的说明 */
   .mobile-only{display:inline}
+  /* 手机上才显示的一整排按钮：display:inline 会把按钮当文字排，得还原成 flex */
+  .mobile-only.row{display:flex}
   /* 今日待复习：手机上挪到导航条上方做成一条横幅，不然会被 Tab Bar 挤掉 */
   .side-foot{order:-1;padding:7px 12px;border-top:0;border-bottom:1px solid var(--border)}
   .due-card{display:flex;align-items:center;gap:8px;padding:7px 12px}
@@ -460,11 +468,18 @@ body.has-topbar{padding-top:46px}
           <div class="muted lb-full" style="font-size:12px;margin-top:4px">支持 PDF、PPTX、Word（DOCX）、TXT、Markdown · <b>题库 JSON / CSV 文件会直接进题库</b>（支持多选）· 拖文件夹会按里面的子文件夹自动分类</div>
           <div class="muted lb-mini" style="font-size:12px;margin-top:4px">支持 PDF、PPTX、Word、TXT、Markdown · 题库 JSON/CSV 直接入库（手机上一次可多选几个文件）</div>
         </div>
-        <input type="file" id="file" multiple accept=".pdf,.pptx,.docx,.txt,.md,.markdown,.json,.csv" hidden />
-        <input type="file" id="folder" multiple webkitdirectory directory hidden />
+        <input type="file" id="file" class="file-hidden" multiple
+          accept=".pdf,.pptx,.docx,.txt,.md,.markdown,.json,.csv,application/pdf,application/json,text/plain,text/csv,text/markdown" />
+        <input type="file" id="folder" class="file-hidden" multiple webkitdirectory directory />
         <div class="row nowrap-x" style="margin-top:10px">
           <button class="btn sm desk-only" id="btn-folder">📁 选择整个文件夹（按子文件夹分类）</button>
           <span class="muted desk-only" style="font-size:11.5px">每个子文件夹 = 一个分类 = 一个题库，分门刷</span>
+        </div>
+        <!-- 手机上「点这块选文件」在某些内置浏览器（微信 X5 等）里唤不出选择器，
+             给两个实打实的按钮兜底：一个照样选文件，一个直接粘贴文本（最稳）。 -->
+        <div class="row mobile-only" style="margin-top:10px;gap:8px">
+          <button class="btn sm" id="btn-pick-file">📄 选择文件</button>
+          <button class="btn sm js-paste-bank">📋 粘贴题库文本</button>
         </div>
         <div id="src-list" style="display:flex;flex-direction:column;gap:10px;margin-top:12px"></div>
       </div>
@@ -562,12 +577,14 @@ body.has-topbar{padding-top:46px}
         <div class="row nowrap-x" style="margin-top:10px">
           <span class="grp-lab">导入导出</span>
           <button class="btn sm" id="btn-import-bank">⬆ 导入题库（JSON / CSV）</button>
+          <button class="btn sm js-paste-bank" title="手机上选文件很绕，直接粘一段 JSON / CSV 最省事">📋 粘贴题库</button>
           <button class="btn sm" id="btn-export-docx">⬇ Word</button>
           <button class="btn sm" id="btn-export-quiz">⬇ 默写版 Word</button>
           <button class="btn sm" id="btn-export-json">⬇ JSON</button>
           <button class="btn sm" id="btn-export-csv">⬇ CSV</button>
         </div>
-        <input type="file" id="import-bank-file" accept=".json,.csv,.txt" multiple style="display:none" />
+        <input type="file" id="import-bank-file" class="file-hidden" multiple
+          accept=".json,.csv,.txt,application/json,text/csv,text/plain" />
         <div class="row" id="cat-bar" style="margin-top:12px"></div>
         <div id="cat-overview"></div>
         <div class="row" style="margin-top:12px">
@@ -829,7 +846,8 @@ body.has-topbar{padding-top:46px}
           <button class="btn primary" id="btn-backup">⬇ 导出备份文件</button>
           <button class="btn" id="btn-restore">⬆ 导入备份</button>
           <button class="btn" id="btn-paste-restore" title="手机搬家：复制一段文本就行，不用找文件">📋 粘贴备份文本</button>
-          <input type="file" id="restore-file" accept=".json" hidden />
+          <input type="file" id="restore-file" class="file-hidden"
+            accept=".json,application/json,text/plain" />
           <button class="btn" id="btn-recover" title="从自动备份 / 快照里找回">🛟 找回数据</button>
           <button class="btn" id="btn-slim" title="清空已导入资料的原文（PDF/PPT 全文）给存储腾地方——题库、做题记录、错题进度都不受影响">🧹 一键瘦身</button>
           <button class="btn" id="btn-reorg" title="把每题自带的章节标签（如「第1章 绪论」）重新整理成独立题库/分类，修掉“整门课被塞进一个分类”的问题">🔧 按题目分类重新整理</button>
@@ -957,7 +975,15 @@ function modal(title, bodyHTML, onOk, okText) {
   const close = () => (root.innerHTML = '');
   $$('[data-close]', root).forEach(b => b.onclick = close);
   $('.mask', root).onclick = e => { if (e.target === $('.mask', root)) close(); };
-  $('[data-ok]', root).onclick = () => { if (!onOk || onOk() !== false) close(); };
+  // 「确定」回调里再开一个弹窗（粘贴题库 → 导入确认框）时，不能顺手 close()：
+  // close() 会把刚开好的新弹窗一起清空，表现是「点确定后什么都没有」。
+  // 比对 innerHTML 判断回调期间弹窗层有没有被换掉，被换掉了就别关。
+  $('[data-ok]', root).onclick = () => {
+    const before = root.innerHTML;
+    let r = true;
+    try { r = onOk ? onOk() : true; } catch (err) { console.error(err); r = true; }
+    if (r !== false && root.innerHTML === before) close();
+  };
 }
 function loadScript(src) {
   return new Promise((res, rej) => {
@@ -2034,6 +2060,21 @@ function normQ(q) {
     rev: q.rev || null       // { level, nextAt } 全题库遗忘曲线：做对的题也按 1/2/4/7/15/30 天排复习
   };
 }
+/* 章节标签 _cat 必须活着走出 normQ。
+   normQ 是白名单式重建，之前只认 {"cats":[{cat,questions}]} 这一种包装格式；
+   AI 更常直接输出 {"questions":[{...,"_cat":"第1章 绪论"}]} —— 这种进去后
+   _cat 被当成无关字段丢掉，导入时就没法按章节拆库，整份文件被塞进「文件名题库」、
+   分类变「未分类」（下拉里冒出十几个一级分类）。三种常见写法都兜住。 */
+function normQCat(q) {
+  const c = q && (q._cat || q.chapter || q.section);
+  const s = c == null ? '' : String(c).trim();
+  return s || '';
+}
+function withCat(nq, q) {
+  const c = normQCat(q);
+  if (c) nq._cat = c;
+  return nq;
+}
 function stripKey(s) { return s.replace(/^\s*[A-Da-d]\s*[.、)．:：]\s*/, '').trim(); }
 
 // 规整选项列表：保留槽位，只裁掉尾部的空项。
@@ -2110,6 +2151,43 @@ function go(v) {
 const drop = $('#drop'), fileInput = $('#file'), folderInput = $('#folder');
 drop.onclick = () => fileInput.click();
 $('#btn-folder').onclick = () => folderInput.click();
+$('#btn-pick-file').onclick = () => fileInput.click();   // 手机端显式按钮（drop 区点了没反应时的活路）
+
+/* ------------------------------------------------------------------
+   手机端「点了选文件，但没选到」的兜底。
+   微信 / QQ 内置浏览器里 <input type=file> 经常点了不弹选择器、或弹了以后
+   选完 files 是空的 —— 用户看到的就是「导入按钮没用」，而且没有任何报错。
+   做法：点按钮时记一下时间；用户从选择器（一个独立界面）回到页面时，
+   如果已经过去 1.5 秒还没触发过 change，就假定选择器没正常工作，
+   主动弹一个引导框，给他「粘贴文本」这条一定走得通的路。
+   ------------------------------------------------------------------ */
+let pickArmedAt = 0;
+function armPicker() { pickArmedAt = Date.now(); }
+// 用 addEventListener 而不是改 onclick：这几个按钮的 onclick 在下面才被赋值，
+// 包装 onclick 会被后来的赋值整块覆盖掉（等于白写）。
+['#btn-pick-file', '#btn-import-bank', '#btn-bankfile', '#btn-folder', '#btn-restore'].forEach(sel => {
+  const b = $(sel);
+  if (b) b.addEventListener('click', armPicker);
+});
+drop.addEventListener('click', armPicker);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (!pickArmedAt || Date.now() - pickArmedAt < 1500) { pickArmedAt = 0; return; }
+  pickArmedAt = 0;
+  try { if ($('#modal-root').innerHTML) return; } catch (e) {}
+  pickFailHint();
+});
+function pickFailHint() {
+  modal('没选到文件？',
+    '<p style="font-size:13.5px;line-height:1.7;margin-bottom:10px">' +
+    '有些手机浏览器（微信 / QQ 里打开网页最常见）不支持从网页里选文件，' +
+    '点了「选择文件」会没反应。<b>换粘贴文本这条最稳的路就行。</b></p>' +
+    '<p class="muted" style="font-size:12.5px;line-height:1.7;margin-bottom:6px">' +
+    '题库 JSON / CSV：电脑上用微信或 QQ 把文件内容发给自己，手机上长按复制，粘进来。</p>' +
+    '<p class="muted" style="font-size:12.5px;line-height:1.7">' +
+    '也可以在手机自带的浏览器（Safari / Chrome）里打开刷题鸭，那儿选文件是好的。</p>',
+    () => { openPasteBank(); }, '📋 粘贴题库文本');
+}
 ['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
 drop.addEventListener('drop', ev => handleDrop(ev.dataTransfer));
@@ -3914,7 +3992,7 @@ function csvToQuestions(text) {
 
 // 从任意 JSON 结构取题目：{name,cat,questions} / {questions} / {cats:[…]} / 顶层数组
 function extractQuestions(data) {
-  if (Array.isArray(data)) return { name: '', cat: '', questions: data.map(q => normQ(q)).filter(q => q.stem) };
+  if (Array.isArray(data)) return { name: '', cat: '', questions: data.map(q => withCat(normQ(q), q)).filter(q => q.stem) };
   if (!data || typeof data !== 'object') throw new Error('文件内容不是有效的题库数据');
   const name = String(data.name || '').trim(), cat = String(data.cat || '').trim();
   if (Array.isArray(data.cats) && data.cats.length) {
@@ -3923,7 +4001,7 @@ function extractQuestions(data) {
       const cn = String((c && (c.cat || c.category || c.name)) || '').trim();
       ((c && c.questions) || []).forEach(q => {
         const nq = normQ(q);
-        if (cn) nq._cat = cn;
+        if (cn) nq._cat = cn; else withCat(nq, q);
         out.push(nq);
       });
     });
@@ -3931,7 +4009,7 @@ function extractQuestions(data) {
   }
   const arr = data.questions || data.data;
   if (!Array.isArray(arr)) throw new Error('JSON 里没找到题目数组');
-  return { name: name, cat: cat, questions: arr.map(q => normQ(q)).filter(q => q.stem) };
+  return { name: name, cat: cat, questions: arr.map(q => withCat(normQ(q), q)).filter(q => q.stem) };
 }
 
 // 按题干去重：返回 { add, skip }
@@ -3977,12 +4055,23 @@ function openImportModal(pack, fname) {
   const defName = pack.name || String(fname || '').replace(/\.(json|csv|txt)$/i, '') || '导入的题库';
   const opts = S.banks.map(b => '<option value="' + b.id + '">' + esc(b.name) +
     (b.cat ? '（📁 ' + esc(b.cat) + '）' : '') + '</option>').join('');
+  // 题目自带章节标签（_cat）时，顺手问一句课程名：填了就归到「课程 → 章节」，
+  // 不填就退回老行为（每个章节各自当一级分类）。
+  const cats = Array.from(new Set((pack.questions || []).map(q => q._cat).filter(Boolean)));
+  const courseField = cats.length
+    ? '<div style="margin-top:10px"><label class="fld">课程名（这些章节归到哪门课下面，可留空）</label>' +
+      '<input id="im-course" class="inp" style="width:100%" placeholder="如：数字图像处理" />' +
+      '<p class="muted" style="font-size:11.5px;margin-top:4px">识别出 ' + cats.length +
+      ' 个章节：' + esc(cats.slice(0, 3).join('、')) + (cats.length > 3 ? ' 等' : '') +
+      '。填课程名后它们会挂在同一个课程下；留空则每个章节各成一个分类。</p></div>'
+    : '';
   modal('导入题库（' + pack.questions.length + ' 题）',
     '<p style="font-size:13px;color:var(--muted);margin-bottom:12px">从「' + esc(fname) +
       '」解析出 <b>' + pack.questions.length + '</b> 道题。</p>' +
     '<label class="fld">导入方式</label><select id="im-mode">' +
       '<option value="new">新建题库（' + esc(defName) + '）</option>' +
       '<option value="exist">合并到已有题库</option></select>' +
+    courseField +
     '<div style="margin-top:10px"><label class="fld">目标题库（选「合并到已有」时生效）</label>' +
       '<select id="im-bank">' + opts + '</select></div>' +
     '<label class="chip" style="margin-top:12px;display:inline-flex">' +
@@ -3999,9 +4088,13 @@ function openImportModal(pack, fname) {
         const hasCat = add.some(q => q._cat);
         if (hasCat) {
           // 带分类的题库：按分类分别落地（复用 ensureCatBank，同名分类合并）
+          const courseEl = $('#im-course');
+          const course = courseEl ? String(courseEl.value || '').trim() : '';
           add.forEach(q => {
             const c = q._cat || defName;
-            if (!buckets.has(c)) buckets.set(c, { b: ensureCatBank(c), qs: [] });
+            if (!buckets.has(c)) {
+              buckets.set(c, { b: course ? ensureChapterBank(c, course) : ensureCatBank(c), qs: [] });
+            }
             buckets.get(c).qs.push(q);
           });
         } else {
@@ -4025,6 +4118,7 @@ function openImportModal(pack, fname) {
       save(); refreshBankUI();
       toast('导入 ' + add.length + ' 题到：' + names.join('、') +
         (skipped ? '　· 跳过重复 ' + skipped + ' 题' : ''), 'long');
+      gotoLibraryAfterImport();
     }, '导入');
 }
 
@@ -4058,6 +4152,63 @@ function askCourseName() {
     } catch (e) { fin(''); }
   });
 }
+/* 导入成功后跳到「题库」页。
+   之前导入完只有一条 toast —— 手机上 toast 一闪而过，而且新题库在另一个页签里，
+   用户翻回去一看「什么都没有」，就认定导入功能坏了。导完直接把他带到结果面前。 */
+function gotoLibraryAfterImport() {
+  try {
+    const v = document.querySelector('.view.on');
+    if (v && v.id === 'view-import') go('library');
+  } catch (e) {}
+}
+
+/* ------------------------------------------------------------------
+   粘贴题库文本（手机端主力导入通道）
+   手机上从文件管理器里挑一个 .json 又绕又不稳（微信里压根选不了文件），
+   但「复制一段文本 → 粘贴」在哪儿都行。这里同时吃三种内容：
+     ① 题库 JSON（{"questions":[...]} / {"cats":[...]} / 裸数组）
+     ② CSV / TSV 文本
+     ③ 完整备份（{"banks":[...]}）→ 自动转去恢复流程，不用用户分得清
+   ------------------------------------------------------------------ */
+function openPasteBank() {
+  modal('粘贴题库文本',
+    '<p class="muted" style="font-size:12.5px;line-height:1.7;margin-bottom:8px">' +
+    '手机上选文件很绕，直接粘一段内容最快：把题库 JSON / CSV <b>整段复制</b>进来。' +
+    '微信或 QQ 发给自己的内容，手机上长按就能复制。</p>' +
+    '<textarea id="paste-bank-text" rows="9" style="width:100%;font-size:13px;line-height:1.5" ' +
+    'placeholder=\'在这里粘贴…\n题库 JSON：{"questions":[{"type":"single","stem":"…","options":[…],"answer":"A"}]}\n也可以是 CSV：题干,选项A,选项B,答案\'></textarea>' +
+    '<p class="muted" style="font-size:11.5px;margin-top:8px">' +
+    '如果粘的是整份备份（以 {"banks":[ 开头），会自动按「恢复备份」处理。</p>',
+    () => {
+      const el = $('#paste-bank-text');
+      const t = String((el && el.value) || '').trim();
+      if (!t) { toast('还没粘贴内容'); return false; }
+      // ③ 整份备份：交给恢复流程，别当普通题库拆
+      let maybeBackup = null;
+      try {
+        const d = JSON.parse(t.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim());
+        if (d && Array.isArray(d.banks)) maybeBackup = d;
+      } catch (e) { /* 不是 JSON，走下面的题库解析 */ }
+      if (maybeBackup) {
+        try {
+          const v = applyBackupObject(maybeBackup);
+          go('library');
+          toast('✅ 备份已恢复：' + v.banks + ' 个题库 / ' + v.questions + ' 道题', 'long');
+        } catch (err) { toast('恢复失败：' + err.message, 'long'); }
+        return;
+      }
+      let pack = null;
+      try { pack = parseBankFile('粘贴的题库.json', t); }
+      catch (err) {
+        toast('这段内容没解析出题目：' + err.message + '。确认整段复制完整了吗？', 'long');
+        return false;
+      }
+      if (!pack.questions.length) { toast('这段内容里没有题目，检查一下是不是复制少了', 'long'); return false; }
+      openImportModal(pack, '粘贴的题库');
+    }, '导入这些题');
+}
+$$('.js-paste-bank').forEach(b => { b.onclick = () => openPasteBank(); });
+
 async function importBankFiles(items) {
   if (!items || !items.length) return 0;
   if (items.length === 1) {
@@ -4083,7 +4234,10 @@ async function importBankFiles(items) {
   // 章节库会各自当一级分类（下拉里冒出十几个「第N章」）。这里问一次课程名，
   // 让所有章节挂到同一个课程下面。拖整个文件夹进来有 group，就不用问。
   let course = '';
-  const needCourse = !items.some(x => x.group) &&
+  // 「未分类」是 computeGroups 在没有文件夹名时补的占位，不是真课程名：
+  // 拿它当 group 会导致「不问课程名、章节各自挂到未分类下」（下拉里一片「第N章」）。
+  const realGroup = it => !!(it.group && it.group !== DEFAULT_CAT);
+  const needCourse = !items.some(realGroup) &&
     packs.some(p => p.pack && p.pack.questions.some(q => q._cat));
   if (needCourse) course = await askCourseName();
   for (const rec of packs) {
@@ -4097,7 +4251,7 @@ async function importBankFiles(items) {
     // 题目自带章节标签（_cat，如「第1章 绪论」）→ 按章节拆成独立题库，
     // 而不是把整份文件塞进一个以文件命名的题库、再套上文件夹名当分类
     // （否则会出现「数字图像处理 包含 01-绪论」这种没意义的一级归类）。
-    const grp = it.group || course;
+    const grp = realGroup(it) ? it.group : course;
     if (r.add.some(q => q._cat)) {
       const buckets = new Map();
       r.add.forEach(q => {
@@ -4122,6 +4276,7 @@ async function importBankFiles(items) {
     save(); refreshBankUI();
     toast('📚 导入 ' + okN + ' 个题库文件共 ' + addN + ' 题：' + names.slice(0, 3).join('、') +
       (names.length > 3 ? ' 等' : '') + (skipN ? '　· 跳过重复 ' + skipN + ' 题' : ''), 'long');
+    gotoLibraryAfterImport();
   } else if (skipN) {
     toast('这些文件里的题都已存在，跳过重复 ' + skipN + ' 题', 'long');
   }
