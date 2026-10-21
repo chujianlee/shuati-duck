@@ -16,6 +16,17 @@
 <meta name="description" content="本地刷题工具：导入讲义自动出题，错题按遗忘曲线重练，数据全存本机" />
 <title>刷题鸭 · 考前冲刺神器</title>
 <style>
+/* 首屏加载提示：内联 CSS 放在 <style> 最前面，浏览器拿到头几个字节就能画出来。
+   线上托管出口只有 ~7KB/s，321KB 的页面要下几十秒；没有它，用户面对的是几十秒
+   纯白屏，加上后面那段停在「界面有了但按钮点不动」的时间，很容易以为坏了。
+   这段必须尽量小——它自己也要下载。 */
+#boot-splash{position:fixed;inset:0;z-index:400;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:12px;background:#f4f5fb;color:#6c5ce7}
+#boot-splash .bs-l{font-size:42px;animation:bsb 1.5s ease-in-out infinite}
+#boot-splash .bs-t{font-size:13.5px;color:#5a5f80}
+#boot-splash .bs-s{font-size:11.5px;color:#9298b3;opacity:0;transition:opacity .5s}
+@keyframes bsb{0%,100%{transform:translateY(0);opacity:1}50%{transform:translateY(-7px);opacity:.55}}
+body[data-theme="dark"] #boot-splash{background:#1b1d2a}
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
   --bg:#f4f5fb;--surface:#fff;--surface-2:#fafbff;--border:#e9ebf3;
@@ -220,6 +231,15 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
    空存档提示条文案很长，盖住弹窗的 ✕ 会把用户卡在引导里关不掉。
    用 :not(:empty) 而不是常开层——没弹窗时绝不给页面加一层遮挡。 */
 #modal-root:not(:empty){position:relative;z-index:320}
+/* 新版提示条（Service Worker 后台更新完通知页面）：303 层，
+   压过顶部提示条(300/301/302)、又不会被弹窗(320)和 toast(330)盖住。
+   贴右下角、让开底部 Tab Bar，手机上不挡任何操作。 */
+#sw-update{position:fixed;right:14px;bottom:calc(var(--tabbar-h,0px) + 14px);z-index:303;
+  display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:99px;
+  background:var(--brand);color:#fff;font-size:12.5px;
+  box-shadow:0 8px 22px rgba(28,30,60,.22)}
+#sw-update button{background:#fff;border:0;color:var(--brand);font-weight:700;
+  padding:5px 11px;border-radius:99px;font-size:12px;cursor:pointer}
 /* 沙箱环境（数据不可保存）顶部提示条 */
 #storage-warn{position:fixed;top:0;left:0;right:0;z-index:300;display:flex;align-items:center;gap:12px;
   justify-content:center;padding:10px 16px;font-size:13px;background:var(--warn-soft);color:var(--warn);
@@ -431,6 +451,22 @@ body.has-topbar{padding-top:46px}
 </style>
 </head>
 <body>
+<!-- 首屏加载提示（样式在 <head> 最前面，拿到头几个字节就能画） -->
+<div id="boot-splash"><div class="bs-l">🦆</div><div class="bs-t">刷题鸭加载中…</div>
+  <div class="bs-s" id="bs-slow">首次打开较慢，加载完一次后就秒开了</div></div>
+<script>
+(function () {
+  var bs = document.getElementById('boot-splash');
+  // 本地双击（file://）是瞬间加载的，闪一下加载页反而碍事，直接不显示
+  if (location.protocol === 'file:') { if (bs) bs.remove(); return; }
+  // 2.5 秒还在加载，就告诉用户「这是正常的、下次会快」，别让他以为卡死。
+  setTimeout(function () {
+    var e = document.getElementById('bs-slow'); if (e) e.style.opacity = 1;
+  }, 2500);
+  // 兜底：60 秒还没被主脚本移除（比如主脚本中途报错），自己撤掉，绝不能永久挡住页面
+  setTimeout(function () { if (bs && bs.parentNode) bs.parentNode.removeChild(bs); }, 60000);
+})();
+</script>
 <div class="app">
   <aside class="sidebar">
     <div class="brand">
@@ -908,9 +944,6 @@ body.has-topbar{padding-top:46px}
 <div id="modal-root"></div>
 <div id="toast-root"></div>
 
-<!-- 本地密钥（可选）。复制 apikey.local.js.example 为 apikey.local.js 并填入 Key 即可，
-     该文件已被 .gitignore 排除，不会进入版本库。文件缺失时也能正常运行。 -->
-<script src="apikey.local.js"></script>
 <script>
 /* ==================== 基础工具 ==================== */
 const $ = (s, r) => (r || document).querySelector(s);
@@ -1149,9 +1182,11 @@ const PRESETS = {
   custom: { endpoint: 'http://127.0.0.1:8787/v1/chat/completions', model: 'qwen-plus' }
 };
 
-// 👇 预置 API Key：把你的 Key 填进引号里，打开应用就能直接「一键生成」，
-//    不用每次去设置页手填。换 Key 时改这一行即可。留空则仍在设置页手动填。
-const AI_KEY_PRESET = (window.AI_KEY_LOCAL || '');                 // 从 apikey.local.js 读取（该文件不入库）
+// 👇 预置 API Key：从 apikey.local.js 读取（该文件不入库、可选）。
+//    **惰性取值**：那个文件加载在页面最末尾（不让它挡住主脚本执行），
+//    所以这里不能在脚本开头就把值抓进常量——抓到的只会是空字符串。
+//    改成用到时再读，线上托管慢的时候能省掉十几秒的阻塞。
+const aiKeyPreset = () => String((typeof window !== 'undefined' && window.AI_KEY_LOCAL) || '');
 const AI_PRESET_NAME = 'deepseek';                                 // 服务商：deepseek / qwen / openai / custom
 const AI_ENDPOINT_PRESET = 'https://api.deepseek.com/chat/completions';
 const AI_MODEL_PRESET = 'deepseek-chat';                           // 推理模型可填 deepseek-reasoner
@@ -1160,7 +1195,7 @@ const AI_PROXY = 'http://127.0.0.1:8787/v1/chat/completions';     // 本地代�
 let S = {
   banks: [],
   activeBank: null,
-  ai: { preset: AI_PRESET_NAME, endpoint: AI_ENDPOINT_PRESET, model: AI_MODEL_PRESET, key: AI_KEY_PRESET },
+  ai: { preset: AI_PRESET_NAME, endpoint: AI_ENDPOINT_PRESET, model: AI_MODEL_PRESET, key: aiKeyPreset() },
   log: {},   // { '2026-10-12': {n: 12, ok: 9} }
   theme: 'light',
   sources: [],      // 导入的资料 { id, name, text, chars }
@@ -1465,7 +1500,7 @@ function load() {
       ? d.practice : null;
   }
   // 本地没存过 Key 时，用代码里预置的值兜底（方便提前配好，开箱即用）
-  if (!S.ai.key && AI_KEY_PRESET) S.ai.key = AI_KEY_PRESET;
+  if (!S.ai.key && aiKeyPreset()) S.ai.key = aiKeyPreset();
   // 兜底：保证至少有一个题库，且 activeBank 始终指向存在的题库
   if (!S.banks.length) S.banks.push(makeBank('示例题库', demoQuestions()));
   if (!S.activeBank || !S.banks.find(b => b.id === S.activeBank)) S.activeBank = S.banks[0].id;
@@ -3869,7 +3904,7 @@ function applyBackupObject(d) {
   try { if (countQs(S) > 0) { storage.setItem(LS_BAK, JSON.stringify(S)); pushSnap(S); } } catch (e) {}
   storage.setItem(LS, JSON.stringify(d));
   const theme = (d.theme === 'dark' || d.theme === 'light') ? d.theme : S.theme;
-  S = { banks: [], activeBank: null, ai: { preset: AI_PRESET_NAME, endpoint: AI_ENDPOINT_PRESET, model: AI_MODEL_PRESET, key: AI_KEY_PRESET }, log: {}, theme: theme, sources: [] };
+  S = { banks: [], activeBank: null, ai: { preset: AI_PRESET_NAME, endpoint: AI_ENDPOINT_PRESET, model: AI_MODEL_PRESET, key: aiKeyPreset() }, log: {}, theme: theme, sources: [] };
   load();
   refreshBankUI();
   return v;
@@ -5949,11 +5984,57 @@ try { setTimeout(() => { if (shouldShowAutoBakTip()) showAutoBakTip(); }, 2500);
 try { setTimeout(() => { if (shouldShowPhoneDataTip()) showPhoneDataTip(); }, 2500); } catch (e) {}
 // 关页前再补一次断点书签（节流可能还没到间隔，这里尽力写一份最新进度）
 try { window.addEventListener('pagehide', () => { try { persistPractice(); } catch (e) {} }); } catch (e) {}
+// 界面已经渲染好了，撤掉首屏加载提示
+try { var bs = document.getElementById('boot-splash'); if (bs) bs.remove(); } catch (e) {}
 // 离线打开：仅网页版注册 Service Worker（file:// 双击版浏览器不支持 SW，且本就不依赖网络）
 try {
   if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
-    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+      // 喊一声让 SW 后台预热：首次导航没走 SW，缓存是空的。
+      // 用户在页面里刷题的这几十秒，正好把页面缓存下来，下次打开就秒开。
+      navigator.serviceWorker.ready.then(reg => {
+        if (reg && reg.active) reg.active.postMessage({ type: 'sw-prewarm' });
+      }).catch(() => {});
+    });
   }
+} catch (e) {}
+// Service Worker 在后台静默更新完缓存后通知页面：显示「有新版本，点击刷新」。
+// 缓存优先能秒开，代价是用户可能一直用着旧版——这条提示把代价补回来。
+try {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', ev => {
+      if (ev && ev.data && ev.data.type === 'sw-updated') showUpdateBar();
+    });
+  }
+} catch (e) {}
+function showUpdateBar() {
+  if (document.querySelector('#sw-update')) return;
+  const b = document.createElement('div');
+  b.id = 'sw-update';
+  b.innerHTML = '<span>🦆 有新版本</span><button id="sw-update-btn">刷新</button>';
+  document.body.appendChild(b);
+  document.querySelector('#sw-update-btn').onclick = () => {
+    try {
+      if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'sw-skip-wait' });
+      }
+    } catch (e) {}
+    b.textContent = '刷新中…';
+    setTimeout(() => location.reload(), 300);
+  };
+}
+</script>
+<!-- 本地密钥（可选）。复制 apikey.local.js.example 为 apikey.local.js 并填入 Key 即可，
+     该文件已被 .gitignore 排除，不会进入版本库。文件缺失时也能正常运行。
+     放在主脚本之后加载：它只是一个可选文件，不值得让它挡住整个应用启动
+     （线上托管出口慢时，这个几十字节的文件也要十几秒，过去它卡在主脚本前面）。 -->
+<script src="apikey.local.js"></script>
+<script>
+// Key 文件最后才到，这时主脚本已经跑完、S.ai 也已初始化：补写进去。
+// 没有这个文件（或里面是空串）时什么都不做。
+try {
+  if (window.AI_KEY_LOCAL) { if (!S.ai.key) S.ai.key = String(window.AI_KEY_LOCAL); }
 } catch (e) {}
 </script>
 </body>

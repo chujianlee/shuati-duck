@@ -77,9 +77,15 @@ function makeStorage(init) {
 function boot(o) {
   o = o || {};
   const html = fs.readFileSync(HTML_PATH, 'utf8');
-  const m = html.match(/<script src="apikey\.local\.js"><\/script>\s*<script>([\s\S]*?)<\/script>/);
-  if (!m) throw new Error('在 index.html 中未找到主脚本');
-  const code = m[1];
+  // 取「最长的那段内联脚本」：不要依赖位置。
+  // （apikey.local.js 的 <script src> 曾经固定在主脚本前面，现在挪到页面末尾
+  //   不挡首屏了；靠位置取会把末尾那段几行的补写脚本当成主脚本。）
+  const inlines = [];
+  const re = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g;
+  let m;
+  while ((m = re.exec(html))) inlines.push(m[1]);
+  const code = inlines.sort((a, b) => b.length - a.length)[0];
+  if (!code) throw new Error('在 index.html 中未找到主脚本');
 
   const cache = {};
   const listeners = {};
