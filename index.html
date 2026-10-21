@@ -269,8 +269,11 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
 #storage-meter .sm-bar i.lv-warn{background:var(--warn)}
 #storage-meter .sm-bar i.lv-full{background:var(--err)}
 body.has-topbar{padding-top:46px}
-.toast{background:var(--text);color:var(--bg);padding:9px 18px;border-radius:99px;font-size:13px;
-  box-shadow:0 8px 24px rgba(0,0,0,.2);animation:fade .2s}
+.toast{background:var(--text);color:var(--bg);padding:9px 18px;border-radius:16px;font-size:13px;
+  box-shadow:0 8px 24px rgba(0,0,0,.2);animation:fade .2s;
+  /* 长文案（比如导入后列章节名）不限宽会铺满半屏、把题整个盖住：
+     限到 82vw，行高收紧；内容我们同时也精简，双保险 */
+  max-width:min(82vw,460px);line-height:1.55;text-align:left;word-break:break-word}
 .spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;
   border-radius:50%;animation:sp .7s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -4164,7 +4167,9 @@ function openImportModal(pack, fname) {
       filters.cat = '';
       dropSampleBanks();
       save(); refreshBankUI();
-      toast('导入 ' + add.length + ' 题到：' + names.join('、') +
+      // 章节多的时候别全列出来——手机上能把整道题盖住半屏
+      toast('导入 ' + add.length + ' 题到：' + names.slice(0, 3).join('、') +
+        (names.length > 3 ? ' 等 ' + names.length + ' 个题库' : '') +
         (skipped ? '　· 跳过重复 ' + skipped + ' 题' : ''), 'long');
       gotoLibraryAfterImport();
     }, '导入');
