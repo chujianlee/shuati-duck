@@ -2749,5 +2749,56 @@ group('自动备份到文件（数据不丢）');
     eq('无可整理时不留快照', Rr2('readSnaps().length'), snap2);
   }
 
+  /* ==================== API Key 落盘（修「更新后 Key 丢了」） ==================== */
+  group('API Key 落盘与找回');
+  {
+    const LS_AIKEY = 'shuati_duck_v1_aikey';
+    // ① 密钥文件里的 Key 必须真正写进存档，而不是只活在内存里
+    const Ra = boot({ localKey: 'sk-file-123' });
+    Ra('adoptLocalKey()');
+    eq('密钥文件的 Key 进了内存', Ra('S.ai.key'), 'sk-file-123');
+    eq('并且写进了存档（不只是内存）', Ra('JSON.parse(localStorage.getItem(LS)).ai.key'), 'sk-file-123');
+    eq('独立小槽里也存了一份', Ra('localStorage.getItem(LS_KEY)'), 'sk-file-123');
+
+    // ② 没有密钥文件时什么都不做（不能把已有 Key 清空）
+    const Rb = boot({ storage: { [LS_KEY]: JSON.stringify({ banks: [], ai: { key: 'sk-mine' } }) } });
+    Rb('adoptLocalKey()');
+    eq('没有密钥文件 → 不动存档里的 Key', Rb('S.ai.key'), 'sk-mine');
+    eq('存档没被覆盖成空', Rb('JSON.parse(localStorage.getItem(LS)).ai.key'), 'sk-mine');
+
+    // ③ 存档里已有 Key 时，密钥文件不抢（设置页手填的是事实来源）
+    const Rc = boot({ localKey: 'sk-file', storage: { [LS_KEY]: JSON.stringify({ banks: [], ai: { key: 'sk-mine' } }) } });
+    Rc('adoptLocalKey()');
+    eq('已有 Key 不被密钥文件覆盖', Rc('S.ai.key'), 'sk-mine');
+
+    // ④ 存档被清空、但小槽还在 → 重新打开时把 Key 捞回来
+    const Rd = boot({ storage: { [LS_AIKEY]: 'sk-survive', [LS_KEY]: JSON.stringify({ banks: [], ai: { key: '' } }) } });
+    eq('存档被清也能从独立小槽找回 Key', Rd('S.ai.key'), 'sk-survive');
+
+    // ⑤ 上次保存时间：新增顶层字段必须在 load() 里搬，否则刷新即丢（老教训）
+    const Rf = boot({});
+    Rf('save()');
+    ok('save() 会记下保存时间', Rf('typeof S.savedAt') === 'number' && Rf('S.savedAt') > 0);
+    // 直接伪造一份「3 天前保存过」的存档，再开一次看时间有没有被搬过来
+    const at = Date.now() - 3 * 24 * 3600 * 1000;
+    const old = JSON.parse(Rf('localStorage.getItem(LS)'));
+    old.savedAt = at;
+    old.apiSetupSeen = true; old.autoBakTipSeen = true; old.touchTipSeen = true;  // 免得启动弹引导又 save() 一次
+    const Rf2 = boot({ storage: { [LS_KEY]: JSON.stringify(old) } });
+    eq('上次保存时间刷新后还在', Rf2('S.savedAt'), at);
+    // fmtSince 只是展示文案，纯函数直接断言
+    eq('从未保存过', Rf('fmtSince(0)'), '从未保存过');
+    eq('刚刚', Rf('fmtSince(Date.now()-1000)'), '刚刚');
+    eq('分钟前', Rf('fmtSince(Date.now()-5*60000)'), '5 分钟前');
+    eq('小时前', Rf('fmtSince(Date.now()-2*3600000)'), '2 小时前');
+    Rf('fmtSince(Date.now()-3*86400000)').indexOf('3 天前') === 0
+      ? ok('天前', true) : ok('天前', false, Rf('fmtSince(Date.now()-3*86400000)'));
+
+    // ⑥ 清空 Key 时小槽跟着清掉，不留空字符串占位
+    const Re = boot({ localKey: 'sk-x' });
+    Re('adoptLocalKey(); S.ai.key=""; save();');
+    eq('没 Key 时小槽被清掉', Re('localStorage.getItem(LS_KEY)'), null);
+  }
+
   report();
 })();

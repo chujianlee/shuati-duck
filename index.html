@@ -972,6 +972,20 @@ function fmtTime(ts) {
   if (d.slice(0, 4) === now.slice(0, 4)) return d.slice(5);
   return d;
 }
+/* 「多久之前」——给用户判断「这套存档是不是我原来那个」用。
+   换打开方式（双击 ↔ 手机网页版 ↔ 预览窗口）后 localStorage 是互不相通的几套，
+   题其实没丢、只是不在这儿；看到「上次保存在 3 天前」就能立刻反应过来。 */
+function fmtSince(ts) {
+  const t = Number(ts) || 0;
+  if (!t) return '从未保存过';
+  const d = Date.now() - t;
+  if (d < 0) return fmtTime(t);                                  // 系统时钟回拨，别显示负数
+  if (d < 60 * 1000) return '刚刚';
+  if (d < 60 * 60 * 1000) return Math.floor(d / 60000) + ' 分钟前';
+  if (d < 24 * 60 * 60 * 1000) return Math.floor(d / 3600000) + ' 小时前';
+  if (d < 30 * 24 * 60 * 60 * 1000) return Math.floor(d / 86400000) + ' 天前（' + fmtTime(t) + '）';
+  return fmtTime(t);
+}
 const dayAdd = (d, n) => {
   let t = new Date(String(d) + 'T00:00:00');
   if (isNaN(t.getTime())) t = new Date();          // 非法日期兜底，避免产生 NaN
@@ -1069,6 +1083,13 @@ const LS = 'shuati_duck_v1';
 const LS_BAK = 'shuati_duck_v1_bak';
 const LS_SNAP = 'shuati_duck_v1_snaps';
 const LS_ORIGIN = 'shuati_duck_v1_origin';
+/* LS_KEY = API Key 的「第二份存身之处」，单独占一个几十字节的小槽。
+   为什么：Key 原先只写在主存档的 ai.key 里，主存档一旦被清（配额清理 / 存档损坏 /
+   换打开方式），Key 就跟着没了；而 Key 是用户手填或从密钥文件读来的，重填很烦。
+   独立存一份后，只要还是同一个浏览器 + 同一个位置，主存档没了 Key 也还在。
+   注意：这只是本机冗余，同步服务和导出逻辑都不主动外传别人的 Key（导出备份是
+   用户自己的文件，本来就是给自己搬家用的，那份里带 Key 是应该的）。 */
+const LS_KEY = 'shuati_duck_v1_aikey';
 const SNAP_MAX = 6;
 const SNAP_GAP = 10 * 60 * 1000;   // 快照最小间隔 10 分钟
 const EXPORT_NAG = 30;             // 距上次导出新增这么多题就提醒导出备份
@@ -1190,6 +1211,27 @@ const PRESETS = {
 //    所以这里不能在脚本开头就把值抓进常量——抓到的只会是空字符串。
 //    改成用到时再读，线上托管慢的时候能省掉十几秒的阻塞。
 const aiKeyPreset = () => String((typeof window !== 'undefined' && window.AI_KEY_LOCAL) || '');
+/* Key 同步到独立小槽（save() 里调一次，所有改 Key 的路径都覆盖到了）。
+   纯幂等：有 Key 就写，没 Key 就清掉那个槽——绝不留一个空字符串占位置。 */
+function mirrorAIKey() {
+  try {
+    const k = String((S.ai && S.ai.key) || '').trim();
+    if (k) storage.setItem(LS_KEY, k); else storage.removeItem(LS_KEY);
+  } catch (e) {}
+}
+/* 密钥文件（apikey.local.js）最后才加载，等它到时主脚本早已跑完。
+   这里要做的不是「填进内存」就算了——只填内存的话，下次换成没有这个文件的
+   打开方式（线上版 / 别的目录 / 预览窗口），Key 就凭空消失了。
+   所以：填进 S.ai.key 之后立刻 save() 落盘，让存档成为 Key 的真正来源。
+   存档里已经有 Key 时不覆盖：设置页手填的 Key 是这个位置的「事实来源」。 */
+function adoptLocalKey() {
+  const k = aiKeyPreset().trim();
+  if (!k) return false;                                   // 没有这个文件（或里面是空的）→ 什么都不做
+  if (String((S.ai && S.ai.key) || '').trim()) return false;
+  S.ai.key = k;
+  save();                                                 // 关键一步：落盘
+  return true;
+}
 const AI_PRESET_NAME = 'deepseek';                                 // 服务商：deepseek / qwen / openai / custom
 const AI_ENDPOINT_PRESET = 'https://api.deepseek.com/chat/completions';
 const AI_MODEL_PRESET = 'deepseek-chat';                           // 推理模型可填 deepseek-reasoner
@@ -1203,6 +1245,7 @@ let S = {
   theme: 'light',
   sources: [],      // 导入的资料 { id, name, text, chars }
   lastExportQ: 0,   // 上次导出备份时的题数，用来提醒「该导出一份了」
+  savedAt: 0,       // 最后一次成功保存的时间戳（判断「这套存档是不是原来那个」用）
   touchTipSeen: false,  // 手机端「数据这样保险」引导是否已弹过（只弹一次）
   apiSetupSeen: false,  // AI 配置引导是否已弹过（只弹一次，别反复打扰）
   examName: '',         // 考试名称（如 英语四级）——考前计划用
@@ -1408,8 +1451,14 @@ function showQuotaBar() {
     const ex = $('#quota-export'); if (ex) ex.onclick = () => { close(); go('settings'); $('#btn-backup').click(); };
   } catch (e) {}
 }
+/* 启动序列里的 load() 末尾会顺手 save() 一次，那次不算「用户改了数据」——
+   不排除掉的话，每次打开都会把 savedAt 刷成现在，「上次保存在…」就永远是「刚刚」，
+   这个信息也就白给了。 */
+let booting = false;
 function save() {
   try {
+    // 时间戳要在序列化之前写好，否则存进去的是上一次的时间
+    if (!booting) S.savedAt = Date.now();
     const s = JSON.stringify(S);
     // 只有上一份存档里「还有题」时才留作备份，否则会把好备份冲成空存档
     const prev = readStateSafe(storage.getItem(LS));
@@ -1418,6 +1467,7 @@ function save() {
     }
     storage.setItem(LS, s);
     try { storage.setItem(LS_ORIGIN, dataOrigin()); } catch (e) {}
+    mirrorAIKey();   // Key 再往独立小槽里存一份（主存档没了它还在）
     const now = Date.now();
     if (countQs(S) > 0 && now - lastSnapAt > SNAP_GAP) {
       if (pushSnap(S)) lastSnapAt = now;
@@ -1483,6 +1533,8 @@ function load() {
     ));
     if (d.activeBank) S.activeBank = d.activeBank;
     if (typeof d.lastExportQ === 'number') S.lastExportQ = d.lastExportQ;
+    // 上次保存时间（漏搬这行的话，每次刷新都会显示「从未保存过」）
+    if (typeof d.savedAt === 'number') S.savedAt = d.savedAt;
     S.touchTipSeen = !!d.touchTipSeen;
     // 不恢复的话，每次刷新都会重新弹 AI 配置引导（用户抱怨过「保存完还让我再创一次」）
     S.apiSetupSeen = !!d.apiSetupSeen;
@@ -1504,6 +1556,11 @@ function load() {
   }
   // 本地没存过 Key 时，用代码里预置的值兜底（方便提前配好，开箱即用）
   if (!S.ai.key && aiKeyPreset()) S.ai.key = aiKeyPreset();
+  // 再兜一层：主存档被清过但 Key 的小槽还在 → 把它捞回来。
+  // 这样即便哪次存档整体坏掉，用户也不用重新翻出 Key 再粘一遍。
+  if (!S.ai.key) {
+    try { S.ai.key = String(storage.getItem(LS_KEY) || '').trim(); } catch (e) { S.ai.key = ''; }
+  }
   // 兜底：保证至少有一个题库，且 activeBank 始终指向存在的题库
   if (!S.banks.length) S.banks.push(makeBank('示例题库', demoQuestions()));
   if (!S.activeBank || !S.banks.find(b => b.id === S.activeBank)) S.activeBank = S.banks[0].id;
@@ -5716,7 +5773,8 @@ function renderDataWhere() {
   box.innerHTML = '📍 当前存档位置：<b>' + esc(readableOrigin(dataOrigin())) + '</b>' +
     '　·　' + S.banks.length + ' 个题库 / <b>' + n + '</b> 道题' +
     (STORAGE_OK ? '' : '　·　<span style="color:var(--warn)">当前环境无法保存，刷新即丢失</span>') +
-    '<br>上次导出备份：' + (S.lastExportQ ? '题数 ' + S.lastExportQ + ' 道' +
+    '<br>上次保存在：' + fmtSince(S.savedAt) +
+    '　·　上次导出备份：' + (S.lastExportQ ? '题数 ' + S.lastExportQ + ' 道' +
       (since > 0 ? '（之后新增 ' + since + ' 道，建议再导一份）' : '（已是最新）') : '从未导出');
 }
 
@@ -5950,7 +6008,9 @@ function showPhoneDataTip() {
 }
 
 /* ==================== 启动 ==================== */
+booting = true;   // 这次 load() 内部自带的 save() 不算数据变动（见 save() 里的说明）
 load();
+booting = false;
 autoFixCatHierarchy();   // 「第N章 ××」题库自动归到课程分类下 + 清空壳（幂等，已并过就不动）
 applyTheme();
 fillAI();
@@ -6036,10 +6096,12 @@ function showUpdateBar() {
      （线上托管出口慢时，这个几十字节的文件也要十几秒，过去它卡在主脚本前面）。 -->
 <script src="apikey.local.js"></script>
 <script>
-// Key 文件最后才到，这时主脚本已经跑完、S.ai 也已初始化：补写进去。
-// 没有这个文件（或里面是空串）时什么都不做。
+// Key 文件最后才到，这时主脚本已经跑完、S.ai 也已初始化：补写进内存**并落盘**。
+// 没有这个文件（或里面是空串）时什么都不做；存档里已有 Key 也不会被覆盖。
+// 落盘这一句不能省：少了它，Key 只活在当前这次页面里——换到没有这个文件的
+// 打开方式（线上版 / 别的目录 / 预览窗口）就又没了，表现就是「更新后 Key 丢了」。
 try {
-  if (window.AI_KEY_LOCAL) { if (!S.ai.key) S.ai.key = String(window.AI_KEY_LOCAL); }
+  if (adoptLocalKey()) fillAI();   // 设置页正好开着的话，把输入框也刷成这个 Key
 } catch (e) {}
 </script>
 </body>
