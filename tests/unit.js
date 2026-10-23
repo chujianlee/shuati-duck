@@ -2800,5 +2800,21 @@ group('自动备份到文件（数据不丢）');
     eq('没 Key 时小槽被清掉', Re('localStorage.getItem(LS_KEY)'), null);
   }
 
+  /* ==================== 手机端入口：分享网址的取值 ==================== */
+  group('手机端入口·entryUrl');
+  {
+    const R = boot({});
+    // 网页版：带查询串和锚点的地址要剥干净（分享出去的是干净链接）
+    eq('网页版 → origin + 路径', R(`entryUrl('https:', 'https://shuati-duck.app.workbuddy.host/index.html?from=wx#top', 'FB')`),
+      'https://shuati-duck.app.workbuddy.host/index.html');
+    // 预览面板：端口也是身份的一部分，必须保留（每个端口一套存档）
+    eq('预览端口要保留', R(`entryUrl('http:', 'http://127.0.0.1:4171/index.html', 'FB')`),
+      'http://127.0.0.1:4171/index.html');
+    // 双击本地文件：file:// 对手机没意义，退回线上网址
+    eq('file:// → 线上网址', R(`entryUrl('file:', 'file:///C:/x/index.html', 'SITE')`), 'SITE');
+    // href 是坏值时也不炸
+    eq('坏 href 不炸', R(`entryUrl('https:', '::::', 'FB')`), 'FB');
+  }
+
   report();
 })();

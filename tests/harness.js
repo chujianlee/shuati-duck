@@ -110,9 +110,13 @@ function boot(o) {
     localStorage: o.noStorage
       ? { setItem() { throw new Error('denied'); }, getItem() { throw new Error('denied'); }, removeItem() { throw new Error('denied'); } }
       : makeStorage(o.storage),
-    navigator: { clipboard: { writeText: async () => {} } },
+    /* 手机端入口卡片要读 location（区分 file:// / 网页版）——默认装成双击打开 */
+    location: { protocol: 'file:', href: 'file:///C:/index.html' },
+    navigator: { clipboard: { writeText: async () => {} },
+                 userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', maxTouchPoints: 0 },
     fetch: o.fetchImpl || (() => { throw new TypeError('测试环境禁止真实网络请求'); }),
-    URL: { createObjectURL: () => 'blob:mock', revokeObjectURL() {} },
+    /* 真 URL 构造器（entryUrl 等要解析地址）；createObjectURL 仍是桩 */
+    URL: Object.assign(globalThis.URL, { createObjectURL: () => 'blob:mock', revokeObjectURL() {} }),
     Blob: function () {},
     /* 不真的排程：避免答题延时提交在测试进程里异步乱跑 */
     setTimeout: () => 0,

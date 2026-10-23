@@ -13,6 +13,10 @@
 <meta name="apple-mobile-web-app-title" content="刷题鸭" />
 <!-- 内联 SVG favicon：不用额外文件，标签页/收藏夹里显示小鸭子 -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%236c5ce7'/%3E%3Ctext x='32' y='46' font-size='36' text-anchor='middle'%3E%F0%9F%A6%86%3C/text%3E%3C/svg%3E" />
+<!-- iOS 加到主屏幕的图标：iOS 不认 manifest 的 icons，只认这个（180x180 PNG）。
+     file:// 双击版没有这个文件（404 无副作用，桌面也不需要它）；
+     线上 .publish 里有真文件（tools/make-icons.js 从 assets/icon.svg 生成）。 -->
+<link rel="apple-touch-icon" href="icon-180.png" />
 <meta name="description" content="本地刷题工具：导入讲义自动出题，错题按遗忘曲线重练，数据全存本机" />
 <title>刷题鸭 · 考前冲刺神器</title>
 <style>
@@ -818,6 +822,10 @@ body.has-topbar{padding-top:46px}
     <!-- ============ 设置 ============ -->
     <section class="view" id="view-settings">
       <div class="page-head"><h2>设置</h2><p>AI 接口、数据与外观</p></div>
+      <div class="card" id="card-entry">
+        <h3>📲 手机端入口（装一次，网址再也不丢）</h3>
+        <div id="entry-body"></div>
+      </div>
       <div class="card">
         <h3>🤖 AI 接口</h3>
         <div class="grid2">
@@ -2389,23 +2397,40 @@ async function addSource(f, path, group) {
   return true;
 }
 
+/* CDN 双源：2026-10 实测 HP 的电脑宽带直连 jsdelivr 不通（curl 000），
+   unpkg 反而可达——只配一个源等于「导入 PDF/PPT 在某些网络下整体报废」。
+   顺序：unpkg 在前（实测可达），jsdelivr 兜底（手机流量等其它网络可能更快）。 */
 const CDN = {
-  pdfjs: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.0.379/build/pdf.min.js',
-  pdfWorker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.0.379/build/pdf.worker.min.js',
-  jszip: 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'
+  pdfjs: [
+    'https://unpkg.com/pdfjs-dist@4.0.379/build/pdf.min.js',
+    'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.0.379/build/pdf.min.js'
+  ],
+  pdfWorker: [
+    'https://unpkg.com/pdfjs-dist@4.0.379/build/pdf.worker.min.js',
+    'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.0.379/build/pdf.worker.min.js'
+  ],
+  jszip: [
+    'https://unpkg.com/jszip@3.10.1/dist/jszip.min.js',
+    'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'
+  ]
 };
+// 逐个源试，哪个先加载成功用哪个（loadScript 失败会 reject，串起来逐个退）
+function loadScriptAny(srcs) {
+  return (Array.isArray(srcs) ? srcs : [srcs]).reduce(
+    (p, src) => p.catch(() => loadScript(src)), Promise.reject());
+}
 // JSZip 既用于解析 PPTX/DOCX，也用于生成 Word 导出文件
 async function ensureJSZip() {
   if (window.JSZip) return window.JSZip;
-  await loadScript(CDN.jszip);
+  await loadScriptAny(CDN.jszip);
   if (!window.JSZip) throw new Error('JSZip 加载失败，请检查网络连接');
   return window.JSZip;
 }
 
 async function extractPdf(file) {
   if (!window.pdfjsLib) {
-    await loadScript(CDN.pdfjs);
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc = CDN.pdfWorker;
+    await loadScriptAny(CDN.pdfjs);
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = CDN.pdfWorker[0];
   }
   const buf = await file.arrayBuffer();
   const doc = await window.pdfjsLib.getDocument({ data: buf }).promise;
@@ -5905,7 +5930,10 @@ function isTouchDevice() {
   catch (e) { return false; }
 }
 /* PWA manifest：用 Blob 动态生成，保持单文件交付（不用多带一个 .webmanifest）。
-   手机上因此可以「添加到主屏幕」，之后以全屏 App 的样子打开，没有浏览器地址栏。 */
+   手机上因此可以「添加到主屏幕」，之后以全屏 App 的样子打开，没有浏览器地址栏。
+   图标优先用真 PNG（Chromium 的安装判定对 PNG 更稳；iOS 则只看 apple-touch-icon，
+   见 head 里的 link）——线上 .publish 里有 tools/make-icons.js 生成的三个尺寸；
+   file:// 双击版拿不到 PNG 时退回内联 SVG，图标丑一点但功能不受影响。 */
 function installManifest() {
   try {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">' +
@@ -5916,8 +5944,12 @@ function installManifest() {
       start_url: '.', scope: '.', display: 'standalone', orientation: 'portrait',
       background_color: '#f4f5fb', theme_color: '#6c5ce7',
       description: '本地刷题工具：导入讲义自动出题，错题按遗忘曲线重练',
-      icons: [{ src: 'data:image/svg+xml,' + encodeURIComponent(svg),
-                sizes: '512x512', type: 'image/svg+xml' }]
+      icons: [
+        { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+        { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+        { src: 'data:image/svg+xml,' + encodeURIComponent(svg),
+          sizes: '512x512', type: 'image/svg+xml' }
+      ]
     };
     const url = URL.createObjectURL(new Blob([JSON.stringify(mf)], { type: 'application/manifest+json' }));
     const link = document.createElement('link');
@@ -5926,6 +5958,121 @@ function installManifest() {
   } catch (e) { /* file:// 下 Blob manifest 可能不生效，忽略即可 */ }
 }
 installManifest();
+
+/* ---------- 📲 手机端入口（常驻） ----------
+   手机网页版的网址只存在于「打开的那一刻」：历史记录一清、微信里一翻不到，
+   就再也回不来了。根治办法只有一个——装到桌面当 App。
+   此前的「加到主屏幕」藏在只弹一次的引导里，错过就再也找不到；
+   这里做成常驻卡片：任何时候点开设置，都能复制网址 / 扫码 / 一键安装。 */
+const SITE_URL = 'https://shuati-duck.app.workbuddy.host/';
+// 纯函数（便于单测）：应该分享出去的地址。
+// 网页版 → 当前 origin + 路径（去掉 ?query 和 #hash）；双击本地文件 → 线上网址。
+function entryUrl(protocol, href, fallback) {
+  if (protocol === 'http:' || protocol === 'https:') {
+    try {
+      const u = new URL(href);
+      return u.origin + u.pathname;
+    } catch (e) { return fallback; }
+  }
+  return fallback;
+}
+function isIOS() {
+  try {
+    const ua = navigator.userAgent || '';
+    return /iphone|ipad|ipod/i.test(ua) ||
+      (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);   // iPadOS 13+ 伪装成 Mac
+  } catch (e) { return false; }
+}
+async function copyOrShow(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('已复制，粘贴到微信「文件传输助手」发给自己最稳');
+  } catch (e) {
+    modal('复制下面的网址', '<textarea rows="2" style="width:100%;font-size:13px">' +
+      esc(text) + '</textarea>', null, '关闭');
+  }
+}
+/* 二维码：按需从 CDN 懒加载（约 55KB，不影响首屏；unpkg 优先——实测这台机器
+   jsdelivr 直连不通），都失败（比如离线）就直接显示网址——二维码只是便捷通道。 */
+const QR_LIBS = [
+  'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js',
+  'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'
+];
+function showEntryQR(url) {
+  modal('🔳 用另一台设备扫一扫',
+    '<div id="qr-box" style="display:grid;place-items:center;min-height:210px;padding:6px">' +
+      '<span class="muted" style="font-size:12.5px">二维码生成中…</span></div>' +
+    '<p class="muted" style="font-size:11.5px;line-height:1.7;margin:10px 0 0">' +
+      '扫不出来也没关系，直接在浏览器地址栏输入：<br><code>' + esc(url) + '</code></p>',
+    null, '关闭');
+  loadScriptAny(QR_LIBS).then(() => {
+    const box = $('#qr-box'); if (!box) return;   // 弹窗已被关掉
+    try {
+      const qr = window.qrcode(0, 'M');           // 0 = 按内容长度自动选版本
+      qr.addData(url); qr.make();
+      box.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 3 });
+    } catch (e) {
+      box.innerHTML = '<span class="muted" style="font-size:12.5px">生成失败，请直接输入下方网址</span>';
+    }
+  }).catch(() => {
+    const box = $('#qr-box');
+    if (box) box.innerHTML = '<span class="muted" style="font-size:12.5px">现在离线，生成不了二维码——直接输入下方网址就行</span>';
+  });
+}
+function installGuide() {
+  const ios = isIOS();
+  modal('📲 加到主屏幕（跟 App 一样点开就用）',
+    '<div style="margin-bottom:12px"><button class="btn sm" id="g-copy-url">📋 复制线上网址（发到手机）</button></div>' +
+    (ios
+      ? '<p style="font-size:13px;line-height:1.9;color:var(--text-2)">iPhone 上三步：</p>' +
+        '<ol style="font-size:13px;line-height:1.9;color:var(--text-2);padding-left:20px;margin:0">' +
+        '<li>浏览器底部中间的<b>「分享」按钮 ↑</b></li>' +
+        '<li>往下滑，找到<b>「添加到主屏幕」</b></li>' +
+        '<li>右上角「添加」→ 桌面上就有刷题鸭图标了</li></ol>'
+      : '<p style="font-size:13px;line-height:1.9;color:var(--text-2)">安卓上两步：</p>' +
+        '<ol style="font-size:13px;line-height:1.9;color:var(--text-2);padding-left:20px;margin:0">' +
+        '<li>浏览器右上角 <b>⋮</b>（三个点）</li>' +
+        '<li>点<b>「添加到主屏幕」</b>或<b>「安装应用」</b> → 确认</li></ol>') +
+    '<p class="muted" style="font-size:11.5px;line-height:1.7;margin:10px 0 0">' +
+    '装好之后<b>网址就不用记了</b>；iPhone 上加过主屏幕的网页，数据也不会被系统 7 天清掉。</p>',
+    null, '知道了');
+  const gc = $('#g-copy-url');
+  if (gc) gc.onclick = () => copyOrShow(SITE_URL);
+}
+function renderEntryCard() {
+  const box = $('#entry-body');
+  if (!box) return;
+  const url = entryUrl(String(location.protocol), String(location.href), SITE_URL);
+  const isLocal = String(location.protocol) === 'file:';
+  const onPhone = isTouchDevice();
+  let html = '';
+  if (isLocal) {
+    html += '<p class="muted" style="font-size:12.5px;line-height:1.8;margin-bottom:10px">' +
+      '你现在是<b>双击本地文件</b>打开的，手机用不了这个地址。手机上刷题请用下面的线上网址——' +
+      '两边的题库各自独立，搬家走「⬆ 导入备份 / 📋 粘贴备份文本」。</p>';
+  } else {
+    html += '<p class="muted" style="font-size:12.5px;line-height:1.8;margin-bottom:10px">' +
+      (onPhone
+        ? '<b>装到桌面</b>以后点图标就开，网址永远不用记，iPhone 上数据也更稳：'
+        : '手机上装一个桌面图标，点开就能刷，网址永远不用记。用手机<b>扫二维码</b>或把网址发给自己：') +
+      '</p>';
+  }
+  html += '<div class="row" style="align-items:center;margin:0 0 4px">' +
+    '<button class="btn' + (onPhone && !isLocal && deferredInstall ? ' primary' : '') + '" id="btn-entry-add">' +
+      (deferredInstall && !isLocal ? '⬇ 一键装到桌面' : '📲 加到主屏幕') + '</button>' +
+    '<button class="btn" id="btn-entry-qr">🔳 显示二维码</button>' +
+    '<button class="btn" id="btn-entry-copy">📋 复制网址</button>' +
+    '</div>' +
+    '<p style="margin:8px 0 0"><code style="font-size:12px;word-break:break-all">' + esc(url) + '</code></p>';
+  box.innerHTML = html;
+  const add = $('#btn-entry-add');
+  add.onclick = () => {
+    if (deferredInstall && !isLocal) deferredInstall.prompt().catch(() => {});
+    else installGuide();   // file:// 下也走这里：教步骤 + 顺手把线上网址复制出去
+  };
+  $('#btn-entry-qr').onclick = () => showEntryQR(url);
+  $('#btn-entry-copy').onclick = () => copyOrShow(url);
+}
 
 /* 手机上把侧栏变成底部 Tab Bar 后，吸底操作条和内容区要给它让位。
    不同机型（字体缩放 / 安全区）下高度不一样，所以运行时实测一次写进 CSS 变量。 */
@@ -5951,6 +6098,7 @@ try {
   window.addEventListener('beforeinstallprompt', e => {
     e.preventDefault();               // 别让浏览器自己弹，攒到我们的引导里用
     deferredInstall = e;
+    try { renderEntryCard(); } catch (err) {}   // 迟到了也补渲染：设置页的「一键装到桌面」按钮要能亮出来
   });
 } catch (err) {}
 function shouldShowPhoneDataTip() {
@@ -5979,7 +6127,8 @@ function showPhoneDataTip() {
       '<ol style="font-size:13px;line-height:1.9;color:var(--text-2);margin:0 0 12px;padding-left:20px">' +
       '<li><b>加到主屏幕</b>（最重要）：iPhone 上不加主屏幕的网页，' +
       '数据 7 天不打开就可能被系统清掉；加了之后跟 App 一样稳，打开还快。' +
-      '<span id="pwa-install-slot">' + installBtn + '</span></li>' +
+      '<span id="pwa-install-slot">' + installBtn + '</span>' +
+      '<br><span class="muted" style="font-size:11.5px">错过了也没关系：设置 → 📲 手机端入口，随时能再装。</span></li>' +
       '<li><b>攒一阵就导出一份</b>：设置 → 数据管理 →「⬇ 导出备份文件」，' +
       '存到微信「文件传输助手」——换手机、清缓存都不怕，拿文件点「⬆ 导入备份」全量回来</li>' +
       '<li><b>有电脑常用</b>：设置 → 数据管理 →「📋 粘贴备份文本」，' +
@@ -6014,6 +6163,7 @@ booting = false;
 autoFixCatHierarchy();   // 「第N章 ××」题库自动归到课程分类下 + 清空壳（幂等，已并过就不动）
 applyTheme();
 fillAI();
+renderEntryCard();   // 设置页首卡的「手机端入口」
 renderSources();
 renderBankSel();
 renderPracticeOverview();
