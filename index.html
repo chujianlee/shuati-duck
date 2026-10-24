@@ -821,7 +821,10 @@ body.has-topbar{padding-top:46px}
 
     <!-- ============ 设置 ============ -->
     <section class="view" id="view-settings">
-      <div class="page-head"><h2>设置</h2><p>AI 接口、数据与外观</p></div>
+      <div class="page-head"><h2>设置</h2><p>AI 接口、数据与外观</p>
+        <button class="btn sm" id="ver-line" title="点一下看最近更新了什么"
+          style="margin-top:8px">v<span id="ver-num"></span> · <span id="ver-date"></span></button>
+      </div>
       <div class="card" id="card-entry">
         <h3>📲 手机端入口（装一次，网址再也不丢）</h3>
         <div id="entry-body"></div>
@@ -1054,6 +1057,20 @@ function loadScript(src) {
 /* 题库名是用户随便填的，可能带 / \ : * ? " < > | 这类在 Windows 上非法的字符，
    直接拼进下载文件名会导致保存失败，或文件被存到别的目录里（比如名字含 "/"）。
    导出前统一清洗一遍。 */
+/* ==================== 版本号 ====================
+   为什么要有：以前「新功能怎么没看到」永远查不清——页面上一个版本号都没有，
+   用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
+   「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
+   现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
+const APP_VER = '18.1';
+const APP_VER_DATE = '10-24';
+const APP_VER_LOG = [
+  { v: '18.1', d: '10-24', t: '更新自己到位（不用手动刷新）+ 出错兜底 + 版本号可见' },
+  { v: '18.0', d: '10-23', t: '设置页加「📲 手机端入口」：装到桌面 / 二维码 / 复制网址' },
+  { v: '17.1', d: '10-22', t: '修「更新后 API Key 丢失」：Key 落盘 + 独立备份槽' },
+  { v: '17.0', d: '10-21', t: '修线上加载 40 秒（打开秒开）+ 导入长提示不再盖住题目' }
+];
+
 const BAD_FILENAME_CHARS = /[\\/:*?"<>|\x00-\x1F]/g;
 const WIN_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 function safeFileName(name, fallback) {
@@ -2008,7 +2025,9 @@ function syncStatusText() {
   const c = syncCfg();
   if (!syncReady(c)) return '还没配置：点「⚙ 连接设置」填上服务器地址和房间号。';
   const t = c.lastAt ? new Date(c.lastAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '从未';
-  return '房间「' + esc(c.room) + '」 · 上次同步：' + t + (c.lastMsg ? '（' + esc(c.lastMsg) + '）' : '');
+  // 「多久之前」比具体时刻直观得多：一眼知道另一台设备上的新题到底拉过来没有
+  return '房间「' + esc(c.room) + '」 · 上次同步：' + (c.lastAt ? fmtSince(c.lastAt) + '（' + t + '）' : '从未') +
+    (c.lastMsg ? '（' + esc(c.lastMsg) + '）' : '');
 }
 function renderSyncStatus() {
   const el = document.getElementById('sync-status');
@@ -5803,6 +5822,27 @@ function renderDataWhere() {
       (since > 0 ? '（之后新增 ' + since + ' 道，建议再导一份）' : '（已是最新）') : '从未导出');
 }
 
+/* 版本号：可点，点开看最近几次改了什么。
+   有了它，「我这边是不是最新版」再也不用靠猜——一眼就能对上。 */
+function renderVer() {
+  const n = $('#ver-num'), d = $('#ver-date');
+  if (n) n.textContent = APP_VER;
+  if (d) d.textContent = APP_VER_DATE;
+  const b = $('#ver-line');
+  if (b) b.onclick = () => modal('🦆 刷题鸭 v' + APP_VER,
+    '<p class="muted" style="font-size:12.5px;margin:0 0 12px">' +
+      '手机上看到「设置」页这一行写着 <b>v' + APP_VER + '</b>，就说明已经是最新的了；' +
+      '版本不一样，说明浏览器还开着旧页面，点下面这个按钮刷新一次即可。</p>' +
+    '<div style="font-size:12.5px;line-height:1.9">' +
+      APP_VER_LOG.map(x => '<div><b>v' + x.v + '</b> <span class="muted">' + x.d + '</span><br>' +
+        '<span style="color:var(--text-2)">' + x.t + '</span></div>').join('<hr style="border:0;border-top:1px solid var(--border);margin:8px 0">') +
+    '</div>' +
+    '<div style="margin-top:12px"><button class="btn sm" id="ver-reload">🔄 刷新页面（拉最新版）</button></div>',
+    null, '知道了');
+  const rb = $('#ver-reload');
+  if (rb) rb.onclick = () => { try { location.reload(); } catch (e) {} };
+}
+
 /* ==================== 按题目自带分类重新整理 ==================== */
 // 修「数字图像处理 包含 绪论」这类问题：批量导入时若丢了每题的章节标签（_cat），
 // 整门课的题会被塞进一个以文件名命名的题库、再套上文件夹名当分类。这个按钮把每题的
@@ -6064,6 +6104,14 @@ function renderEntryCard() {
     '<button class="btn" id="btn-entry-copy">📋 复制网址</button>' +
     '</div>' +
     '<p style="margin:8px 0 0"><code style="font-size:12px;word-break:break-all">' + esc(url) + '</code></p>';
+  // 没配多设备同步 → 顺手给个入口：配一次，两边的题自动一致，省掉来回导 JSON
+  let unpinned = false;
+  try { unpinned = !syncReady(syncCfg()); } catch (e) { unpinned = false; }
+  if (unpinned) {
+    html += '<p style="margin:10px 0 0"><button class="btn sm" id="btn-entry-sync">☁️ 让手机和电脑的题自动一致</button>' +
+      '<br><span class="muted" style="font-size:11.5px;line-height:1.7">' +
+      '配一次服务器，以后两边打开就自动同步，不用再来回导出 import。</span></p>';
+  }
   box.innerHTML = html;
   const add = $('#btn-entry-add');
   add.onclick = () => {
@@ -6072,6 +6120,8 @@ function renderEntryCard() {
   };
   $('#btn-entry-qr').onclick = () => showEntryQR(url);
   $('#btn-entry-copy').onclick = () => copyOrShow(url);
+  const sb = $('#btn-entry-sync');
+  if (sb) sb.onclick = () => { try { go('settings'); openSyncSetup(); } catch (e) {} };
 }
 
 /* 手机上把侧栏变成底部 Tab Bar 后，吸底操作条和内容区要给它让位。
@@ -6156,6 +6206,49 @@ function showPhoneDataTip() {
   } catch (e) {}
 }
 
+/* ==================== 崩溃兜底 ====================
+   任何一个没接住的错误，都不该让用户对着一个「点什么都没反应」的页面发呆，
+   更不该让他第一反应是「完了题是不是没了」。这里是最后一道防线：
+   出错时弹一条顶部红条，讲清楚数据没事，并给他「导出备份」「刷新」两个动作。
+   同一个页面只弹一次——一个信道上反复报错时不叠成一面墙。 */
+let crashBarShown = false;
+function showCrashBar(msg) {
+  if (crashBarShown) return;
+  crashBarShown = true;
+  try {
+    if (document.querySelector('#crash-bar')) return;
+    const b = document.createElement('div');
+    b.id = 'crash-bar';
+    b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:305;display:flex;' +
+      'align-items:center;gap:8px;flex-wrap:wrap;padding:9px 14px;background:#ffe9e9;' +
+      'color:#8a2020;border-bottom:1px solid #ffc9c9;font-size:12.5px;line-height:1.6';
+    b.innerHTML = '<span>⚠️ 页面刚才出了点小状况，<b>你的题和做题记录应该都还在</b>' +
+      '（数据存在本机浏览器里，不会因为这个错丢）。要不要顺手导出一份备份？</span>' +
+      '<button id="crash-export" class="btn sm">⬇ 导出备份</button>' +
+      '<button id="crash-reload" class="btn sm">🔄 刷新重试</button>' +
+      '<button id="crash-x">知道了</button>';
+    document.body.appendChild(b);
+    document.body.classList.add('has-topbar');
+    const x = document.querySelector('#crash-x');
+    if (x) x.onclick = () => b.remove();
+    const ce = document.querySelector('#crash-export');
+    if (ce) ce.onclick = () => { try { download('刷题鸭备份_紧急_' + today() + '.json', JSON.stringify(S, null, 2)); } catch (e) {} };
+    const cr = document.querySelector('#crash-reload');
+    if (cr) cr.onclick = () => { try { location.reload(); } catch (e) {} };
+  } catch (e) { /* 兜底的兜底：连提示都弹不出来也不能再抛 */ }
+}
+try {
+  window.addEventListener('error', e => {
+    // 资源加载失败（e.target 不是 window）不算应用崩溃：CDN 不通时很常见，不吓人
+    if (e && e.target && e.target !== window) return;
+    showCrashBar(String((e && e.message) || ''));
+  });
+  window.addEventListener('unhandledrejection', e => {
+    const r = e && e.reason;
+    showCrashBar(String((r && r.message) || r || ''));
+  });
+} catch (e) {}
+
 /* ==================== 启动 ==================== */
 booting = true;   // 这次 load() 内部自带的 save() 不算数据变动（见 save() 里的说明）
 load();
@@ -6170,6 +6263,7 @@ renderPracticeOverview();
 updateDue();
 renderQList();
 renderDataWhere();
+renderVer();
 renderBadNote();
 renderSyncStatus();
 renderAutoBak();
@@ -6199,6 +6293,26 @@ try { setTimeout(() => { if (shouldShowAutoBakTip()) showAutoBakTip(); }, 2500);
 try { setTimeout(() => { if (shouldShowPhoneDataTip()) showPhoneDataTip(); }, 2500); } catch (e) {}
 // 关页前再补一次断点书签（节流可能还没到间隔，这里尽力写一份最新进度）
 try { window.addEventListener('pagehide', () => { try { persistPractice(); } catch (e) {} }); } catch (e) {}
+/* 切回前台做两件事（这正是「手机 ↔ 电脑少切换」的关键一跳）：
+   ①让 Service Worker 顺手查一次有没有新版本——以前只有首次 load 才预热，
+     挂着后台半天也等不到更新；
+   ②配了多设备同步就拉一次：电脑上刚加的题，拿起手机打开就在了。 */
+try {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    try {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.ready.then(reg => {
+          if (reg && reg.active) reg.active.postMessage({ type: 'sw-prewarm' });
+        }).catch(() => {});
+      }
+    } catch (e) {}
+    try {
+      const c = syncCfg();
+      if (c && c.on && syncReady(c) && Date.now() - (Number(c.lastAt) || 0) > 3 * 60 * 1000) autoSync();
+    } catch (e) {}
+  });
+} catch (e) {}
 // 界面已经渲染好了，撤掉首屏加载提示
 try { var bs = document.getElementById('boot-splash'); if (bs) bs.remove(); } catch (e) {}
 // 离线打开：仅网页版注册 Service Worker（file:// 双击版浏览器不支持 SW，且本就不依赖网络）
@@ -6214,15 +6328,63 @@ try {
     });
   }
 } catch (e) {}
-// Service Worker 在后台静默更新完缓存后通知页面：显示「有新版本，点击刷新」。
-// 缓存优先能秒开，代价是用户可能一直用着旧版——这条提示把代价补回来。
+// Service Worker 在后台静默更新完缓存后通知页面。
+// 以前这里只弹一个小小的「有新版本 / 刷新」提示条等人点——对不会盯着看的人
+// 来说，等于新版本永远送不到他手上（他自己清楚记得「明明你说的改好了」）。
+// 现在：安全时机（没在刷题、没弹窗、手刚离开一会儿）就自动刷新一次并告知。
 try {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', ev => {
-      if (ev && ev.data && ev.data.type === 'sw-updated') showUpdateBar();
+      if (ev && ev.data && ev.data.type === 'sw-updated') onNewVersion();
     });
   }
 } catch (e) {}
+/* 最后一次人机交互的时间：用来挑「不打断人」的刷新时机。
+   用户正在点、正在看、正在答题的时候绝不动手，这是稳定性的底线。 */
+let lastActAt = Date.now();
+try {
+  ['click', 'keydown', 'touchstart', 'wheel'].forEach(t =>
+    window.addEventListener(t, () => { lastActAt = Date.now(); }, { passive: true }));
+} catch (e) {}
+// 正 view active 判断刷题页用
+// 当前视图（如 'practice'）：统一走 currentView()，别再自己猜类名
+function inQuizView() {
+  try { const v = currentView(); return v === 'practice' || v === 'exam'; }
+  catch (e) { return false; }
+}
+function modalOpen() {
+  try { return !!(document.querySelector('#modal-root') && document.querySelector('#modal-root').innerHTML); }
+  catch (e) { return false; }
+}
+/* 能不能刷新：①没弹窗 ②不在刷题页（切出刷题页再更新，绝不打断答题）
+   ③一刻钟内动手过就再等等。三条都满足才算安全。 */
+function safeToReload() {
+  if (modalOpen()) return false;
+  if (inQuizView()) return false;
+  return Date.now() - lastActAt > 15000;
+}
+let swAutoReloaded = false;   // 同一个页面会话里最多自动刷一次，防止来回抖
+function doReloadUpdate() {
+  if (swAutoReloaded) return;
+  swAutoReloaded = true;
+  try { persistPractice(); } catch (e) {}   // 先把断点进度写进去，再刷
+  const bar = document.querySelector('#sw-update');
+  if (bar) bar.remove();
+  toast('🦆 已更新到 v' + APP_VER + '：' + APP_VER_LOG[0].t, 'long');
+  setTimeout(() => { try { location.reload(); } catch (e) {} }, 1200);
+}
+function onNewVersion() {
+  showUpdateBar();                     // 兜底：万一自动刷新没跑成，提示条还在
+  if (swAutoReloaded) return;
+  if (safeToReload()) { doReloadUpdate(); return; }
+  // 不方便现在刷（在刷题 / 正要点）→ 挂起轮询，等到合适为止，最多等 10 分钟
+  let waited = 0;
+  const timer = setInterval(() => {
+    waited += 10000;
+    if (swAutoReloaded || waited > 600000) { clearInterval(timer); return; }
+    if (safeToReload()) { clearInterval(timer); doReloadUpdate(); }
+  }, 10000);
+}
 function showUpdateBar() {
   if (document.querySelector('#sw-update')) return;
   const b = document.createElement('div');

@@ -2816,5 +2816,28 @@ group('自动备份到文件（数据不丢）');
     eq('坏 href 不炸', R(`entryUrl('https:', '::::', 'FB')`), 'FB');
   }
 
+  /* ==================== 版本号 & 崩溃兜底 ==================== */
+  group('版本号 · 崩溃兜底');
+  {
+    const R = boot({});
+    // 版本号是用户判断「我看到的是不是最新版」的唯一依据，格式必须稳定
+    ok('APP_VER 是数字版本号', /^\d+\.\d+$/.test(R('APP_VER')), R('APP_VER'));
+    // 忘了把最新版本写进变更记录，用户点开就看不到自己这版改了什么 —— 用测试盯着
+    eq('变更记录第一条就是当前版本', R('APP_VER_LOG[0].v'), R('APP_VER'));
+    ok('变更记录按版本号倒序', R(`
+      (function(){ const vs = APP_VER_LOG.map(x => parseFloat(x.v));
+        return vs.every((v,i) => i === 0 || vs[i-1] > v); })()`), true);
+    ok('renderVer 把版本号写进页面', R(`(function(){ renderVer();
+      return ($('#ver-num').textContent === APP_VER) && ($('#ver-date').textContent === APP_VER_DATE); })()`), true);
+
+    /* 崩溃兜底只看「幂等标志」：同一个页面里反复报错不能叠成一面墙。
+       DOM 层面的数量断言放到 entry-e2e 里跑真浏览器——harness 的 querySelector
+       对任何选择器都会返回一个 stub 元素，在那里数不准。 */
+    ok('第一次报错后才插提示条', R('crashBarShown') === false);
+    R(`showCrashBar('第一次'); showCrashBar('第二次'); showCrashBar('第三次');`);
+    ok('反复报错标志置灰后不再重复弹', R('crashBarShown') === true);
+    ok('传空 / 传对象也不炸', R(`(function(){ try { showCrashBar(null); showCrashBar({}); return true; } catch(e){ return false; } })()`), true);
+  }
+
   report();
 })();
