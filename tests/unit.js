@@ -1404,14 +1404,28 @@ group('AI 接口与密钥');
     eq('示例题库不被当成真实题库', R('hadRealArchive'), false);
     ok('空存档提醒能弹出且不抛错', (() => { R('showFreshStartTip')(); return true; })());
     eq('提醒只弹一次（幂等）', (() => { R('showFreshStartTip')(); return true; })(), true);
-    ok('提醒条已挂到页面', R('document._elements').some(e => e.id === 'origin-warn'));
+    ok('提醒条已挂到页面', R('document._elements').some(e => e.id === 'fresh-warn'));
     ok('提醒里有找回入口', (() => {
-      const el = R('document._elements').find(e => e.id === 'origin-warn');
+      const el = R('document._elements').find(e => e.id === 'fresh-warn');
       return el && el.innerHTML.indexOf('找回数据') > 0;
     })());
     ok('提醒说明题没丢只是位置不对', (() => {
-      const el = R('document._elements').find(e => e.id === 'origin-warn');
-      return el && el.innerHTML.indexOf('没有丢') > 0;
+      const el = R('document._elements').find(e => e.id === 'fresh-warn');
+      return el && el.innerHTML.indexOf('题没丢') > 0;
+    })());
+    ok('不再与「换位置」提示条共用 id（避免同类元素抢同一个 id）', (() => {
+      const el = R('document._elements').find(e => e.id === 'fresh-warn');
+      return el && el.id !== 'origin-warn';
+    })());
+    ok('细则默认折叠（不铺满手机上半屏）', (() => {
+      const el = R('document._elements').find(e => e.id === 'fresh-warn');
+      if (!el) return false;
+      // 细则包在 .fw-detail 里，CSS 默认 display:none，展开靠 .open
+      return el.innerHTML.indexOf('fw-detail') > 0 && String(el.className || '').indexOf('open') < 0;
+    })());
+    ok('有一行内的「怎么搬过来？」和「知道了」两个按钮', (() => {
+      const el = R('document._elements').find(e => e.id === 'fresh-warn');
+      return el && el.innerHTML.indexOf('fresh-more') > 0 && el.innerHTML.indexOf('fresh-x') > 0;
     })());
 
     // 有真实题库的存档 → 不该触发提醒
@@ -1421,6 +1435,22 @@ group('AI 接口与密钥');
       ]}]
     }) } });
     eq('有真实题库时标记为已加载', R2('hadRealArchive'), true);
+  }
+
+  /* ==================== 1s. 顶部提示条定高 ==================== */
+  group('顶部提示条统一定高（不然提示条自己盖住内容，按钮像失灵）');
+  {
+    const R = boot({});
+    ok('refreshTopbars 可调用且不抛错', (() => { R('refreshTopbars')(); return true; })());
+    eq('没有提示条时高度为 0', R('refreshTopbars')(), 0);
+    ok('五个提示条都在监控名单里', (() => {
+      const list = R('TOPBAR_SELECTORS');
+      return ['#storage-warn', '#fresh-warn', '#origin-warn', '#quota-warn', '#crash-bar']
+        .every(x => list.indexOf(x) >= 0);
+    })());
+    // 提示条的 class 由 refreshTopbars 统一管：harness 里 body 没有 classList，
+    // 不能抛错（抛了会打断启动）
+    ok('body 没有 classList 时也不炸', (() => { try { R('refreshTopbars')(); return true; } catch (e) { return false; } })());
   }
 
   /* ==================== 1s. 粘贴备份文本（手机搬家） ==================== */
@@ -2468,7 +2498,27 @@ group('自动备份到文件（数据不丢）');
     // --- 「给题库上份保险」一次性引导：浏览器只允许本人点一次授权写文件，
     //    首次引导负责让这一次点击发生，之后全自动 ---
     const h8 = fakeHandle();
-    const R8 = boot({ extraGlobals: { showSaveFilePicker: async () => h8, indexedDB: fakeIDB() } });
+    // 保险引导只在「这个窗口里真有用户自己的题库」时才弹（示例题库不算）
+    const ownBank = { banks: [{ id: 'b1', name: '数字图像处理', cat: '数字图像处理', questions: [
+      { id: 'q1', type: 'single', stem: '甲', options: ['a', 'b'], answer: 'A' }] }], activeBank: 'b1' };
+    const seedOwn = extra => Object.assign({
+      activeBank: 'b1', ai: {}, log: {}, theme: 'light', sources: []
+    }, ownBank, extra || {});
+    const R8 = boot({
+      storage: { [LS_KEY]: JSON.stringify(seedOwn()) },
+      extraGlobals: { showSaveFilePicker: async () => h8, indexedDB: fakeIDB() }
+    });
+    eq('只有示例题（没有自己的题库）时不引导', (() => {
+      const R0 = boot({ extraGlobals: { showSaveFilePicker: async () => fakeHandle(), indexedDB: fakeIDB() } });
+      R0('$("#modal-root").innerHTML = ""');
+      return R0('shouldShowAutoBakTip()');
+    })(), false);
+    eq('有真实题库 + 条件齐全 → 引导', (() => {
+      const R1 = boot({ storage: { [LS_KEY]: JSON.stringify(seedOwn()) },
+        extraGlobals: { showSaveFilePicker: async () => fakeHandle(), indexedDB: fakeIDB() } });
+      R1('$("#modal-root").innerHTML = ""');
+      return R1('shouldShowAutoBakTip()');
+    })(), true);
     // 启动时 AI 配置引导会先占住弹窗（无 Key 新用户的常态）：保险引导不覆盖它
     eq('AI 引导占着弹窗时不引导', R8('shouldShowAutoBakTip()'), false);
     R8('$("#modal-root").innerHTML = ""');   // 用户关掉 AI 引导
@@ -2498,7 +2548,7 @@ group('自动备份到文件（数据不丢）');
     eq('浏览器不支持时不弹', R8d('shouldShowAutoBakTip()'), false);
     // 有别的弹窗占着（用户自己开的）：不覆盖、也不烧掉机会
     const R8e = boot({
-      storage: { [LS_KEY]: JSON.stringify({ banks: [], activeBank: null, ai: { key: 'sk-x' }, log: {}, theme: 'light', sources: [], apiSetupSeen: true }) },
+      storage: { [LS_KEY]: JSON.stringify(seedOwn({ ai: { key: 'sk-x' }, apiSetupSeen: true })) },
       extraGlobals: { showSaveFilePicker: async () => fakeHandle() }
     });
     R8e('$("#modal-root").innerHTML = "<div>别的弹窗</div>"');
@@ -2903,6 +2953,74 @@ group('自动备份到文件（数据不丢）');
     try { await R(`judgeEssay({stem:'x',answer:'y'}, 'z')`); }
     catch (e) { noKeyErr = String((e && e.message) || e); }
     ok('没有 Key 时抛的错是给人看的', /API Key/.test(noKeyErr), noKeyErr);
+  }
+
+  /* ==================== 1u. 打印复习单（A4 / 存 PDF） ==================== */
+  group('打印复习单（A4 / 存 PDF）');
+  {
+    const mkQ = (id, type, extra) => Object.assign({
+      id, type, stem: '题目' + id, options: ['甲', '乙', '丙', '丁'],
+      answer: 'A', explanation: '解析' + id
+    }, extra || {});
+    const seed = {
+      banks: [{ id: 'b1', name: '数字图像处理', cat: '数字图像处理', questions: [
+        mkQ('q1', 'single'),
+        mkQ('q2', 'multiple', { answer: ['A', 'C'] }),
+        mkQ('q3', 'judge', { answer: 'T', options: ['正确', '错误'] }),
+        mkQ('q4', 'blank', { answer: ['8', '八'] }),
+        mkQ('q5', 'essay', { answer: '先滤波再锐化' })
+      ] }],
+      activeBank: 'b1', ai: {}, log: {}, theme: 'light', sources: []
+    };
+    const R = boot({ storage: { [LS_KEY]: JSON.stringify(seed) } });
+
+    // ① 各题型的答案都要变成人看得懂的一行
+    eq('单选答案', R(`printAnswerText({type:'single',answer:'B'})`), 'B');
+    eq('多选数组拼成 AC', R(`printAnswerText({type:'multiple',answer:['A','C']})`), 'AC');
+    eq('多选字符串去掉杂字符并大写', R(`printAnswerText({type:'multiple',answer:'a,c'})`), 'AC');
+    eq('判断 T → 正确', R(`printAnswerText({type:'judge',answer:'T'})`), '正确');
+    eq('判断 F → 错误', R(`printAnswerText({type:'judge',answer:'F'})`), '错误');
+    eq('填空多写法', R(`printAnswerText({type:'blank',answer:['8','八']})`), '8　/　八');
+    eq('简答原样输出', R(`printAnswerText({type:'essay',answer:'先滤波再锐化'})`), '先滤波再锐化');
+    eq('空答案不崩', R(`printAnswerText({type:'single'})`), '');
+
+    // ② 三个范围的关系
+    eq('五道题都在题库里（可被打印）', R(`allQ().length`), 5);
+    eq('没有错题/到期题时「今日」范围为空', R(`printSheetQs('due').length`), 0);
+    eq('没有错题标记时「全部错题」也为空', R(`printSheetQs('wrong').length`), 0);
+
+    // 同一题同时有 wrong 和 rev（历史数据可能出现）→ 今日范围里只印一次
+    const dueQ = { id: 'd1', type: 'single', stem: '到期题', options: ['甲', '乙'], answer: 'A',
+      wrong: { level: 0, nextAt: '2000-01-01', cnt: 1 }, rev: { level: 0, nextAt: '2000-01-01' } };
+    const R2 = boot({ storage: { [LS_KEY]: JSON.stringify({
+      banks: [{ id: 'b2', name: '数字图像处理', cat: '数字图像处理',
+        questions: [dueQ, mkQ('q9', 'single', { wrong: { level: 0, nextAt: '2999-01-01', cnt: 2 } })] }],
+      activeBank: 'b2', ai: {}, log: {}, theme: 'light', sources: []
+    }) } });
+    eq('错题与复习题重复时按 id 去重', R2(`printSheetQs('due').length`), 1);
+    eq('全部错题只算真错题', R2(`printSheetQs('wrong').length`), 2);
+    eq('全部待复习只算 rev', R2(`printSheetQs('rev').length`), 1);
+
+    // ③ 三种答案位置
+    const endHTML = R(`buildPrintSheetHTML(allQ(), 'end', {scope:'今日到期', date:'2026-11-11'})`);
+    ok('文末模式：有答案区标题', endHTML.indexOf('答案与解析') >= 0);
+    ok('文末模式：正文里不夹答案', endHTML.indexOf('答案：') < 0);
+    ok('含题号 1.', endHTML.indexOf('<span class="ps-no">1.</span>') >= 0);
+    ok('含选项 A. 甲', endHTML.indexOf('A. 甲') >= 0);
+    ok('含题型标签', endHTML.indexOf('多选') >= 0);
+    ok('含页脚提示', endHTML.indexOf('刷题鸭') >= 0);
+    ok('填空题留了手写横线', endHTML.indexOf('______') >= 0);
+    const inlineHTML = R(`buildPrintSheetHTML(allQ(), 'inline', {})`);
+    ok('每题下方模式：正文有答案', inlineHTML.indexOf('答案：') >= 0);
+    ok('每题下方模式：解析也印出来', inlineHTML.indexOf('解析：') >= 0);
+    ok('每题下方模式：没有文末答案区', inlineHTML.indexOf('ps-key') < 0);
+    const noneHTML = R(`buildPrintSheetHTML(allQ(), 'none', {})`);
+    ok('纯练习卷：不印答案', noneHTML.indexOf('答案：') < 0 && noneHTML.indexOf('答案与解析') < 0);
+    ok('空范围给一句人话', R(`buildPrintSheetHTML([], 'end', {})`).indexOf('没有要打印的题') >= 0);
+    // 题干里的换行要真换行，不能挤成一行
+    ok('题干换行被转成 <br>', R(`buildPrintSheetHTML([{id:'x',type:'single',stem:'第一行\\n第二行',options:['a'],answer:'A'}], 'none', {}).indexOf('<br>')`) >= 0);
+    // XSS 防护：题干里的尖括号必须转义，不然打印单会被题库内容注入
+    ok('题干中的标签被转义', R(`buildPrintSheetHTML([{id:'x',type:'single',stem:'<img src=x onerror=alert(1)>',options:['a'],answer:'A'}], 'end', {}).indexOf('<img')`) < 0);
   }
 
   report();
