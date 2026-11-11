@@ -1062,9 +1062,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.1';
-const APP_VER_DATE = '10-24';
+const APP_VER = '18.2';
+const APP_VER_DATE = '11-11';
 const APP_VER_LOG = [
+  { v: '18.2', d: '11-11', t: '简答题有了 AI 判分：分数 + 答到/漏掉要点 + 改进建议' },
   { v: '18.1', d: '10-24', t: '更新自己到位（不用手动刷新）+ 出错兜底 + 版本号可见' },
   { v: '18.0', d: '10-23', t: '设置页加「📲 手机端入口」：装到桌面 / 二维码 / 复制网址' },
   { v: '17.1', d: '10-22', t: '修「更新后 API Key 丢失」：Key 落盘 + 独立备份槽' },
@@ -1221,7 +1222,7 @@ const TYPE_BADGE = {
   multiple: { cls: 'multiple', txt: '☑️ 多选题', hint: '可以选多个' },
   judge:    { cls: 'judge',    txt: '✅ 判断题', hint: '选正确或错误' },
   blank:    { cls: 'blank',    txt: '✏️ 填空题', hint: '按空位依次填写' },
-  essay:    { cls: 'essay',    txt: '📝 简答题', hint: '写完后自评' }
+  essay:    { cls: 'essay',    txt: '📝 简答题', hint: '写完可让 AI 判分' }
 };
 const INTERVALS = [1, 2, 4, 7, 15, 30]; // 艾宾浩斯间隔（天）
 const PRESETS = {
@@ -4538,7 +4539,7 @@ function resumePractice() {
   const r = P.results[idx];
   P.answered = !!r;
   P.picked = r ? r.picked : null;
-  P.selfDone = !!(r && r.essay);
+  P.selfDone = essaySelfDone(r);
   $('#p-setup').style.display = 'none';
   $('#p-done').style.display = 'none';
   $('#p-run').style.display = '';
@@ -4731,6 +4732,13 @@ function submit() {
     const box = $('#essay-in');
     P.picked = box ? String(box.value || '') : (P.picked || '');
     P.answered = true;
+    /* 把用户写的答案落进 results 并持久化：此前只放在 P.picked 里，
+       一旦刷新/切走再回来就没了（写了十分钟的东西凭空消失，很打击人）。
+       这里不写 ok：还没自评，记账为空。 */
+    const rec = P.results[P.idx] || (P.results[P.idx] = { essay: true });
+    rec.essay = true;
+    rec.picked = P.picked;
+    persistPractice();
     renderQ();          // 必须先把 #p-card 重建好（含空的 #fb-slot），再填反馈
     showEssayReview(q); // 参考答案 / 评分要点 / 自评按钮
     return;
@@ -4796,38 +4804,202 @@ function objFeedbackHTML(q, res, head) {
     (q.explanation ? '<div class="expl"><b>解析：</b>' + nl2br(q.explanation) + '</div>' : '');
 }
 
+/* 简答题「是否已经自评（记账）」。不能只看 r.essay —— AI 判过分、或者只提交了
+   答案还没点按钮时，记录里同样有 essay:true，但账还没记。只有 ok 是布尔才算评过，
+   否则回看时会误判成「已评过」而不给按钮，等于这题永远记不上。 */
+function essaySelfDone(r) { return !!(r && r.essay && typeof r.ok === 'boolean'); }
+
+/* 自评按钮组。recommend：'1' 会了 / '0' 还要练 / '' 不推荐。
+   AI 判过之后按它的结论把对应按钮做成主按钮——手指示意图，但按不按由人决定。 */
+function selfBtnsHTML(recommend) {
+  const cls = v => 'btn sm' + (recommend === v ? ' primary' : v === '0' ? ' danger' : '');
+  return '<div class="row" style="margin-top:10px"><span class="muted" style="font-size:12.5px">自评：</span>' +
+    '<button class="' + cls('1') + '" data-self="1">😎 会了</button>' +
+    '<button class="' + cls('0') + '" data-self="0">😵 还要练</button></div>';
+}
+function bindSelfBtns(q) {
+  const btns = $$('#fb-slot [data-self]');
+  btns.forEach(b => b.onclick = () => {
+    const isOk = b.dataset.self === '1';
+    if (!selfAssess(q, isOk)) return;                   // 已评过，忽略重复点击
+    btns.forEach(x => (x.disabled = true));              // 评完禁用，避免脏数据
+    $('#p-ok').textContent = '✓ ' + P.ok;
+    $('#p-no').textContent = '✗ ' + P.no;
+    /* 记账后重绘反馈区：把「已自评：会了 / 还要练」钉在那儿。
+       不重绘的话按钮只是变灰，用户看不出这题到底判成什么了；
+       AI 的判分分析也会一起保留（它存在 P.results 里）。 */
+    showEssayReview(q);
+    toast(isOk ? '👍 记下了' : '📌 已加入错题本');
+  });
+}
+// AI 判分结论卡片：分数 + 答到 / 漏掉 / 一句建议
+function essayAIHTML(v) {
+  const tone = v.verdict === 'ok' ? 'ok' : 'err';
+  const row = (icon, label, arr) => arr && arr.length
+    ? '<div style="margin-top:6px;font-size:12.5px"><b>' + icon + ' ' + label + '：</b>' + esc(arr.join('；')) + '</div>'
+    : '';
+  return '<div class="feedback ' + tone + '" style="margin-top:10px">' +
+      '🤖 AI 判分：<b>' + v.score + ' 分</b>　' + esc(verdictLabel(v)) +
+      row('✅', '答到', v.hit) +
+      row('❗', '漏掉', v.miss) +
+      (v.tip ? '<div style="margin-top:6px;font-size:12.5px"><b>💡 建议：</b>' + esc(v.tip) + '</div>' : '') +
+      '<div class="muted" style="margin-top:6px;font-size:11.5px">仅供参考 —— 最终按哪个记，由你点下面的按钮决定。</div>' +
+    '</div>';
+}
+
 // headTxt 用于「直接看答案」这种不是自评产生的结论
 function showEssayReview(q, headTxt) {
   const done = !!P.selfDone;
   const r = P.results[P.idx];
-  $('#fb-slot').innerHTML =
+  const ai = r && r.ai;
+  const hasAns = !!(r && r.peek ? false : String(P.picked || '').trim());
+  let html =
     '<div class="expl"><b>参考答案：</b>' + nl2br(q.answer || '（暂无，可在题库管理里补充）') + '</div>' +
     (q.explanation ? '<div class="expl"><b>评分要点：</b>' + nl2br(q.explanation) + '</div>' : '') +
+    (ai ? essayAIHTML(ai) : '') +
     (done
-      // 回看已自评过的题：显示结论，不再给按钮，避免重复计数
+      // 回看已自评过的题：显示结论，不再给记账按钮，避免重复计数
       ? '<div class="row" style="margin-top:12px"><span class="chip ' + (r && r.ok ? 'ok' : 'err') + '">' +
           esc(headTxt || (r && r.ok ? '已自评：😎 会了' : '已自评：😵 还要练')) + '</span></div>'
-      : '<div class="row" style="margin-top:12px"><span class="muted" style="font-size:12.5px">自评：</span>' +
-          '<button class="btn primary sm" data-self="1">😎 会了</button>' +
-          '<button class="btn sm danger" data-self="0">😵 还要练</button></div>');
-  if (done) return;
-  const btns = $$('#fb-slot [data-self]');
-  btns.forEach(b => b.onclick = () => {
-    if (!selfAssess(q, b.dataset.self === '1')) return; // 已评过，忽略重复点击
-    btns.forEach(x => (x.disabled = true));              // 评完禁用，避免脏数据
-    $('#p-ok').textContent = '✓ ' + P.ok;
-    $('#p-no').textContent = '✗ ' + P.no;
-    toast(b.dataset.self === '1' ? '👍 记下了' : '📌 已加入错题本');
-  });
+      : selfBtnsHTML(ai ? (verdictToOk(ai) ? '1' : '0') : ''));
+  // AI 判分入口：写过答案才给（空白答案没什么可评的），已经判过就给「重判」
+  if (hasAns) {
+    html += '<div class="row" style="margin-top:8px">' +
+      '<button class="btn sm" data-judge="1">' + (ai ? '🤖 重新判一次' : '🤖 让 AI 判一下') + '</button>' +
+      (ai ? '' : '<span class="muted" style="font-size:11.5px;line-height:1.6">' +
+        '用你自己的 API，一次几分钱；没配 Key 也能照常自评</span>') +
+      '</div>';
+  }
+  $('#fb-slot').innerHTML = html;
+  if (!done) bindSelfBtns(q);
+  const jb = $('#fb-slot [data-judge]');
+  if (jb) jb.onclick = () => runEssayJudge(jb);
 }
 
-// 简答题自评。幂等：同一题重复调用只会计数一次，
-// 防止用户连点按钮导致 ok/no/错题本被灌水。
+/* 点「AI 判分」：判完只更新反馈区，不碰记账 —— 用户自己点按钮才算数。
+   失败就把按钮恢复原样并说清原因，绝不留一个卡在「判分中…」的死按钮。 */
+async function runEssayJudge(btn) {
+  const q = P.list[P.idx];
+  if (!q) return;
+  const r = P.results[P.idx] || (P.results[P.idx] = { essay: true });
+  if (btn) { btn.disabled = true; btn.textContent = '🤖 判分中…'; }
+  try {
+    const v = await judgeEssay(q, P.picked || r.picked || '');
+    r.ai = v;
+    persistPractice();   // 判分结论也要进断点存档，否则切走/刷新就白判了
+    // 只重绘反馈区：题目区（含用户写的原文）不重绘，不闪、不丢焦点
+    const cur = P.list[P.idx];
+    if (cur === q) showEssayReview(q);
+    toast('🤖 判完了：' + v.score + ' 分 · ' + verdictLabel(v), 'long');
+  } catch (e) {
+    if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = '🤖 让 AI 判一下'; }
+    toast('AI 判分没成功：' + String((e && e.message) || e) + '　（不影响自评，直接点下面按钮就行）', 'long');
+  }
+}
+
+/* ==================== 简答题 AI 判分 ====================
+   此前简答题只有「自己说会了 / 不会」两个按钮，等于没有反馈闭环：
+   写完了不知道差在哪，自评又容易手松（写了两行就点「会了」）。
+   这里补上 AI 批改：给学生答案一个分数、指出答到/漏掉的要点、给一句改法。
+   三条底线（比功能本身重要）：
+   ① 只做参考，不替用户记账——最终点「会了 / 还要练」的仍然是人，
+      否则一次误判就污染了遗忘曲线和错题本；
+   ② 失败绝不挡路：没有 Key、网络不通、模型抽风，都只是不给分，
+      自评按钮照旧在；
+   ③ 判分结果缓存在 P.results[idx].ai，回看不再重复请求（省钱也省时间）。 */
+const ESSAY_JUDGE_TIMEOUT = 20000;   // 20 秒还不回就放弃，别让用户对着转圈等
+
+function buildEssayJudgePrompt(q, answer) {
+  const std = String((q && q.answer) || '').trim() || '（题库未提供参考答案）';
+  const pts = String((q && q.explanation) || '').trim();
+  const stem = String((q && q.stem) || '').trim();
+  return '你是一位严谨的课程助教，要批改一道简答题。只输出 JSON，不要任何解释文字。\n\n' +
+    '【题目】\n' + stem + '\n\n' +
+    '【参考答案】\n' + std + '\n' +
+    (pts ? '\n【评分要点】\n' + pts + '\n' : '') +
+    '\n【学生作答】\n' + String(answer || '').slice(0, 4000) + '\n\n' +
+    '评分标准：\n' +
+    '1. 只要覆盖了参考答案的核心要点即算正确；表述不同但意思对，必须给分；\n' +
+    '2. 漏掉一半以上要点算未掌握；\n' +
+    '3. 答非所问、空白、只把题目复述一遍，一律算未掌握；\n' +
+    '4. 分值 0-100 取整数。\n\n' +
+    '输出格式（严格 JSON，字段名照抄）：\n' +
+    '{"score":0,"verdict":"ok","hit":["答到的要点"],"miss":["漏掉的要点"],"tip":"一句话改进建议"}\n' +
+    'verdict 只能取 ok（掌握）/ partial（部分正确）/ no（未掌握）。';
+}
+
+/* 从模型输出里挖出 JSON。模型常见三种不听话：包 ```json 代码块、
+   前后加一句「好的，批改如下：」、字段名换大小写。全都兼容，
+   实在解析不出就返回 null（调用方按失败处理，绝不猜分数）。 */
+function parseEssayVerdict(raw) {
+  if (!raw) return null;
+  let s = String(raw).trim();
+  s = s.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+  let obj = null;
+  try { obj = JSON.parse(s); } catch (e) {
+    const a = s.indexOf('{'), b = s.lastIndexOf('}');
+    if (a < 0 || b <= a) return null;
+    let body = s.slice(a, b + 1);
+    try { obj = JSON.parse(body); }
+    catch (e2) {
+      // 被截断的（max_tokens 掐断）交给现成的修复器再试一次
+      try { const fixed = repairJson(body); obj = fixed ? JSON.parse(fixed) : null; } catch (e3) { obj = null; }
+    }
+  }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+  let score = Number(obj.score != null ? obj.score : obj.Score);
+  if (!isFinite(score)) score = NaN;
+  let verdict = String(obj.verdict || obj.Verdict || '').toLowerCase().trim();
+  if (verdict !== 'ok' && verdict !== 'partial' && verdict !== 'no') {
+    // 没给 verdict 就按分数推：≥80 算掌握，≥50 部分正确
+    verdict = isFinite(score) ? (score >= 80 ? 'ok' : score >= 50 ? 'partial' : 'no') : '';
+  }
+  if (!verdict) return null;
+  if (!isFinite(score)) score = verdict === 'ok' ? 85 : verdict === 'partial' ? 60 : 30;
+  score = Math.max(0, Math.min(100, Math.round(score)));
+  const list = v => Array.isArray(v) ? v.map(x => String(x || '').trim()).filter(Boolean).slice(0, 6) : [];
+  return {
+    score: score,
+    verdict: verdict,
+    hit: list(obj.hit),
+    miss: list(obj.miss),
+    tip: String(obj.tip || '').trim().slice(0, 300)
+  };
+}
+
+// 只有「掌握」才记作会；部分正确也算没过——考场上少一个要点就是要扣分
+function verdictToOk(v) { return !!v && v.verdict === 'ok'; }
+
+function verdictLabel(v) {
+  if (!v) return '';
+  return { ok: '掌握', partial: '部分正确', no: '未掌握' }[v.verdict] || '';
+}
+
+/* 真正去问 AI。超时用 Promise.race 兜住：callAI 内部没有超时，
+   遇到对方挂住会一直转圈，那比判不了分更糟。 */
+async function judgeEssay(q, answer) {
+  if (!S.ai.endpoint || !S.ai.key) {
+    throw new Error('还没配 API Key：设置 → 🤖 AI 接口，填一次就能用 AI 判分');
+  }
+  const p = callAI(buildEssayJudgePrompt(q, answer));
+  const timer = new Promise((_, rej) =>
+    setTimeout(() => rej(new Error('AI 判分超时（20 秒没回应），可以直接自己评')), ESSAY_JUDGE_TIMEOUT));
+  const raw = await Promise.race([p, timer]);
+  const v = parseEssayVerdict(raw);
+  if (!v) throw new Error('AI 的回复没看懂（不是合法 JSON），可以直接自己评');
+  return v;
+}
 function selfAssess(q, isOk) {
   if (P.selfDone) return false;
   P.selfDone = true;
   record(q, isOk);
-  P.results[P.idx] = { picked: P.picked, ok: isOk, essay: true };
+  /* 合并而不是整条替换：这条记录里可能已经有 AI 判分结论（r.ai），
+     整体覆盖会把它冲掉——用户回头再看就只剩一句「已自评」，等于白判一次。 */
+  const rec = P.results[P.idx] || {};
+  rec.picked = P.picked;
+  rec.ok = isOk;
+  rec.essay = true;
+  P.results[P.idx] = rec;
   syncJump();
   persistPractice();
   return true;
@@ -4972,7 +5144,7 @@ function gotoQ(i) {
   const r = P.results[i];
   P.answered = P.examMode ? false : !!r;
   P.picked = r ? r.picked : null;
-  P.selfDone = !!(r && r.essay);
+  P.selfDone = essaySelfDone(r);
   renderQ();
   // 模考中不重放反馈：交了卷才有讲评，不然翻回去就泄题了
   if (r && !P.examMode) {
@@ -5006,8 +5178,10 @@ function syncJump() {
   let h = '';
   for (let i = 0; i < P.list.length; i++) {
     const r = P.results[i];
+    // 三态：对 ✓ / 错 ✗ / 还没定论（简答写了答案或等判分）就留空，别谎报成错
+    const mark = r ? (r.ok === true ? ' ✓' : r.ok === false ? ' ✗' : '') : '';
     h += '<option value="' + i + '"' + (i === P.idx ? ' selected' : '') + '>第 ' + (i + 1) + ' 题' +
-      (r ? (r.ok ? ' ✓' : ' ✗') : '') + '</option>';
+      mark + '</option>';
   }
   sel.innerHTML = h;
 }
@@ -5090,9 +5264,11 @@ function startExam() {
     type: $('#p-type').value, limit: +$('#p-limit').value || 0
   });
   const essayN = qs.filter(q => q.type === 'essay').length;
-  qs = qs.filter(q => q.type !== 'essay');   // 简答题没法自动判分，模考先不收
-  if (!qs.length) return toast('这个条件下没有可考的题（简答题不支持模考）');
-  if (essayN) toast('模考暂不支持简答题，已排除 ' + essayN + ' 道', 'long');
+  /* 简答题不进模考：AI 判分是逐题、异步、还要花钱的，三十道简答在考场里
+     排队等模型，比不考还难受。模考只收能当场判定对错的题型。 */
+  qs = qs.filter(q => q.type !== 'essay');
+  if (!qs.length) return toast('这个条件下没有可考的题（简答题只支持普通练习 / AI 判分）');
+  if (essayN) toast('模考不收简答题（改到普通练习里做，能看 AI 判分），已排除 ' + essayN + ' 道', 'long');
   go('practice'); // 重置到设置页态，再打开运行态
   clearPractice();  // 模考不进续刷：开考先清掉任何旧书签
   P = { list: qs, idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null,

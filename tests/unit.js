@@ -2839,5 +2839,71 @@ group('自动备份到文件（数据不丢）');
     ok('传空 / 传对象也不炸', R(`(function(){ try { showCrashBar(null); showCrashBar({}); return true; } catch(e){ return false; } })()`), true);
   }
 
+  /* ==================== 简答题 AI 判分 ==================== */
+  group('简答题·AI 判分');
+  {
+    const R = boot({});
+
+    // ① 模型给的 JSON 外面裹了代码块 / 前后有话，都要能挖出来
+    eq('剥掉 ```json 代码块',
+      R(`parseEssayVerdict('\`\`\`json\\n{"score":90,"verdict":"ok","hit":["提到了要点"],"miss":[],"tip":"不错"}\\n\`\`\`').score`), 90);
+    eq('前后带解释文字也能解析',
+      R(`parseEssayVerdict('好的，批改如下：{"score":55,"verdict":"partial"} 以上。').verdict`), 'partial');
+    eq('字段名大小写兼容',
+      R(`parseEssayVerdict('{"Score":70,"Verdict":"partial"}').score`), 70);
+
+    // ② 只给分数没给 verdict → 按分数推（≥80 掌握 / ≥50 部分 / 其余未掌握）
+    eq('90 分推成 ok', R(`parseEssayVerdict('{"score":90}').verdict`), 'ok');
+    eq('60 分推成 partial', R(`parseEssayVerdict('{"score":60}').verdict`), 'partial');
+    eq('20 分推成 no', R(`parseEssayVerdict('{"score":20}').verdict`), 'no');
+    // ③ 只给 verdict 没给分数 → 按结论补一个合理分，不能是 NaN
+    eq('只给 verdict 也能给出分数', R(`parseEssayVerdict('{"verdict":"no"}').score`), 30);
+    // ④ 分数越界要夹住：模型偶尔会给 120 或负数
+    eq('120 分夹到 100', R(`parseEssayVerdict('{"score":120,"verdict":"ok"}').score`), 100);
+    eq('负分夹到 0', R(`parseEssayVerdict('{"score":-5,"verdict":"no"}').score`), 0);
+    // ⑤ 压根不是 JSON / 空 → 返回 null，调用方按失败处理，绝不瞎给分
+    eq('一堆废话 → null', R(`parseEssayVerdict('我不知道该怎么打分')`), null);
+    eq('空串 → null', R(`parseEssayVerdict('')`), null);
+    eq('数组 → null', R(`parseEssayVerdict('[1,2,3]')`), null);
+    // ⑥ 要点列表：非数组 / 混入空值都要清理，且最多 6 条（防止糊一屏）
+    eq('hit 过滤空值并截断',
+      R(`parseEssayVerdict('{"score":80,"verdict":"ok","hit":["a","","b",null,"c","d","e","f","g"]}').hit.length`), 6);
+    eq('hit 不是数组 → 空数组',
+      R(`parseEssayVerdict('{"score":80,"verdict":"ok","hit":"不是数组"}').hit`), []);
+
+    // ⑦ 只有「掌握」才算会：部分正确在考场上一样要扣分
+    eq('ok → 记对', R(`verdictToOk({verdict:'ok'})`), true);
+    eq('partial → 记对？不', R(`verdictToOk({verdict:'partial'})`), false);
+    eq('no → 记错', R(`verdictToOk({verdict:'no'})`), false);
+    eq('null 安全', R(`verdictToOk(null)`), false);
+    eq('中文结论', R(`verdictLabel({verdict:'partial'})`), '部分正确');
+
+    // ⑧ prompt 必须带上题干、参考答案、评分要点、学生答案（缺一样都可能判偏）
+    R(`globalThis.__q = { stem:'简述进程与线程的区别', answer:'进程是资源分配单位', explanation:'要点：地址空间、切换开销' }`);
+    const p = R(`buildEssayJudgePrompt(__q, '线程更轻')`);
+    ok('prompt 含题干', p.indexOf('简述进程与线程的区别') >= 0);
+    ok('prompt 含参考答案', p.indexOf('进程是资源分配单位') >= 0);
+    ok('prompt 含评分要点', p.indexOf('地址空间、切换开销') >= 0);
+    ok('prompt 含学生答案', p.indexOf('线程更轻') >= 0);
+    ok('prompt 要求只输出 JSON', /只输出 JSON/.test(p));
+    // 没有参考答案的题也不能崩，且要明确告诉模型「未提供」
+    ok('缺参考答案时不崩', R(`buildEssayJudgePrompt({stem:'题干'}, '答').indexOf('题库未提供参考答案')`) >= 0);
+    // 学生粘贴上万字也不该把请求撑爆（截断到 4000 字）
+    ok('超长答案被截断', R(`buildEssayJudgePrompt(__q, 'x'.repeat(9000)).length`) < 6000);
+
+    // ⑨ 记账边界：只在真正点了「会了 / 还要练」之后才算已自评
+    eq('只有 essay 标记：不算已自评', R(`essaySelfDone({essay:true})`), false);
+    eq('AI 判过分但没点按钮：还是不算', R(`essaySelfDone({essay:true, ai:{score:90}})`), false);
+    eq('点了「还要练」：算', R(`essaySelfDone({essay:true, ok:false})`), true);
+    eq('点了「会了」：算', R(`essaySelfDone({essay:true, ok:true})`), true);
+    eq('null 安全', R(`essaySelfDone(null)`), false);
+
+    // ⑩ 没配 Key 时不能发请求，且要给一句人话
+    let noKeyErr = '';
+    try { await R(`judgeEssay({stem:'x',answer:'y'}, 'z')`); }
+    catch (e) { noKeyErr = String((e && e.message) || e); }
+    ok('没有 Key 时抛的错是给人看的', /API Key/.test(noKeyErr), noKeyErr);
+  }
+
   report();
 })();
