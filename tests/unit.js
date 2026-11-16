@@ -3050,5 +3050,117 @@ group('自动备份到文件（数据不丢）');
     })());
   }
 
+  group('每日存档（零授权往下载文件夹留一份）');
+  {
+    const own = { storage: { [LS_KEY]: JSON.stringify({
+      banks: [{ id: 'b1', name: '数字图像处理', cat: '数字图像处理', questions: [
+        { id: 'q1', type: 'single', stem: '甲', options: ['a', 'b'], answer: 'A' }] }],
+      activeBank: 'b1'
+    }) } };
+
+    const R = boot(own);
+    eq('每日存档默认就是开着的', R('S.dailyBak.on'), true);
+    eq('dailyBakOn() 跟着状态走', R('dailyBakOn()'), true);
+    ok('提示条进了顶栏定高名单', R('TOPBAR_SELECTORS').indexOf('#autobak-bar') >= 0);
+
+    // download() 会 document.createElement('a') 并写 a.download，桩里能捞到文件名
+    const dl = () => R('document._elements.map(e => e.download).filter(Boolean)');
+    R('booting = false; S.dailyBak = { on: true, day: "", at: 0, name: "", n: 0 };');
+    eq('第一次导出成功', R('dailyBakExport(false)'), true);
+    const first = dl();
+    ok('文件名带日期', /^刷题鸭备份_\d{4}-\d{2}-\d{2}\.json$/.test(first[0] || ''), first[0]);
+    eq('同一天第二次不再导出（一天一份）', R('dailyBakExport(false)'), false);
+    eq('用户手点「现在存一份」可以再存', R('dailyBakExport(true)'), true);
+    const twice = dl();
+    ok('同一天第二份带序号，不覆盖', /_2\.json$/.test(twice[twice.length - 1] || ''), twice[twice.length - 1]);
+
+    // 只有 8 道示例题时不该往硬盘里写东西
+    const Rs = boot({});
+    eq('只有示例题时不导出', Rs('booting = false; S.dailyBak = { on: true, day: "", at: 0, name: "", n: 0 }; dailyBakExport(false)'), false);
+
+    // 关掉之后不再自动写
+    R('S.dailyBak = { on: false, day: "", at: 0, name: "", n: 0 };');
+    eq('关掉后 dailyBakOn() 为 false', R('dailyBakOn()'), false);
+    eq('关掉后不会偷偷导出', R('dailyBakExport(false)'), false);
+
+    // save() 必须把「今天存过」一起落盘，否则每次打开都会重复下载
+    const R2 = boot(own);
+    R2('booting = false; S.dailyBak = { on: true, day: "", at: 0, name: "", n: 0 }; dailyBakExport(false); save();');
+    const savedDay = R2('(JSON.parse(localStorage.getItem("shuati_duck_v1")).dailyBak || {}).day');
+    eq('存档里记下了「今天已存」', savedDay === R2('today()'), true);
+
+    // load() 白名单：新增字段必须能搬回来
+    const R3 = boot({ storage: { [LS_KEY]: JSON.stringify({
+      banks: [{ id: 'b1', name: '数字图像处理', questions: [{ id: 'q1', type: 'judge', stem: '甲', answer: 'T' }] }],
+      dailyBak: { on: false, day: '2026-01-01', at: 123, name: 'x.json', n: 2 },
+      autoBakBarOff: true
+    }) } });
+    eq('load 搬回 dailyBak.on', R3('S.dailyBak.on'), false);
+    eq('load 搬回 dailyBak.day', R3('S.dailyBak.day'), '2026-01-01');
+    eq('load 搬回 autoBakBarOff', R3('S.autoBakBarOff'), true);
+
+    // 设置页文案（go('settings') 里会调 renderDailyBak）
+    ok('设置页能说清「下载文件夹」这件事', (() => {
+      R2('go("settings")');
+      return /下载/.test(R2('$("#dailybak-status").innerHTML'));
+    })());
+
+    // save() 里那个自动触发：电脑上会存，手机上不存（否则天天弹下载框）
+    const dn = () => R('document._elements.filter(e => e.download).length');
+    const n0 = dn();
+    R('booting = false; S.dailyBak = { on: true, day: "", at: 0, name: "", n: 0 }; maybeDailyBak();');
+    eq('电脑上动一下数据就自动存一份', dn(), n0 + 1);
+
+    const Rt = boot({ storage: own.storage, extraGlobals: { matchMedia: () => ({ matches: true }) } });
+    const t0 = Rt('document._elements.filter(e => e.download).length');
+    Rt('booting = false; S.dailyBak = { on: true, day: "", at: 0, name: "", n: 0 }; maybeDailyBak();');
+    eq('触屏设备上不自动存（免得天天弹下载框）', Rt('document._elements.filter(e => e.download).length'), t0);
+
+    // 已经在自动存了，就别再催「手动导出」（把阈值凑满来验证守卫本身）
+    R('exportNagShown = false; S.dailyBak.on = true; S.lastExportQ = countQs(S) - 40; maybeNagExport();');
+    eq('每日存档开着时不再催手动导出', R('exportNagShown'), false);
+    R('exportNagShown = false; S.dailyBak.on = false; maybeNagExport();');
+    eq('关掉之后恢复提醒', R('exportNagShown'), true);
+  }
+
+  group('「还没开自动备份」常驻提示条');
+  {
+    const ownQ = {
+      banks: [{ id: 'b1', name: '数字图像处理', cat: '数字图像处理', questions: [
+        { id: 'q1', type: 'single', stem: '甲', options: ['a', 'b'], answer: 'A' }] }],
+      activeBank: 'b1'
+    };
+    const withPicker = extra => boot(Object.assign({
+      storage: { [LS_KEY]: JSON.stringify(ownQ) },
+      extraGlobals: { showSaveFilePicker: async () => fakeHandle() }
+    }, extra || {}));
+
+    const Rb = withPicker();
+    eq('有真题库 + 没开备份 → 挂出常驻条', Rb('maybeShowAutoBakBar()'), true);
+    const barHTML = Rb('(document._elements.find(e => e.id === "autobak-bar") || {}).innerHTML || ""');
+    ok('条上有「开启」和「不再提示」两个按钮',
+      /autobak-bar-on/.test(barHTML) && /autobak-bar-x/.test(barHTML));
+    eq('同一会话不重复挂', Rb('maybeShowAutoBakBar()'), false);
+
+    // 点 ✕ → 记住「别再来烦」
+    Rb('document.getElementById("autobak-bar-x").onclick()');
+    eq('点 ✕ 后记下 autoBakBarOff', Rb('S.autoBakBarOff'), true);
+    eq('之后彻底不显示（即使重置会话标志）', Rb('autoBakBarShown = false; maybeShowAutoBakBar()'), false);
+
+    const On = withPicker();
+    On('S.autoBak.on = true');
+    eq('已经开了自动备份就不再提醒', On('maybeShowAutoBakBar()'), false);
+
+    const Off = withPicker();
+    Off('S.autoBakBarOff = true');
+    eq('用户说过「不再提示」就不挂', Off('maybeShowAutoBakBar()'), false);
+
+    const Empty = boot({ extraGlobals: { showSaveFilePicker: async () => fakeHandle() } });
+    eq('只有示例题时不挂（没什么可保险的）', Empty('maybeShowAutoBakBar()'), false);
+
+    const NoPicker = boot({ storage: { [LS_KEY]: JSON.stringify(ownQ) } });
+    eq('浏览器不支持写文件时不挂（挂了也没用）', NoPicker('maybeShowAutoBakBar()'), false);
+  }
+
   report();
 })();

@@ -278,6 +278,17 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
   border-radius:8px;padding:3px 10px;cursor:pointer;font-size:12px;font-weight:600}
 #mirror-warn button#mirror-restore{background:var(--brand);color:#fff;border-color:var(--brand)}
 #mirror-warn b{color:inherit}
+/* 「还没开自动备份」的常驻细提示条：绿色不是警告，是「有个更省心的办法」。
+   它替代不了浏览器的手势要求（选文件必须本人点一下），所以做成常驻可关闭，
+   一天不点就提醒一天，点 ✕ 则永久不再出现。 */
+#autobak-bar{position:fixed;top:0;left:0;right:0;z-index:301;display:flex;align-items:center;
+  justify-content:center;flex-wrap:wrap;gap:8px;padding:9px 14px;font-size:12.5px;
+  background:var(--ok-soft);color:var(--ok);border-bottom:1px solid rgba(0,184,148,.35)}
+#autobak-bar button{flex:none;border:1px solid currentColor;background:transparent;color:inherit;
+  border-radius:8px;padding:3px 10px;cursor:pointer;font-size:12px;font-weight:600}
+#autobak-bar button#autobak-bar-on{background:var(--ok);color:#fff;border-color:var(--ok)}
+#autobak-bar b{color:inherit}
+#autobak-bar .ab-x{border:none!important;font-weight:400!important;opacity:.75;padding:3px 6px!important}
 
 /* 存储写满时的顶部警示条：比 toast 更进一步——写满后每次保存都会失败，
    不处理的话刷新页面就回到上一次成功保存，新题和做题记录全丢 */
@@ -513,7 +524,7 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
   html,body{background:#fff !important}
   body{padding-top:0 !important}
   .app,#boot-splash,#modal-root,#toast-root,#sw-update,#storage-warn,#fresh-warn,
-  #origin-warn,#quota-warn,#crash-bar{display:none !important}
+  #mirror-warn,#autobak-bar,#origin-warn,#quota-warn,#crash-bar{display:none !important}
   #print-root{display:block !important;color:#000}
   #print-root *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
@@ -976,6 +987,13 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
           <button class="btn" id="btn-autobak-off" style="display:none">关闭自动备份</button>
         </div>
         <div id="autobak-status" class="muted" style="font-size:11.5px;margin-top:8px"></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn" id="btn-dailybak" style="display:none"
+            title="不用授权、不用选文件：每天第一次动数据时，自动往「下载」文件夹丢一份完整备份">💾 每日存档到下载文件夹</button>
+          <button class="btn" id="btn-dailybak-now" style="display:none">现在存一份</button>
+          <button class="btn" id="btn-dailybak-off" style="display:none">关闭每日存档</button>
+        </div>
+        <div id="dailybak-status" class="muted" style="font-size:11.5px;margin-top:8px"></div>
         <div id="storage-meter" class="muted" style="font-size:11.5px;margin-top:10px"></div>
         <div id="mirror-status" class="muted" style="font-size:11.5px;margin-top:8px"></div>
         <div id="data-where" class="muted" style="font-size:11.5px;margin-top:8px"></div>
@@ -1129,9 +1147,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.4';
+const APP_VER = '18.5';
 const APP_VER_DATE = '11-16';
 const APP_VER_LOG = [
+  { v: '18.5', d: '11-16', t: '每日存档：每天自动往「下载」文件夹存一份完整备份（不用授权），并把「自动备份到文件」做成常驻提示' },
   { v: '18.4', d: '11-16', t: '本机第二副本：清掉浏览器数据也能一键把题捞回来 + 申请持久化存储' },
   { v: '18.3', d: '11-11', t: '错题本可一键打印 A4 复习单 / 存 PDF（答案能印文末）；新设备首开的提示墙收成一行' },
   { v: '18.2', d: '11-11', t: '简答题有了 AI 判分：分数 + 答到/漏掉要点 + 改进建议' },
@@ -1218,7 +1237,7 @@ const storage = store || {
    可空存档那条能有 290px 高 → 提示条自己盖住下面 250px 的内容，
    手指点在「设置」页第一张卡上，命中的其实是提示条（像是按钮失灵）。
    这里统一实测：取所有可见提示条里最低的那条底边，写进 --topbar-h。 */
-const TOPBAR_SELECTORS = ['#storage-warn', '#fresh-warn', '#mirror-warn', '#origin-warn', '#quota-warn', '#crash-bar'];
+const TOPBAR_SELECTORS = ['#storage-warn', '#fresh-warn', '#mirror-warn', '#autobak-bar', '#origin-warn', '#quota-warn', '#crash-bar'];
 function refreshTopbars() {
   try {
     let h = 0;
@@ -1387,6 +1406,11 @@ let S = {
   examDate: '',         // 考试日期 YYYY-MM-DD——考前计划用
   autoBak: { on: false, at: 0, qs: 0, name: '' },  // 自动备份到本地文件的状态（句柄另存 IndexedDB）
   autoBakTipSeen: false,  // 「给题库上份保险」的一次性引导是否已弹过
+  // 每日存档：零授权、零点击，每天第一次动数据时往「下载」文件夹丢一份完整 JSON。
+  // 它是「自动备份到文件」的兜底——那功能要用户亲手点一次授权，万一没点/点了取消，
+  // 这条仍然能保证磁盘上有一份跟浏览器没关系的存档。默认开。
+  dailyBak: { on: true, day: '', at: 0, name: '', n: 0 },
+  autoBakBarOff: false,   // 「还没开自动备份」常驻条被 ✕ 掉（永久不再提示）
   /* 断点续刷：刷到一半被切断（手机上最容易被锁屏/切微信打断）时留下的一张「书签」。
      只存题目 id 名单 + 进度 + 作答结果，不存题目副本 —— 题目可能被编辑或删除，
      按 id 现查才是准的，也不会把题库在存档里抄第二份撑大 localStorage。 */
@@ -1592,6 +1616,9 @@ function showQuotaBar() {
 let booting = false;
 function save() {
   try {
+    // 每日存档要放在序列化之前：它会把「今天已存过」写进 S.dailyBak.day，
+    // 那一行必须一起落进这次写入，否则下次打开又会以为今天没存过、重复下载。
+    maybeDailyBak();
     // 时间戳要在序列化之前写好，否则存进去的是上一次的时间
     if (!booting) S.savedAt = Date.now();
     const s = JSON.stringify(S);
@@ -1632,6 +1659,9 @@ function maybeNagExport() {
     return;
   }
   if (n < EXPORT_NAG) return;
+  // 每日存档已经在往硬盘里写完整备份了，再催「手动导出」只是重复打扰。
+  // 手机上那条自动存档不跑（见 maybeDailyBak），所以手机上照旧提醒。
+  if (dailyBakOn() && !isTouchDevice()) return;
   exportNagShown = true;
   toast('💾 已新增 ' + n + ' 道题，建议到「设置 → 数据管理」导出一份备份文件', 'long');
 }
@@ -1683,6 +1713,12 @@ function load() {
     if (d.autoBak && typeof d.autoBak === 'object') {
       S.autoBak = Object.assign({}, S.autoBak, d.autoBak);
     }
+    // 每日存档状态（last/at 没搬过来的话，每次打开都会以为今天还没存过 → 反复下载）
+    if (d.dailyBak && typeof d.dailyBak === 'object') {
+      S.dailyBak = Object.assign({}, S.dailyBak, d.dailyBak);
+    }
+    // 「还没开自动备份」提示条被关掉过就别再来烦（不搬这行等于永远关不掉）
+    S.autoBakBarOff = !!d.autoBakBarOff;
     // 同步配置（服务器地址 / 房间号 / 密码 / 上次同步时间）
     S.sync = (d.sync && typeof d.sync === 'object') ? d.sync
       : { on: false, url: '', room: '', token: '', lastAt: 0, lastMsg: '' };
@@ -1854,6 +1890,80 @@ function maybeAutoBak(json) {
   autoBakWrite(json, false).then(wrote => { if (wrote) renderAutoBak(); }).catch(() => {});
 }
 
+/* ==================== 每日存档到「下载」文件夹 ====================
+   为什么除了「自动备份到文件」还要这一条：
+     showSaveFilePicker 必须由用户亲手点一次才有授权。万一他一直没点、点了取消、
+     或者哪天浏览器把权限收回，那份「脱离浏览器」的存档就一直是空的。
+   这条走 <a download>，不需要任何授权，代价只是「一天最多一份、文件名带日期」。
+   两者是叠加关系：开了自动备份的人照样有每日存档（多一个时间点的快照，不冲突）。 */
+let dailyBakBusy = false;      // 正在导出（防 save() 重入导致一天导出好几份）
+function dailyBakOn() { return !!(S.dailyBak && S.dailyBak.on); }
+/* 真正导出。force=true 是用户手点「现在存一份」，不受「今天已存过」限制 */
+function dailyBakExport(force) {
+  if (!dailyBakOn() && !force) return false;
+  if (!force && !hasOwnBanks()) return false;   // 只有 8 道示例题时别往硬盘里丢垃圾
+  if (!force && countQs(S) <= 0) return false;
+  const day = today();
+  const wasToday = (S.dailyBak.day === day);
+  if (!force && wasToday) return false;                 // 一天一份
+  const times = wasToday ? (S.dailyBak.n || 0) : 0;
+  // 同一天点第二次「现在存一份」→ 加序号，免得浏览器把它存成「(1)」「(2)」
+  const name = '刷题鸭备份_' + day + (times > 0 ? '_' + (times + 1) : '') + '.json';
+  try {
+    download(name, JSON.stringify(S, null, 2));
+  } catch (e) { return false; }
+  S.dailyBak.day = day;
+  S.dailyBak.at = Date.now();
+  S.dailyBak.name = name;
+  S.dailyBak.n = times + 1;
+  return true;
+}
+/* save() 最前面调用（在序列化之前），这样 day/at 能一起落进这次写入 */
+function maybeDailyBak() {
+  if (!dailyBakOn() || dailyBakBusy) return;
+  if (booting) return;                       // 启动那次 save() 不算「今天动过数据」
+  // 手机/平板：每次自动存都要过一遍下载弹窗，天天弹只会烦人。
+  // 所以自动存档只在电脑上跑；手机上想存就点「现在存一份」。
+  if (isTouchDevice()) return;
+  if (S.dailyBak.day === today()) return;
+  dailyBakBusy = true;
+  try { dailyBakExport(false); } finally { dailyBakBusy = false; }
+}
+function renderDailyBak() {
+  const box = $('#dailybak-status');
+  if (!box) return;
+  const btn = $('#btn-dailybak'), now = $('#btn-dailybak-now'), off = $('#btn-dailybak-off');
+  const on = dailyBakOn(), st = S.dailyBak || {};
+  if (btn) btn.style.display = on ? 'none' : '';
+  if (now) now.style.display = on ? '' : 'none';
+  if (off) off.style.display = on ? '' : 'none';
+  if (!on) {
+    box.innerHTML = '💾 每日存档已关闭。打开后每天第一次动数据时，会自动往<b>「下载」文件夹</b>存一份完整备份'
+      + '（文件名带日期，不用授权、不用选文件）。';
+    return;
+  }
+  const when = st.at ? fmtTime(new Date(st.at)) : '';
+  if (isTouchDevice()) {
+    box.innerHTML = '💾 每日存档：<b>手机上不自动存</b>（每次都要弹下载框，太烦）。'
+      + '想留一份就点「现在存一份」，或换电脑用它自动存。'
+      + (st.name ? '（最近一份：' + esc(st.name) + '）' : '');
+    return;
+  }
+  box.innerHTML = '💾 每日存档已开启 · 每天一份到<b>「下载」文件夹</b>'
+    + (st.name ? '（最近一份：' + esc(st.name) + (when ? '，' + when : '') + '）' : '（今天还没有动数据，动一下就会存）')
+    + '<br><span style="opacity:.75">这是保底：想让它<b>每次保存都更新同一个文件</b>，用上面的「🔒 自动备份到文件」更好。</span>';
+}
+$('#btn-dailybak').onclick = () => { S.dailyBak.on = true; save(); renderDailyBak(); toast('💾 每日存档已开启'); };
+$('#btn-dailybak-off').onclick = () => {
+  S.dailyBak.on = false; save(); renderDailyBak();
+  toast('已关闭每日存档（已经存到「下载」文件夹的文件还在）');
+};
+$('#btn-dailybak-now').onclick = () => {
+  const ok = dailyBakExport(true);
+  save(); renderDailyBak();
+  toast(ok ? '已存一份到「下载」文件夹：' + S.dailyBak.name : '这次没存成，稍后再试', 'long');
+};
+
 /* ==================== 本机第二副本（IndexedDB） ====================
    为什么还要这一份：localStorage 是最容易「被清掉」的地方 ——
    用户在设置里点「清除网站数据」、空间不足时浏览器回收、装个清理插件，都会把它抹掉；
@@ -1993,6 +2103,8 @@ async function autoBakOpen() {
   try {
     h = await window.showSaveFilePicker({
       suggestedName: '刷题鸭自动备份.json',
+      // 默认落到桌面：这是唯一「换个地方也能看到」的位置，比埋在一堆目录里强
+      startIn: 'desktop',
       types: [{ description: '刷题鸭备份', accept: { 'application/json': ['.json'] } }]
     });
   } catch (e) { return; }   // 用户取消 → 什么都不做
@@ -2536,7 +2648,7 @@ function go(v) {
   if (v === 'library') renderLibrary();
   if (v === 'wrong') renderWrong();
   if (v === 'stats') renderStats();
-  if (v === 'settings') { renderDataWhere(); fillExam(); renderAutoBak(); renderStorageMeter(); renderMirrorStatus(); }
+  if (v === 'settings') { renderDataWhere(); fillExam(); renderAutoBak(); renderDailyBak(); renderStorageMeter(); renderMirrorStatus(); }
   if (v === 'import') renderBadNote();
   if (v === 'practice') {
     $('#p-run').style.display = 'none';
@@ -4595,6 +4707,15 @@ function gotoLibraryAfterImport() {
     const v = document.querySelector('.view.on');
     if (v && v.id === 'view-import') go('library');
   } catch (e) {}
+  // 刚导进题，「这个窗口还没有题库」那条提示已经过时了。留着它有两个坏处：
+  // ① 用户会以为导入没成功；② 它占着顶部，后面「上保险」的提示会被判为让位而不出现。
+  try {
+    const f = document.querySelector('#fresh-warn');
+    if (f && hasOwnBanks() && typeof f.remove === 'function') { f.remove(); refreshTopbars(); }
+  } catch (e) {}
+  // 导完题的这一刻，才是最该提醒「把题存到浏览器外面」的时候（启动弹窗只在开机时弹一次）。
+  // 延后一点，避开「导入成功」的 toast 和可能还在的确认框。
+  try { setTimeout(() => { maybeShowAutoBakBar(); }, 1500); } catch (e) {}
 }
 
 /* ------------------------------------------------------------------
@@ -6309,6 +6430,53 @@ function showAutoBakTip() {
     });
   } catch (e) {}
 }
+/* 弹窗只弹一次；但「没过脑子就点掉了」的人很多，一次之后再没机会。
+   所以补一条常驻细提示条：只要还没开自动备份、并且有真题库，就一直在顶上待着，
+   点「开启」走同一个授权流程，点 ✕ 则永久不再出现（记 S.autoBakBarOff）。 */
+let autoBakBarShown = false;   // 本会话已挂过（避免重复 append）
+/* 元素是否真的在文档里。为什么要绕：真实 DOM 里"没挂上"返回 null，
+   但测试桩的 getElementById 永远返回对象，直接判真假会把正路也堵死。 */
+function elAttached(el) {
+  if (!el) return false;
+  try { return !!(el.parentNode || el.offsetHeight); } catch (e) { return false; }
+}
+/* 别的顶部提示条在场时让位（它们优先级更高，叠两层会盖住内容） */
+function topbarBusy() {
+  return ['mirror-warn', 'origin-warn', 'quota-warn', 'fresh-warn', 'storage-warn', 'crash-bar']
+    .some(id => { try { return elAttached(document.getElementById(id)); } catch (e) { return false; } });
+}
+function maybeShowAutoBakBar() {
+  if (!STORAGE_OK) return false;
+  if (!autoBakSupported()) return false;
+  if (autoBakOn()) return false;
+  if (S.autoBakBarOff) return false;
+  if (!hasOwnBanks()) return false;
+  if (autoBakBarShown) return false;
+  if (!document.body) return false;
+  try { if (elAttached(document.getElementById('autobak-bar'))) return false; } catch (e) {}
+  if (topbarBusy()) return false;
+  const el = document.createElement('div');
+  el.id = 'autobak-bar';
+  el.innerHTML = '<span>🛟 题只存在浏览器里。</span>'
+    + '<span>点一下开启「自动备份到文件」，以后<b>每次保存都自动写一份到桌面</b>，清缓存也不怕。</span>'
+    + '<button id="autobak-bar-on">🔒 开启</button>'
+    + '<button class="ab-x" id="autobak-bar-x" title="以后不再提示">✕</button>';
+  document.body.appendChild(el);
+  autoBakBarShown = true;
+  refreshTopbars();
+  const close = () => {
+    try { if (el.parentNode) el.parentNode.removeChild(el); else if (el.remove) el.remove(); } catch (e) {}
+    refreshTopbars();
+  };
+  const von = document.getElementById('autobak-bar-on');
+  if (von) von.onclick = () => { autoBakOpen().then(close).catch(close); };
+  const vx = document.getElementById('autobak-bar-x');
+  if (vx) vx.onclick = () => {
+    S.autoBakBarOff = true; save(); close();
+    toast('已不再提示（随时可在 设置 → 数据管理 里手动开启）');
+  };
+  return true;
+}
 $('#s-preset').onchange = e => {
   const p = PRESETS[e.target.value];
   if (p) { $('#s-endpoint').value = p.endpoint; $('#s-model').value = p.model; }
@@ -6876,7 +7044,7 @@ try { setTimeout(() => { autoSync(); }, 2000); } catch (e) {}
 try { setTimeout(() => { autoBakResume(); }, 1500); } catch (e) {}
 // 没开过自动备份就引导一次（一次性）：防丢的「最后一公里」只能由用户点一下，
 // 这里负责让这一次点击发生——之后每次保存自动备份，再不用管
-try { setTimeout(() => { if (shouldShowAutoBakTip()) showAutoBakTip(); }, 2500); } catch (e) {}
+try { setTimeout(() => { if (shouldShowAutoBakTip()) showAutoBakTip(); else maybeShowAutoBakBar(); }, 2500); } catch (e) {}
 // 手机（浏览器没有自动备份能力）：引导怎么手动保数据（与上面互斥，同一时刻只弹一个）
 try { setTimeout(() => { if (shouldShowPhoneDataTip()) showPhoneDataTip(); }, 2500); } catch (e) {}
 // 关页前再补一次断点书签（节流可能还没到间隔，这里尽力写一份最新进度）
