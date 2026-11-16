@@ -3023,5 +3023,32 @@ group('自动备份到文件（数据不丢）');
     ok('题干中的标签被转义', R(`buildPrintSheetHTML([{id:'x',type:'single',stem:'<img src=x onerror=alert(1)>',options:['a'],answer:'A'}], 'end', {}).indexOf('<img')`) < 0);
   }
 
+  /* ==================== 1v. 本机第二副本（IndexedDB） ==================== */
+  group('本机第二副本（localStorage 被清时把题捞回来）');
+  {
+    const R = boot({});
+    ok('maybeMirror 可调用且不抛错', (() => { R('maybeMirror')('{"banks":[]}'); return true; })());
+    ok('checkMirrorRestore 在没有 IndexedDB 时也不炸', (() => { R('checkMirrorRestore')(); return true; })());
+    ok('clearMirrorSafe 不抛错', (() => { R('clearMirrorSafe')(); return true; })());
+    ok('副本提示条也在顶栏监控名单里', R('TOPBAR_SELECTORS').indexOf('#mirror-warn') >= 0);
+    eq('只有示例题时 hasOwnBanks 为 false（不写副本）', R('hasOwnBanks()'), false);
+
+    // 有真实题库才算「值得留副本」
+    const R2 = boot({ storage: { [LS_KEY]: JSON.stringify({
+      banks: [{ id: 'b1', name: '数字图像处理', cat: '数字图像处理', questions: [
+        { id: 'q1', type: 'single', stem: '甲', options: ['a', 'b'], answer: 'A' }] }],
+      activeBank: 'b1'
+    }) } });
+    eq('有真实题库时 hasOwnBanks 为 true', R2('hasOwnBanks()'), true);
+    ok('写副本时会带上题数与题库名（供提示条显示）', (() => {
+      // 用真 IndexedDB 太麻烦，这里换掉 mirrorPut 抓参数即可
+      // （vm 里不要用裸变量赋值，必须挂 globalThis，否则跨 evaluate 读不到）
+      R2('globalThis.__rec = null; mirrorLastAt = 0; mirrorWriting = false; autoBakStore.mirrorPut = r => { globalThis.__rec = r; return Promise.resolve(true); }');
+      R2('maybeMirror(JSON.stringify(S))');
+      const rec = R2('globalThis.__rec');
+      return !!rec && rec.qs === 1 && rec.banks === 1 && rec.json.indexOf('数字图像处理') > 0;
+    })());
+  }
+
   report();
 })();

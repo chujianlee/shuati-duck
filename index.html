@@ -270,6 +270,14 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
   border-top:1px dashed currentColor;padding-top:8px;margin-top:2px;opacity:.95}
 #fresh-warn.open .fw-detail{display:block}
 #fresh-warn .fw-detail .row{gap:8px;flex-wrap:wrap;margin-top:8px}
+/* 「本机还有一份存档，要不要恢复」—— 蓝色不像警告，更像一个补救机会 */
+#mirror-warn{position:fixed;top:0;left:0;right:0;z-index:301;display:flex;align-items:center;
+  justify-content:center;flex-wrap:wrap;gap:8px;padding:9px 14px;font-size:12.5px;
+  background:var(--brand-soft);color:var(--brand);border-bottom:1px solid rgba(90,110,220,.35)}
+#mirror-warn button{flex:none;border:1px solid currentColor;background:transparent;color:inherit;
+  border-radius:8px;padding:3px 10px;cursor:pointer;font-size:12px;font-weight:600}
+#mirror-warn button#mirror-restore{background:var(--brand);color:#fff;border-color:var(--brand)}
+#mirror-warn b{color:inherit}
 
 /* 存储写满时的顶部警示条：比 toast 更进一步——写满后每次保存都会失败，
    不处理的话刷新页面就回到上一次成功保存，新题和做题记录全丢 */
@@ -969,6 +977,7 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
         </div>
         <div id="autobak-status" class="muted" style="font-size:11.5px;margin-top:8px"></div>
         <div id="storage-meter" class="muted" style="font-size:11.5px;margin-top:10px"></div>
+        <div id="mirror-status" class="muted" style="font-size:11.5px;margin-top:8px"></div>
         <div id="data-where" class="muted" style="font-size:11.5px;margin-top:8px"></div>
         <div class="muted" style="font-size:11.5px;margin-top:6px">
           数据存在本机浏览器（localStorage），不上传任何服务器。<b>换电脑、清缓存、换打开方式前，先导出一份备份文件</b>
@@ -1120,9 +1129,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.3';
-const APP_VER_DATE = '11-11';
+const APP_VER = '18.4';
+const APP_VER_DATE = '11-16';
 const APP_VER_LOG = [
+  { v: '18.4', d: '11-16', t: '本机第二副本：清掉浏览器数据也能一键把题捞回来 + 申请持久化存储' },
   { v: '18.3', d: '11-11', t: '错题本可一键打印 A4 复习单 / 存 PDF（答案能印文末）；新设备首开的提示墙收成一行' },
   { v: '18.2', d: '11-11', t: '简答题有了 AI 判分：分数 + 答到/漏掉要点 + 改进建议' },
   { v: '18.1', d: '10-24', t: '更新自己到位（不用手动刷新）+ 出错兜底 + 版本号可见' },
@@ -1208,7 +1218,7 @@ const storage = store || {
    可空存档那条能有 290px 高 → 提示条自己盖住下面 250px 的内容，
    手指点在「设置」页第一张卡上，命中的其实是提示条（像是按钮失灵）。
    这里统一实测：取所有可见提示条里最低的那条底边，写进 --topbar-h。 */
-const TOPBAR_SELECTORS = ['#storage-warn', '#fresh-warn', '#origin-warn', '#quota-warn', '#crash-bar'];
+const TOPBAR_SELECTORS = ['#storage-warn', '#fresh-warn', '#mirror-warn', '#origin-warn', '#quota-warn', '#crash-bar'];
 function refreshTopbars() {
   try {
     let h = 0;
@@ -1598,6 +1608,7 @@ function save() {
       if (pushSnap(S)) lastSnapAt = now;
     }
     maybeAutoBak(s);   // 开了自动备份就顺手往用户的文件里写一份（内部节流，失败静默）
+    maybeMirror(s);    // 再往 IndexedDB 留一份（不依赖授权，localStorage 被清时能救回来）
     maybeNagExport();
     // 同步写回本地时不要再触发一次推送，否则会自己踢自己形成循环
     if (!syncApplying) scheduleSync();
@@ -1705,6 +1716,11 @@ function load() {
 const AUTOBAK_DB = 'shuati_duck_fs';
 const AUTOBAK_STORE = 'handles';
 const AUTOBAK_KEY = 'autobak';
+/* 本机第二副本（IndexedDB）：不依赖任何用户授权，和 localStorage 是两套存储。
+   localStorage 被「清除网站数据」清掉、或配额写满时，这份往往还在 —— 开机能一键捞回来。 */
+const MIRROR_STORE = 'mirror';
+const MIRROR_KEY = 'last';
+const MIRROR_GAP = 5000;         // 两次镜像写入最小间隔（答题是高频操作）
 const AUTOBAK_GAP = 3000;        // 两次写入最小间隔（答题是高频操作，不必每题都写）
 const AUTOBAK_FAIL_GAP = 10000;  // 写入失败后的退避间隔：文件被删/权限没了时别每答一题就重试
 const AUTOBAK_MAX_FAIL = 3;      // 连续失败这么多次，设置页才提示异常
@@ -1730,15 +1746,44 @@ const autoBakStore = (() => {
     const db = idb();
     if (!db) return Promise.resolve(null);
     return new Promise((res, rej) => {
-      const rq = db.open(AUTOBAK_DB, 1);
+      // 版本 2：新增 mirror 库（老库只剩 handles，升级时补建，不能删老库）
+      const rq = db.open(AUTOBAK_DB, 2);
       rq.onupgradeneeded = () => {
-        try { rq.result.createObjectStore(AUTOBAK_STORE); } catch (e) {}
+        try { if (!rq.result.objectStoreNames.contains(AUTOBAK_STORE)) rq.result.createObjectStore(AUTOBAK_STORE); } catch (e) {}
+        try { if (!rq.result.objectStoreNames.contains(MIRROR_STORE)) rq.result.createObjectStore(MIRROR_STORE); } catch (e) {}
       };
       rq.onsuccess = () => res(rq.result);
       rq.onerror = () => rej(rq.error || new Error('indexedDB 失败'));
     });
   }
+  // 通用的「读/写/删一个 key」小工具，句柄和镜像都走它
+  function readKey(store, key) {
+    return openDb().then(d => {
+      if (!d || !d.objectStoreNames.contains(store)) return null;
+      return new Promise((res) => {
+        const rq = d.transaction(store, 'readonly').objectStore(store).get(key);
+        rq.onsuccess = () => res(rq.result || null);
+        rq.onerror = () => res(null);
+      });
+    }).catch(() => null);
+  }
+  function writeKey(store, key, val) {
+    return openDb().then(d => {
+      if (!d || !d.objectStoreNames.contains(store)) return false;
+      const t = d.transaction(store, 'readwrite');
+      t.objectStore(store).put(val, key);
+      return new Promise(res => {
+        t.oncomplete = () => res(true);
+        t.onerror = () => res(false);
+        t.onabort = () => res(false);
+      });
+    }).catch(() => false);
+  }
   return {
+    /* ---- 本机第二副本 ---- */
+    mirrorGet() { return readKey(MIRROR_STORE, MIRROR_KEY); },
+    mirrorPut(rec) { return writeKey(MIRROR_STORE, MIRROR_KEY, rec); },
+    mirrorClear() { return writeKey(MIRROR_STORE, MIRROR_KEY, null); },
     get() {
       return openDb().then(d => {
         if (!d) return mem;
@@ -1807,6 +1852,139 @@ async function autoBakWrite(json, force) {
 function maybeAutoBak(json) {
   if (!autoBakHandle || !autoBakOn()) return;
   autoBakWrite(json, false).then(wrote => { if (wrote) renderAutoBak(); }).catch(() => {});
+}
+
+/* ==================== 本机第二副本（IndexedDB） ====================
+   为什么还要这一份：localStorage 是最容易「被清掉」的地方 ——
+   用户在设置里点「清除网站数据」、空间不足时浏览器回收、装个清理插件，都会把它抹掉；
+   而 IndexedDB 是另一套存储，通常能留下来。两个都在同一个浏览器/同一个打开方式里，
+   所以它救不了「换打开方式」，但能救「刚才还有、怎么没了」。 */
+let mirrorLastAt = 0;
+let mirrorWriting = false;
+function clearMirrorSafe() {
+  try { autoBakStore.mirrorClear(); } catch (e) {}
+}
+function maybeMirror(json) {
+  if (!json || json.length < 40) return;
+  if (countQs(S) <= 0) return;                    // 空题库不覆盖好副本
+  // 只有示例题库时也不写：清掉 localStorage 后开机会「塞 8 道示例题 + save()」，
+  // 那一下会把真正有价值的那份副本冲成示例库（实测踩过）。
+  if (!hasOwnBanks()) return;
+  const now = Date.now();
+  if (now - mirrorLastAt < MIRROR_GAP) return;    // 答题是高频操作，节流
+  if (mirrorWriting) return;
+  mirrorWriting = true;
+  mirrorLastAt = now;
+  const rec = { at: now, qs: countQs(S), banks: (S.banks || []).length, names: (S.banks || []).slice(0, 3).map(b => b.name), json };
+  autoBakStore.mirrorPut(rec).then(ok => { mirrorWriting = false; if (ok) mirrorRec = rec; }).catch(() => { mirrorWriting = false; });
+}
+let mirrorRec = null;      // 本次启动读到的旧副本（用于提示条）
+let mirrorBarShown = false;
+/* 开机自检：当前这套位置里没有自己的题库，但本机副本还有 → 给一条「一键恢复」。
+   这是「题又没了」最省事的一次性解药：不找文件、不扫码，点一下就回来。 */
+async function checkMirrorRestore() {
+  if (mirrorBarShown) return;
+  if (hasOwnBanks()) return;                      // 本地有数据，不需要
+  let rec = null;
+  try { rec = await autoBakStore.mirrorGet(); } catch (e) { return; }
+  if (!rec || !rec.json || !(rec.qs > 0)) return;
+  mirrorRec = rec;
+  mirrorBarShown = true;
+  showMirrorBar(rec);
+}
+function showMirrorBar(rec) {
+  try {
+    // ① 首开的 AI 配置引导可能正占着弹窗：它的遮罩 z-index 320 会盖住本条的 301，
+    //    用户根本点不到「恢复」——而那恰恰是他最该点的一个按钮。
+    //    引导随时能在设置页重新打开，恢复机会只有这一次 → 让恢复条优先。
+    try { const m = document.querySelector('#modal-root'); if (m && m.innerHTML) m.innerHTML = ''; } catch (e) {}
+    // ② 同时还有「空存档提示」的话让位：两条 fixed 到同一个位置会叠在一起
+    const f = document.querySelector('#fresh-warn'); if (f) f.remove();
+    const bar = document.createElement('div');
+    bar.id = 'mirror-warn';
+    const when = fmtSince(rec.at);
+    bar.innerHTML = '<span>🛟 本机还留着<b>上次的存档</b>（' + rec.qs + ' 题，' + esc(when) + '）</span>'
+      + '<button id="mirror-restore">恢复</button>'
+      + '<button id="mirror-ignore">不用了</button>';
+    document.body.appendChild(bar);
+    refreshTopbars();
+    const close = () => { bar.remove(); refreshTopbars(); };
+    const rb = $('#mirror-restore');
+    if (rb) rb.onclick = () => {
+      rb.textContent = '恢复中…';
+      rb.disabled = true;
+      try {
+        const obj = JSON.parse(rec.json);
+        const v = applyBackupObject(obj);
+        close();
+        toast('✅ 已从本机副本恢复：' + v.banks + ' 个题库 / ' + v.questions + ' 道题', 'long');
+        go('library');
+        afterMirrorBar();
+
+      } catch (e) {
+        rb.textContent = '恢复';
+        rb.disabled = false;
+        toast('恢复失败：' + (e && e.message ? e.message : '副本内容不完整'), 'long');
+      }
+    };
+    const ig = $('#mirror-ignore');
+    if (ig) ig.onclick = () => { close(); autoBakStore.mirrorClear(); afterMirrorBar(); };
+  } catch (e) {}
+}
+/* 恢复条收起来之后，才轮到「配 AI」这类引导（顺序反了的话引导会把恢复条盖住） */
+function afterMirrorBar() {
+  try {
+    setTimeout(() => { if (shouldShowApiSetup()) showApiSetup(); }, 400);
+  } catch (e) {}
+}
+/* 申请「持久化存储」：浏览器在磁盘紧张时才会自动回收站点数据，
+   被标记为 persistent 的站点会被跳过。多数情况下静默成功，失败也不影响使用。 */
+function askPersistStorage() {
+  try {
+    if (!navigator.storage || !navigator.storage.persist) return;
+    navigator.storage.persisted().then(yes => {
+      if (yes) return;
+      return navigator.storage.persist().then(ok => { persistGranted = !!ok; }).catch(() => {});
+    }).catch(() => {});
+  } catch (e) {}
+}
+let persistGranted = false;
+/* 手动入口（设置 → 数据管理）：不一定等到「本地全空」才用，误清过也能主动捞 */
+async function tryMirrorRestore() {
+  let rec = null;
+  try { rec = await autoBakStore.mirrorGet(); } catch (e) {}
+  if (!rec || !rec.json || !(rec.qs > 0)) return toast('本机副本里还没有内容 —— 这个浏览器里还没存过题', 'long');
+  const names = (rec.names || []).join('、');
+  modal('🛟 从本机副本恢复',
+    '<p style="font-size:13px;line-height:1.8;margin:0 0 10px">本机还留着一份 <b>' + fmtSince(rec.at) + '</b> 的存档：'
+    + '<b>' + rec.qs + ' 道题</b>' + (names ? '（' + esc(names) + (rec.banks > 3 ? ' 等 ' + rec.banks + ' 个题库' : '') + '）' : '')
+    + '。</p>'
+    + '<p class="muted" style="font-size:12px;margin:0">恢复会用这份副本覆盖当前内容；'
+    + '当前的题不会丢 —— 会先留一份到「🛟 找回数据」里。看着都差不多的话建议先点「导出备份」留底。</p>',
+    () => {
+      try {
+        const v = applyBackupObject(JSON.parse(rec.json));
+        toast('✅ 已从本机副本恢复：' + v.banks + ' 个题库 / ' + v.questions + ' 道题', 'long');
+        go('library');
+      } catch (e) {
+        toast('恢复失败：' + (e && e.message ? e.message : '副本内容不完整'), 'long');
+      }
+    }, '恢复这份');
+}
+// 设置页那行状态：本机副本存到什么时候、多少题
+function renderMirrorStatus() {
+  const el = $('#mirror-status');
+  if (!el) return;
+  autoBakStore.mirrorGet().then(rec => {
+    if (rec && rec.qs > 0) {
+      el.innerHTML = '🧬 本机副本（IndexedDB）：<b>' + esc(fmtSince(rec.at)) + '</b> · ' + rec.qs + ' 题'
+        + '　<button class="btn sm" id="btn-mirror-restore" style="margin-left:6px">从副本恢复</button>';
+    } else {
+      el.innerHTML = '🧬 本机副本（IndexedDB）：还没有（刷几题后会自动留一份）';
+    }
+    const b = $('#btn-mirror-restore');
+    if (b) b.onclick = tryMirrorRestore;
+  }).catch(() => { el.innerHTML = ''; });
 }
 /* 开启：必须由用户手势调用（浏览器要求文件选择器有手势） */
 async function autoBakOpen() {
@@ -2358,7 +2536,7 @@ function go(v) {
   if (v === 'library') renderLibrary();
   if (v === 'wrong') renderWrong();
   if (v === 'stats') renderStats();
-  if (v === 'settings') { renderDataWhere(); fillExam(); renderAutoBak(); }
+  if (v === 'settings') { renderDataWhere(); fillExam(); renderAutoBak(); renderStorageMeter(); renderMirrorStatus(); }
   if (v === 'import') renderBadNote();
   if (v === 'practice') {
     $('#p-run').style.display = 'none';
@@ -4155,7 +4333,10 @@ $('#btn-wipe').onclick = () => modal('清空所有数据',
     storage.removeItem(LS);
     S = { banks: [], activeBank: null, ai: S.ai, log: {}, theme: S.theme, sources: [] };
     S.banks.push(makeBank('示例题库', demoQuestions()));
-    S.activeBank = S.banks[0].id; save(); refreshBankUI(); toast('已清空');
+    S.activeBank = S.banks[0].id; save(); refreshBankUI();
+    // 本机副本也要清掉：否则下次开机会弹「还留着一份，要恢复吗」，等于白清
+    clearMirrorSafe();
+    toast('已清空');
   }, '确认清空');
 
 /* ==================== 导入他人题库（JSON / CSV 合并去重） ==================== */
@@ -6680,7 +6861,14 @@ if (STORAGE_OK) {
   // 这套存档里只有示例题 → 大概率是开错了地方（新端口/新浏览器），别让用户以为题没了
   if (!hadRealArchive) showFreshStartTip();
 }
+// 开机先试着把浏览器「持久化存储」标记上：磁盘紧张时它不会随手回收我们的数据
+askPersistStorage();
+// 本机第二副本（IndexedDB）：这套位置里没有题、但电脑里还留着一份 → 给「一键恢复」
+// 延后一点，别跟首屏渲染抢；它只在真的没数据时才做（有数据连 IndexedDB 都不读）
+try { setTimeout(() => { checkMirrorRestore(); }, 400); } catch (e) {}
 // 没配过 Key 就引导一次，之后不再打扰
+// （万一这时本机副本可恢复，showMirrorBar() 会把这条引导先撤掉：恢复机会只有这一次，
+//   而 AI 引导随时能在设置页重新打开）
 if (shouldShowApiSetup()) showApiSetup();
 // 配了同步就开自动拉一次（延后一点，别跟首屏渲染抢时间；失败也静默，不影响刷题）
 try { setTimeout(() => { autoSync(); }, 2000); } catch (e) {}
