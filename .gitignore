@@ -37,3 +37,7 @@ git-overview.html
 
 # 发布用的干净副本（不含密钥，勿入库）
 .publish/
+
+# 桌面安装版的程序副本（由 `node tools/build-desktop.js` 从 index.html 生成）
+# 只忽略这一份 html，其余（app.ps1 / .bat / .ico / 使用说明）都是真源，必须入库
+桌面版/刷题鸭.html
