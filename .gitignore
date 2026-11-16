@@ -41,3 +41,6 @@ git-overview.html
 # 桌面安装版的程序副本（由 `node tools/build-desktop.js` 从 index.html 生成）
 # 只忽略这一份 html，其余（app.ps1 / .bat / .ico / 使用说明）都是真源，必须入库
 桌面版/刷题鸭.html
+
+# 分享包（由 `node tools/build-share.js` 生成，内含上面那份 html，不入库）
+分享包/
