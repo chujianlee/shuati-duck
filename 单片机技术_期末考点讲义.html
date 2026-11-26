@@ -155,7 +155,7 @@
   <header class="hero">
     <div class="kicker">Final Exam Review · 2026</div>
     <h1>单片机技术 · 期末考点讲义</h1>
-    <div class="sub">按考试范围分 7 章梳理，配套题库 <b>144 题</b>（可导入刷题鸭直接刷）</div>
+    <div class="sub">按六份课件原文重编 · 分 7 章梳理，配套题库 <b>302 题</b>（可导入刷题鸭直接刷）</div>
     <div class="meta">
       <span class="pill">📅 2026-12-14（周一）14:00–16:00</span>
       <span class="pill">📖 考 7 章：1 / 2 / 6 / 7 / 8 / 9 / 10</span>
@@ -215,10 +215,10 @@
   <section class="ch" id="ch1">
     <div class="ch-head">
       <div class="num">1</div>
-      <div><h2>单片机技术概述</h2><div class="tag">基本概念 · 组成 · 复位状态　｜　题库 13 题</div></div>
+      <div><h2>单片机技术概述</h2><div class="tag">基本概念 · 四类处理器 · 芯片型号 · 复位状态　｜　题库 36 题</div></div>
     </div>
     <div class="ask">
-      <b>本章考什么：</b>CPU 由运算器和控制器两大部分组成，P0～P3 四个并行 I/O 口的基本构成；复位后 <code>PC=0000H</code>、<code>P0～P3 锁存器=FFH</code>；单片机（微控制器）、微处理器、微型计算机三者的区别与联系，MCS-51 是 8 位单片机。
+      <b>本章考什么：</b>MCU / MPU / DSP / SOC 四类嵌入式处理器的区别与 MCU 占 70% 市场；字长 vs 字节；存储容量计算；型号解读（8031 / 8051 / 8751 / 89C51、51 vs 52、HMOS vs CHMOS）；CPU 由运算器和控制器组成；复位后 <code>PC=0000H</code>、<code>P0～P3 锁存器=FFH</code>。
     </div>
 
     <h4 class="kp">一、三个概念别混：微处理器 / 微型计算机 / 单片机</h4>
@@ -253,19 +253,99 @@
     <div class="tip">
       <b>为什么 0000H 处常放一条跳转指令？</b>因为复位固定从 0000H 取指，而 0003H、000BH…是中断入口，中间空隙很小，所以 0000H 放一条 <code>LJMP MAIN</code> 跳到主程序，把中断入口区留出来。
     </div>
+
+    <h4 class="kp">四、嵌入式处理器四大家族（课件标红）</h4>
+    <table>
+      <thead><tr><th>类别</th><th>全称</th><th>集成什么</th><th>典型用途</th></tr></thead>
+      <tbody>
+        <tr><td class="k">MCU 单片机</td><td>Micro-Control Unit，微控制器</td><td>CPU + ROM + RAM + I/O + 定时器 + 中断 + 串口，<b>一片就够</b></td><td>工业控制、家电、仪器——<b>约占市场 70%</b></td></tr>
+        <tr><td class="k">MPU 微处理器</td><td>Micro-Processor Unit</td><td>只有 CPU，必须外接存储器与 I/O</td><td>PC、通用计算机</td></tr>
+        <tr><td class="k">DSP</td><td>Digital Signal Processor</td><td>CPU + 硬件乘法器 + 流水线，乘加一次完成</td><td>语音、图像、通信等高速信号处理</td></tr>
+        <tr><td class="k">SOC</td><td>System On Chip，片上系统</td><td>把整个系统（含模拟、射频、处理器）集成在一芯片</td><td>手机、智能终端</td></tr>
+      </tbody>
+    </table>
+    <div class="tip"><b>一句话识别：</b>题目里出现"控制""家电""一片芯片就是一台计算机" → MCU；出现"运算速度""乘法器""滤波" → DSP；出现"整个系统集成" → SOC。</div>
+
+    <h4 class="kp">五、型号怎么读（一张表解决所有型号题）</h4>
+    <table>
+      <thead><tr><th>型号</th><th>片内 ROM</th><th>ROM 类型</th><th>擦除 / 写入方式</th></tr></thead>
+      <tbody>
+        <tr><td class="k">8031 / 80C31</td><td><b>无</b></td><td>—</td><td>必须外接 ROM 才能工作</td></tr>
+        <tr><td class="k">8051 / 80C51</td><td>4KB</td><td><b>掩模 ROM</b></td><td>出厂时由厂家烧入，用户<b>不能改</b></td></tr>
+        <tr><td class="k">8751</td><td>4KB</td><td><b>EPROM</b></td><td><b>紫外线</b>照射 15~20 分钟擦除，需专用编程器</td></tr>
+        <tr><td class="k">89C51 / 8951</td><td>4KB</td><td><b>Flash EEPROM</b></td><td><b>电擦除</b>，支持在线编程——最常用</td></tr>
+        <tr><td class="k">8052 / 89C52</td><td><b>8KB</b></td><td>同上</td><td>增强型，ROM 与 RAM 容量都翻一倍</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><b>末两位定容量</b>：31 = 无 ROM、51 = 4KB、52 = 8KB。</li>
+      <li><b>中间一位定类型</b>：0 = 掩模、7 = EPROM、9 = Flash EEPROM。</li>
+      <li><b>带不带 C 定工艺</b>：不带 C = <b>HMOS</b>（功耗大）；带 C = <b>CHMOS</b>（<b>功耗低</b>，静态电流可到 mA 甚至 nA 级）。</li>
+    </ul>
+    <div class="bad">
+      <b>两个必考陷阱：</b>① "8751 是 EEPROM，可电擦除" → <b>错</b>，是 EPROM，只能紫外线擦；② "STC89C52 和 STC89C52RC 是同一型号" → <b>错</b>，课件标红说这是<b>两个不同型号</b>，实验箱用的是带 RC 的。
+    </div>
+
+    <h4 class="kp">六、字长 ≠ 字节（判断题重灾区）</h4>
+    <table>
+      <thead><tr><th></th><th>是什么</th><th>是否固定</th></tr></thead>
+      <tbody>
+        <tr><td class="k">字长</td><td>CPU <b>一次能同时处理</b>的二进制位数，体现运算精度</td><td><b>不固定</b>：4 / 8 / 16 / 32 / 64 位</td></tr>
+        <tr><td class="k">字节</td><td>存储容量基本单位，1 Byte = 8 bit</td><td><b>固定 8 位</b></td></tr>
+      </tbody>
+    </table>
+    <pre>存储容量 = 存储单元个数 × 每单元位数
+存储单元个数 = 2^（地址线条数）      单元个数 =（末地址 − 始地址）+ 1
+16 位地址线 → 2¹⁶ = 65536 个单元 → 每单元 8 位 → <b>64KB</b></pre>
+    <div class="tip">MCS-51 的 PC 和 DPTR 都是 <b>16 位</b>，所以程序存储器和片外数据存储器的寻址范围都是 <b>64KB</b>。这个 64KB 在第 1、2 章反复出现。</div>
   </section>
 
   <!-- ================= 第2章 ================= -->
   <section class="ch" id="ch2">
     <div class="ch-head">
       <div class="num">2</div>
-      <div><h2>MCS-51 单片机的结构</h2><div class="tag">存储器 · SFR与位操作 · 机器周期 · I/O口 · PC · C51基础　｜　题库 28 题</div></div>
+      <div><h2>MCS-51 单片机的结构</h2><div class="tag">40 脚引脚 · 片内资源 · RAM 分区 · SFR 地址 · 机器周期 · I/O 口 · PC · C51　｜　题库 60 题</div></div>
     </div>
     <div class="ask">
-      <b>本章考什么：</b>哈佛结构（程序存储器与数据存储器地址空间独立，89C51 有 64KB = 2<sup>16</sup> 寻址能力）；sbit 三种定义方式；机器周期 = 12 个振荡周期 = 12/f<sub>osc</sub>；P0 作通用 I/O 必须外接上拉、P1～P3 内部有上拉、P3 第二功能；PC 是 16 位、复位 0000H、无地址不可直接寻址；C51 数组下标从 0 开始。
+      <b>本章考什么：</b>40 脚引脚号（Vcc=40、Vss=20、RST=9、XTAL=18/19、EA=31、PSEN=29、ALE=30）；片内 4KB ROM + 256B RAM；21 个 SFR 及其字节地址；位寻址的判据（字节地址能被 8 整除）；片内 RAM 三分区（00~1FH / 20~2FH / 30~7FH）；哈佛结构与 64KB 寻址；机器周期 = 6 个状态周期 = 12 个振荡周期；P0 开漏、P2 送高 8 位地址、P3 第二功能；PC 是 16 位、无地址、不可直接寻址；sbit 三种写法；C51 数组下标从 0 开始。
     </div>
 
-    <h4 class="kp">一、哈佛结构：程序和数据各走各的路</h4>
+    <h4 class="kp">一、40 脚封装：引脚号速查（选择题直接考号）</h4>
+    <table>
+      <thead><tr><th>引脚</th><th>脚号</th><th>作用</th></tr></thead>
+      <tbody>
+        <tr><td class="k">Vcc</td><td><b>40</b></td><td>+5V 电源</td></tr>
+        <tr><td class="k">Vss（GND）</td><td><b>20</b></td><td>接地</td></tr>
+        <tr><td class="k">RST/VPD</td><td><b>9</b></td><td>复位信号，<b>持续 2ms 高电平</b>完成复位；兼作备用电源</td></tr>
+        <tr><td class="k">XTAL1 / XTAL2</td><td><b>19 / 18</b></td><td>外接晶振（内部反相放大器输入 / 输出）</td></tr>
+        <tr><td class="k">EA/Vpp</td><td><b>31</b></td><td><b>EA=1</b> 先访问片内 ROM；<b>EA=0</b> 只访问片外 ROM（8031 必须接地）</td></tr>
+        <tr><td class="k">ALE/PROG</td><td><b>30</b></td><td>地址锁存允许，正常工作时输出 <b>f<sub>osc</sub>/6</b> 的正脉冲</td></tr>
+        <tr><td class="k">PSEN</td><td><b>29</b></td><td>读<b>外部程序存储器</b>选通信号（读片外 ROM）</td></tr>
+        <tr><td class="k">P0.0~P0.7</td><td>39~32</td><td>P0 口（低 8 位地址 / 数据分时复用）</td></tr>
+        <tr><td class="k">P1.0~P1.7</td><td>1~8</td><td>P1 口（唯一没有第二功能的准双向口）</td></tr>
+        <tr><td class="k">P2.0~P2.7</td><td>21~28</td><td>P2 口（高 8 位地址）</td></tr>
+        <tr><td class="k">P3.0~P3.7</td><td>10~17</td><td>P3 口（8 个脚全有第二功能）</td></tr>
+      </tbody>
+    </table>
+    <div class="tip">
+      <b>四个必须刻在脑子里的数：</b>电源 40/20、复位 9、晶振 19/18。<b>ALE 输出 f<sub>osc</sub>/6</b>（不是 1/12——1/12 是机器周期），这台机器上"<b>ALE 频率是晶振的 1/12</b>"是<b>错</b>的判断题。
+    </div>
+
+    <h4 class="kp">二、片内资源清单（数字题全从这里出）</h4>
+    <table>
+      <thead><tr><th>资源</th><th>规格</th></tr></thead>
+      <tbody>
+        <tr><td class="k">程序存储器 ROM</td><td><b>4KB</b>（0000H～0FFFH），片外可扩至 64KB</td></tr>
+        <tr><td class="k">数据存储器 RAM</td><td><b>256B</b>：低 128B（00～7FH）用户用，高 128B（80～FFH）放 SFR</td></tr>
+        <tr><td class="k">并行 I/O 口</td><td><b>4 个</b> 8 位口（P0～P3），共 32 根口线</td></tr>
+        <tr><td class="k">定时器/计数器</td><td><b>2 个</b> 16 位（T0、T1）</td></tr>
+        <tr><td class="k">中断源</td><td><b>5 个</b></td></tr>
+        <tr><td class="k">串行口</td><td>1 个<b>全双工</b> UART</td></tr>
+        <tr><td class="k">特殊功能寄存器</td><td>基本型 <b>21 个</b>（52 系列 33 个）</td></tr>
+      </tbody>
+    </table>
+
+    <h4 class="kp">三、哈佛结构：程序和数据各走各的路</h4>
     <table>
       <thead><tr><th></th><th>程序存储器 ROM</th><th>数据存储器 RAM</th></tr></thead>
       <tbody>
@@ -277,7 +357,25 @@
     </table>
     <div class="tip">对比记忆：<b>哈佛</b>=程序与数据分开编址（MCS-51）；<b>冯·诺依曼</b>=程序与数据统一编址。"89C51 具有 <b>64KB（2<sup>16</sup>）</b> 寻址能力"——地址总线 16 位决定的。</div>
 
-    <h4 class="kp">二、SFR 与位操作：sbit 的三种写法</h4>
+    <h4 class="kp">四、片内 RAM 低 128B 三分区（必背）</h4>
+    <table>
+      <thead><tr><th>地址</th><th>区名</th><th>大小</th><th>用途</th></tr></thead>
+      <tbody>
+        <tr><td class="k">00H～1FH</td><td><b>工作寄存器区</b></td><td>32 单元</td><td><b>4 组 × 8 个</b>（R0~R7），用哪组由 <b>PSW 的 RS1/RS0</b> 选</td></tr>
+        <tr><td class="k">20H～2FH</td><td><b>位寻址区</b></td><td>16 单元 = <b>128 位</b></td><td>位地址 00H～7FH，可按位操作</td></tr>
+        <tr><td class="k">30H～7FH</td><td>用户 RAM / 堆栈区</td><td>80 单元</td><td>存放数据；<b>堆栈默认从这里往上长</b></td></tr>
+      </tbody>
+    </table>
+    <pre>RS1 RS0 → 组号 → 地址范围
+ 0   0      0     00H~07H
+ 0   1      1     08H~0FH
+ 1   0      2     10H~17H
+ 1   1      3     18H~1FH</pre>
+    <div class="tip">
+      <b>位地址换算：</b>字节地址 ×8 = 该单元最低位的位地址。20H → 位地址 00H～07H，2FH → 78H～7FH。<b>注意位地址和 SFR 字节地址可能数字相同</b>（如 P3.0 的位地址是 B0H，而 P3 的字节地址也是 B0H）——这是两个不同的东西，判断题常拿它绕人。
+    </div>
+
+    <h4 class="kp">五、SFR 与位操作：sbit 的三种写法</h4>
     <table>
       <thead><tr><th>写法</th><th>示例</th><th>说明</th></tr></thead>
       <tbody>
@@ -291,10 +389,32 @@
     </div>
     <div class="tip">顺带记：C51 <b>区分大小写</b>（<code>Count</code> 与 <code>count</code> 是两个变量）；标识符只能由字母、数字、下划线组成。</div>
 
-    <h4 class="kp">三、时钟与机器周期（计算全章的地基）</h4>
-    <pre><b>1 个机器周期 = 12 个振荡周期 = 12 / f_osc</b>
-振荡周期 T = 1/f_osc       状态周期 S = 2 个振荡周期
-1 个机器周期 = 6 个状态周期（S1～S6，每个状态含 P1、P2 两拍）</pre>
+    <h4 class="kp">六、21 个 SFR 地址速查（括号 = 不可位寻址）</h4>
+    <table>
+      <thead><tr><th>字节地址</th><th>SFR</th><th>字节地址</th><th>SFR</th></tr></thead>
+      <tbody>
+        <tr><td class="k">80H</td><td>P0</td><td class="k">B0H</td><td>P3</td></tr>
+        <tr><td class="k">81H</td><td>SP（复位 = <b>07H</b>）</td><td class="k">B8H</td><td>IP</td></tr>
+        <tr><td class="k">82H / 83H</td><td>DPL / DPH（合起来 = <b>DPTR</b>，16 位）</td><td class="k">D0H</td><td>PSW</td></tr>
+        <tr><td class="k">88H</td><td>TCON</td><td class="k">E0H</td><td>ACC（累加器 A）</td></tr>
+        <tr><td class="k">89H</td><td>TMOD（<b>不可位寻址</b>）</td><td class="k">F0H</td><td>B（乘除法专用）</td></tr>
+        <tr><td class="k">8AH / 8CH</td><td>TL0 / TH0</td><td class="k">A8H</td><td>IE</td></tr>
+        <tr><td class="k">8BH / 8DH</td><td>TL1 / TH1</td><td class="k">A0H</td><td>P2</td></tr>
+        <tr><td class="k">90H</td><td>P1</td><td class="k">98H / 99H</td><td>SCON / <b>(SBUF)</b></td></tr>
+      </tbody>
+    </table>
+    <div class="warn">
+      <b>位寻址的唯一判据：</b>字节地址能被 <b>8</b> 整除（十六进制尾数为 <b>0 或 8</b>）→ 可位寻址。<br>
+      所以 <b>TCON=88H 可位寻址</b>（<code>TR0=1;</code> 合法）、<b>TMOD=89H 不可位寻址</b>（只能整字节赋值 <code>TMOD=0x01;</code>）、<b>SBUF=99H 不可位寻址</b>（表里用括号标出）。这一条每年必出。
+    </div>
+    <pre><span class="c">// 复位后的初始值（判断题素材）</span>
+PC = <b>0000H</b>        SP = <b>07H</b>        P0~P3 = <b>FFH</b>
+SBUF 内容<b>不确定</b> —— 所以"复位后所有寄存器都变 0"是<b>错</b>的</pre>
+
+    <h4 class="kp">七、时钟与机器周期（计算全章的地基）</h4>
+    <pre><b>1 个机器周期 = 6 个状态周期（S1～S6）= 12 个振荡周期 = 12 / f_osc</b>
+振荡周期 P（1 拍）= 1/f_osc      状态周期 S = 2 个振荡周期（P1、P2 两拍）
+所以：机器周期 = 6 S = 12 P（记成"6 状态、12 振荡"，别记反）</pre>
     <table>
       <thead><tr><th>晶振 f<sub>osc</sub></th><th>振荡周期</th><th>机器周期</th></tr></thead>
       <tbody>
@@ -305,12 +425,16 @@
     </table>
     <div class="tip">考试基本只给 12MHz，机器周期 1μs，之后所有定时初值都能整数口算。</div>
 
-    <h4 class="kp">四、I/O 口结构与特性</h4>
+    <h4 class="kp">八、I/O 口结构与特性</h4>
     <ul>
-      <li><b>P0 口</b>：漏极开路输出，<b>内部没有上拉电阻</b>，作通用 I/O 输出高电平时必须<b>外接上拉电阻</b>；作地址/数据总线分时复用时不需要。</li>
+      <li><b>P0 口</b>：<b>漏极开路</b>输出，<b>内部没有上拉电阻</b>，作通用 I/O 输出高电平时必须<b>外接约 10kΩ 的上拉电阻</b>；作地址/数据总线分时复用（P0 送<b>低 8 位地址</b>和 8 位数据）时不需要上拉。</li>
       <li><b>P1、P2、P3</b>：内部<b>已集成上拉电阻</b>（准双向口），可直接驱动负载。</li>
+      <li><b>P2 口</b>：访问片外存储器时输出<b>高 8 位地址</b>（P0 管低 8 位），平时可作通用 I/O。</li>
       <li><b>P3 口 8 个引脚全部有第二功能</b>，见下表。</li>
     </ul>
+    <div class="tip">
+      <b>准双向口做输入前必须先写 1</b>：<code>P1 = 0xFF;</code> 然后才 <code>x = P1;</code>。因为口锁存器里若还是 0，下拉管导通会把引脚钳在低电平，读进来永远是 0。这是"读之前先置 1"规则。
+    </div>
     <table>
       <thead><tr><th>引脚</th><th>第二功能</th><th>引脚</th><th>第二功能</th></tr></thead>
       <tbody>
@@ -322,29 +446,37 @@
     </table>
     <div class="tip">记忆口诀：<b>0接1发，2、3中断，4、5定时，6写7读</b>。</div>
 
-    <h4 class="kp">五、程序计数器 PC</h4>
+    <h4 class="kp">九、程序计数器 PC</h4>
     <ul>
       <li>16 位，指向<b>下一条</b>要执行的指令地址。</li>
       <li>属于 <b>CPU 内部寄存器</b>，<b>没有地址</b>，<b>不可直接寻址</b>（不能用 MOV 改它）。</li>
       <li>复位后 = <b>0000H</b>；只能由转移、调用、返回等指令间接改变其值。</li>
     </ul>
 
-    <h4 class="kp">六、C51 语言基础（小分但必拿）</h4>
+    <h4 class="kp">十、C51 语言基础（小分但必拿）</h4>
     <ul>
       <li>数组下标<b>从 0 开始</b>：<code>int a[10];</code> 合法下标是 <code>a[0]～a[9]</code>，<code>a[10]</code> 越界。</li>
       <li>一维数组定义：<code>类型 数组名[长度];</code>，如 <code>unsigned char code tab[]={0x3F,0x06};</code>（<code>code</code> 表示放程序存储器）。</li>
       <li>引用方式：<code>a[i]</code>，下标可以是常量、变量或表达式。</li>
     </ul>
+
+    <h4 class="kp">十一、CPU 执行程序的五个步骤（简答原题）</h4>
+    <pre>① 取指令 —— 按 PC 从 ROM 取指令，<b>PC 自动加 1</b> 指向下一条
+② 分析（译码）—— 指令进 IR，译码器确定做什么
+③ 取操作数 —— 从寄存器 / 存储器取出参与运算的数据
+④ 执行指令 —— 运算器运算，或控制器发出控制信号
+⑤ 存放结果 —— 结果写回寄存器或存储器，然后回到 ①</pre>
+    <div class="tip">答题口诀：<b>取指 → 译码 → 取数 → 执行 → 存结果</b>，循环往复直到停机。一定要写出"PC 自动加 1"，这是得分点。</div>
   </section>
 
   <!-- ================= 第6章 ================= -->
   <section class="ch" id="ch6">
     <div class="ch-head">
       <div class="num c6">6</div>
-      <div><h2>定时器 / 计数器接口技术</h2><div class="tag">4 种方式 · TMOD/TCON · 初值计算 · 初始化编程　｜　题库 25 题（含 3 道简答）</div></div>
+      <div><h2>定时器 / 计数器接口技术</h2><div class="tag">4 种方式 · TMOD/TCON 地址 · 初值计算 · 三个课件例题 · 初始化编程　｜　题库 58 题</div></div>
     </div>
     <div class="ask">
-      <b>本章考什么：</b>T0/T1 两个 16 位定时/计数器的 4 种工作方式；TMOD（方式选择）、TCON（TR0/TR1 运行控制、TF0/TF1 溢出标志）；初值公式与完整初始化程序；方式 2 自动重装；方式 3 拆两个 8 位；用定时器扩展外部中断；按题目要求改程序。
+      <b>本章考什么：</b>T0/T1 是 <b>16 位加法</b>计数器；TMOD（89H，<b>不可位寻址</b>）与 TCON（88H，<b>可位寻址</b>）的位含义；4 种方式的位数与最大计数值；<b>X = M − n</b>（M 为 2ⁿ）与 <b>定时时间 = K × 计数时间</b>；例 6-1 / 6-2 / 6-3 三个课件的完整程序；二路方波发生器（方式 3）初值；用 0xFF 把 T0 扩展成外部中断。
     </div>
 
     <h4 class="kp">一、四种工作方式（背成一张表）</h4>
@@ -361,16 +493,22 @@
       <b>方式 3 的三个高频陷阱：</b>① 说"T0、T1 都能用方式 3" → 错，<b>只有 T0</b>；② T1 若被设成方式 3，T1 就<b>停止计数</b>；③ TH0 借用的是 <b>T1 的 TR1 和 TF1</b>，不是自己那套。
     </div>
 
-    <h4 class="kp">二、两个控制寄存器</h4>
+    <h4 class="kp">二、两个控制寄存器（地址先记住：89H / 88H）</h4>
+    <div class="warn" style="margin-top:6px">
+      <b>TMOD = 89H，不可位寻址</b>（89 不能被 8 整除），只能整字节赋值 <code>TMOD = 0x01;</code>；<br>
+      <b>TCON = 88H，可位寻址</b>（88 能被 8 整除），所以 <code>TR0=1;</code>、<code>TF0=0;</code> 合法。<br>
+      寄存器地址：<b>TL0 = 8AH、TH0 = 8CH、TL1 = 8BH、TH1 = 8DH</b>（低字节在前，别记成 TH 在前）。
+    </div>
     <table>
       <thead><tr><th>寄存器</th><th>位</th><th>作用</th></tr></thead>
       <tbody>
-        <tr><td class="k" rowspan="4">TMOD<br>（方式控制）</td><td>GATE</td><td>门控位：0 = 软件启动（TRx 置 1 即可）；1 = 需 INTx 引脚高电平配合</td></tr>
+        <tr><td class="k" rowspan="4">TMOD<br>（89H）</td><td>GATE</td><td>门控位：0 = 软件启动（TRx 置 1 即可）；1 = 需 <b>INTx 引脚为高电平</b>且 TRx=1 才启动</td></tr>
         <tr><td>C/T</td><td>0 = <b>定时</b>（对内部机器周期计数）；1 = <b>计数</b>（对 Tx 引脚外部脉冲计数）</td></tr>
         <tr><td>M1 M0</td><td>选方式：00=方式0、01=方式1、10=方式2、11=方式3</td></tr>
         <tr><td>布局</td><td>高 4 位管 <b>T1</b>，低 4 位管 <b>T0</b></td></tr>
-        <tr><td class="k" rowspan="2">TCON<br>（控制/标志）</td><td>TR0 / TR1</td><td><b>运行控制位</b>：置 1 启动计数，清 0 停止</td></tr>
-        <tr><td>TF0 / TF1</td><td><b>溢出标志位</b>：计数溢出时硬件置 1，响应中断后<b>硬件自动清 0</b></td></tr>
+        <tr><td class="k" rowspan="3">TCON<br>（88H）</td><td>TR0 / TR1</td><td><b>运行控制位</b>：置 1 启动计数，清 0 停止。位地址 <b>TR0=8CH、TR1=8EH</b></td></tr>
+        <tr><td>TF0 / TF1</td><td><b>溢出标志位</b>：计满溢出时<b>硬件置 1</b>；用中断则响应后<b>硬件自动清 0</b>，用<b>查询则必须软件清 0</b>。位地址 <b>TF0=8DH、TF1=8FH</b></td></tr>
+        <tr><td>IT0/IE0/IT1/IE1</td><td>外部中断触发方式与请求标志（第 7 章用，位地址 88H～8BH）</td></tr>
       </tbody>
     </table>
     <pre><span class="c">// TMOD 常用取值速查</span>
@@ -380,15 +518,25 @@ TMOD = 0x05;  <span class="c">// T0 方式1 计数（C/T=1）</span>
 TMOD = 0x06;  <span class="c">// T0 方式2 计数</span>
 TMOD = 0x10;  <span class="c">// T1 方式1 定时</span></pre>
 
-    <h4 class="kp">三、初值计算（万能公式）</h4>
-    <pre><b>初值 = 2ⁿ − 定时时间 / 机器周期</b>
-方式 0：2ⁿ = 8192      方式 1：2ⁿ = 65536      方式 2：2ⁿ = 256
-方式 1 拆分：THx = 初值 / 256 ；TLx = 初值 % 256
-方式 2 特例：THx = TLx = 256 − 定时时间 / 机器周期</pre>
-    <div class="tip">
-      <b>例（12MHz，方式 1，定时 50ms）：</b>机器周期 1μs → 需 50000 个机器周期 → 初值 = 65536 − 50000 = <b>15536</b> = 0x3CB0 → <code>TH0=0x3C; TL0=0xB0;</code><br>
-      <b>例（12MHz，方式 2）：</b>单次最长只能 256μs。要 250μs → 初值 = 256 − 250 = <b>6</b> → <code>TH0=TL0=6;</code>
+    <h4 class="kp">三、初值计算（万能公式，抄下来就能算）</h4>
+    <pre><b>X = M − n</b>          M = 最大计数值（方式 0→8192、方式 1→65536、方式 2→256）
+<b>n = 定时时间 t / 机器周期 Tcy</b>（Tcy = 12/f_osc，12MHz 时 = 1μs）
+<b>定时时间 t = K × 计数时间</b>     K = 循环次数（t 超过单次最大定时时间时必须循环）
+方式 1 拆分：THx = X / 256 ；TLx = X % 256
+方式 2 特例：THx = TLx = 256 − t / Tcy</pre>
+    <div class="warn" style="margin-top:6px">
+      <b>三条铁律：</b>① 初值 <b>X 越大定时越短</b>（X = M − n）；② n 不能大于 M，超了就得分次循环；③ 方式 2 单次最长只有 <b>256μs</b>（12MHz），方式 1 最长 <b>65536μs ≈ 65.5ms</b>。
     </div>
+    <table>
+      <thead><tr><th>课件例题</th><th>要求（f<sub>osc</sub>=12MHz）</th><th>关键计算</th><th>结果</th></tr></thead>
+      <tbody>
+        <tr><td class="k">例 6-1</td><td>T0 方式 1，查询方式，<b>1s</b> 定时，取计数时间 <b>50ms</b></td><td>K = 1s/50ms = <b>20</b>；X = 65536 − 50000 = 15536 = <b>3CB0H</b></td><td><code>TH0=0x3C; TL0=0xB0;</code> 查 20 次</td></tr>
+        <tr><td class="k">例 6-2</td><td>T1 方式 2，查询方式，1s 定时，取计数时间 <b>250μs</b></td><td>K = 4000；X = 256 − 250 = <b>6</b>；<b>TMOD=0x20</b></td><td><code>TH1=TL1=6;</code> 自动重装，不用重装语句</td></tr>
+        <tr><td class="k">例 6-3</td><td>T0 <b>计数</b>方式、方式 2，统计 P3.4 脉冲个数</td><td>C/T=1、M1M0=10 → <b>TMOD=0x06</b></td><td>结果送 P1 显示</td></tr>
+        <tr><td class="k">二路方波</td><td>T0 方式 3，P1.0 出 200μs、P1.1 出 400μs 方波</td><td>半周期 100μs / 200μs → TL0 = 156 = <b>9CH</b>、TH0 = 56 = <b>38H</b>；TMOD=<b>0x03</b></td><td>TL0 溢出翻转 P1.0，TH0 溢出翻转 P1.1</td></tr>
+      </tbody>
+    </table>
+    <div class="tip"><b>方波最容易算错的地方：</b>题目给的是"方波周期"，但定时器要的是<b>半个周期</b>。200μs 方波 → 定时 100μs → X = 256 − 100 = 156 = 9CH。</div>
 
     <h4 class="kp">四、初始化程序的固定四步（简答题必考）</h4>
     <pre>TMOD = 0x01;                        <span class="c">// ① 定方式</span>
@@ -401,9 +549,23 @@ TR0 = 1;                            <span class="c">// ④ 最后启动！顺序
     <h4 class="kp">五、方式 2 自动重装 & 方式 3</h4>
     <ul>
       <li><b>方式 2</b>：<code>TH0</code> 是"备份初值"，<code>TL0</code> 是实际计数器。TL0 溢出 → 硬件自动把 TH0 装入 TL0 → <b>中断服务程序里不用再写重装语句</b>。</li>
-      <li><b>方式 3</b>：TL0 是一个 8 位定时器（用 TR0、TF0），TH0 是另一个 8 位定时器（用 TR1、TF1）。</li>
+      <li><b>方式 3</b>：TL0 是一个 8 位定时器（用 TR0、TF0），TH0 是另一个 8 位定时器（<b>借 T1 的 TR1、TF1</b>）。此时 T1 仍可作波特率发生器，但<b>不能申请中断</b>（TR1/TF1 已被 TH0 占用）。</li>
       <li><b>简易波特率 / 精确定时</b>首选方式 2：没有重装误差。</li>
     </ul>
+    <div class="bad">
+      <b>方式 3 的判断题三连：</b>① "方式 3 对 T0、T1 都有效" → <b>错</b>（只有 T0）；② "T1 设为方式 3 后 T1 停止计数" → <b>对</b>；③ "方式 3 下 TH0 用 TF1 作溢出标志" → <b>对</b>。
+    </div>
+
+    <h4 class="kp">五之二、查询方式 vs 中断方式（差一句代码）</h4>
+    <table>
+      <thead><tr><th></th><th>查询方式</th><th>中断方式</th></tr></thead>
+      <tbody>
+        <tr><td class="k">关键代码</td><td><code>while(!TF0); TF0 = 0;</code></td><td><code>EA=1; ET0=1;</code> + <code>interrupt 1</code></td></tr>
+        <tr><td class="k">谁清 TF0</td><td><b>软件清 0</b></td><td>硬件自动清 0</td></tr>
+        <tr><td class="k">CPU 占用</td><td><b>死等</b>，不能干别的</td><td>不占用，可做主程序的其他事</td></tr>
+        <tr><td class="k">重装初值</td><td>方式 1 循环里重装</td><td>方式 1 在 ISR 里重装；方式 2 都不用</td></tr>
+      </tbody>
+    </table>
 
     <h4 class="kp">六、用定时器扩展外部中断（巧用 0xFF）</h4>
     <pre>T0 设为<b>计数</b>方式（C/T=1）+ <b>方式 2</b>，令 <b>TL0 = TH0 = 0xFF</b>
@@ -425,26 +587,27 @@ TR0 = 1;                            <span class="c">// ④ 最后启动！顺序
   <section class="ch" id="ch7">
     <div class="ch-head">
       <div class="num c7">7</div>
-      <div><h2>中断系统接口技术</h2><div class="tag">5 个中断源 · 入口地址 · 优先级 · 触发方式 · 标志清除　｜　题库 22 题（含 2 道简答）</div></div>
+      <div><h2>中断系统接口技术</h2><div class="tag">5 个中断源 · 入口地址 · IE/IP · 优先级 · 触发方式 · 标志清除　｜　题库 48 题</div></div>
     </div>
     <div class="ask">
-      <b>本章考什么：</b>5 个中断源及入口地址；IE（EA + 各使能）、IP（优先级）、TCON（IT0/IT1 触发方式、IE0/IE1 标志）；优先级规则与自然优先级；interrupt 中断号；电平/边沿触发；标志清除（谁自动、谁手动）；中断服务程序设计。
+      <b>本章考什么：</b>5 个中断源、对应 P3 引脚、入口地址（= 中断号 × 8 + 0003H，每区占 8 个单元）；4 个控制寄存器 TCON（88H）/ IE（A8H）/ IP（B8H）/ SCON（98H）；两级优先级与自然优先级；<code>interrupt n</code> 与 <code>using n</code>；电平 / 边沿触发；谁清标志（<b>只有 TI/RI 必须软件清</b>）；中断响应三阶段。
     </div>
 
     <h4 class="kp">一、5 个中断源总表（一表通吃）</h4>
     <table>
-      <thead><tr><th>中断源</th><th>入口地址</th><th>interrupt 号</th><th>自然优先级</th><th>标志位</th><th>标志清除</th></tr></thead>
+      <thead><tr><th>中断源</th><th>请求引脚</th><th>入口地址</th><th>interrupt 号</th><th>自然优先级</th><th>标志位</th><th>标志清除</th></tr></thead>
       <tbody>
-        <tr><td class="k">外部中断 0（INT0）</td><td><b>0003H</b></td><td>0</td><td>1（最高）</td><td>IE0</td><td>边沿：硬件自动 / 电平：外部撤除</td></tr>
-        <tr><td class="k">定时器 T0 溢出</td><td><b>000BH</b></td><td>1</td><td>2</td><td>TF0</td><td>硬件自动</td></tr>
-        <tr><td class="k">外部中断 1（INT1）</td><td><b>0013H</b></td><td>2</td><td>3</td><td>IE1</td><td>边沿：硬件自动 / 电平：外部撤除</td></tr>
-        <tr><td class="k">定时器 T1 溢出</td><td><b>001BH</b></td><td>3</td><td>4</td><td>TF1</td><td>硬件自动</td></tr>
-        <tr><td class="k">串行口（TI/RI）</td><td><b>0023H</b></td><td>4</td><td>5（最低）</td><td>TI、RI</td><td><b>必须软件清零</b></td></tr>
+        <tr><td class="k">外部中断 0（INT0）</td><td>P3.2</td><td><b>0003H</b></td><td>0</td><td>1（最高）</td><td>IE0</td><td>边沿：硬件自动 / 电平：外部撤除</td></tr>
+        <tr><td class="k">定时器 T0 溢出</td><td>P3.4</td><td><b>000BH</b></td><td>1</td><td>2</td><td>TF0</td><td>硬件自动</td></tr>
+        <tr><td class="k">外部中断 1（INT1）</td><td>P3.3</td><td><b>0013H</b></td><td>2</td><td>3</td><td>IE1</td><td>边沿：硬件自动 / 电平：外部撤除</td></tr>
+        <tr><td class="k">定时器 T1 溢出</td><td>P3.5</td><td><b>001BH</b></td><td>3</td><td>4</td><td>TF1</td><td>硬件自动</td></tr>
+        <tr><td class="k">串行口（TI/RI）</td><td>P3.0 / P3.1</td><td><b>0023H</b></td><td>4</td><td>5（最低）</td><td>TI、RI</td><td><b>必须软件清零</b></td></tr>
       </tbody>
     </table>
     <div class="tip">
-      <b>地址记忆法：</b>从 0003H 起，每次 <b>+8</b>：0003 → 000BH → 0013H → 001BH → 0023H。入口间隔 8 字节，所以中断服务程序短就放这里，长就放一条跳转。
+      <b>地址记忆法：</b>从 0003H 起，每次 <b>+8</b>：0003 → 000BH → 0013H → 001BH → 0023H。反推公式：<b>入口地址 = 中断号 × 8 + 0003H</b>（T1 是 3 → 3×8+3 = 1BH → 001BH）。每区只有 <b>8 个单元</b>，程序放不下就在里面写一条 <code>LJMP</code> 跳出去。
     </div>
+    <div class="warn"><b>注意：</b>"5 个中断源都是 P3 引脚的第二功能"是<b>对</b>的；但串口占了 <b>两个</b>引脚（P3.0 收、P3.1 发），所以 5 个中断源对应 <b>6 个引脚位置</b>。</div>
 
     <h4 class="kp">二、优先级规则</h4>
     <ul>
@@ -453,6 +616,23 @@ TR0 = 1;                            <span class="c">// ④ 最后启动！顺序
       <li>MCS-51 <b>默认外部中断 0 优先于外部中断 1</b>（这只是自然顺序，不是"高优先级"设置）。</li>
       <li><b>IP 寄存器</b>可用软件把某个中断源设为高优先级，实现两级优先级管理。</li>
     </ul>
+    <div class="tip">
+      <b>自然优先级不是"不可改"的：</b>IP 里某位置 1，该中断源就升为高优先级，于是可以打断原本排在它前面的低优先级中断。"自然优先级不能改"是<b>错</b>的判断题。
+    </div>
+
+    <h4 class="kp">二之二、四个控制寄存器（地址 + 关键位）</h4>
+    <table>
+      <thead><tr><th>寄存器</th><th>地址</th><th>关键位</th><th>作用</th></tr></thead>
+      <tbody>
+        <tr><td class="k">TCON</td><td><b>88H</b></td><td>IT0/IT1、IE0/IE1（低 4 位）</td><td>外中断<b>触发方式</b>选择与请求标志</td></tr>
+        <tr><td class="k">IE</td><td><b>A8H</b></td><td><b>EA</b>（总允许）、ES、ET1、EX1、ET0、EX0</td><td>各中断源的<b>开关</b>；复位后 EA=0，全部关闭</td></tr>
+        <tr><td class="k">IP</td><td><b>B8H</b></td><td>PS、PT1、PX1、PT0、PX0</td><td><b>优先级</b>设置，置 1 = 高优先级</td></tr>
+        <tr><td class="k">SCON</td><td><b>98H</b></td><td>TI（发送完）、RI（接收完）</td><td>串口工作方式与收发标志，<b>标志要软件清</b></td></tr>
+      </tbody>
+    </table>
+    <pre>EA = 1;  ET0 = 1;   <span class="c">// 允许 T0 中断</span>
+EA = 1;  EX0 = 1;   <span class="c">// 允许外部中断 0</span>
+PX0 = 1;            <span class="c">// 把外部中断 0 设为高优先级（IP）</span></pre>
 
     <h4 class="kp">三、触发方式与标志清除（判断/选择高发区）</h4>
     <table>
@@ -476,7 +656,17 @@ TR0 = 1;                            <span class="c">// ④ 最后启动！顺序
       <li>硬件自动完成：<b>保护断点（PC 压栈）→ 清 TF0 → 跳到 000BH</b>；执行 RETI 时自动恢复断点、清除"正在服务"标志。</li>
       <li>中断服务程序应<b>尽量短</b>，耗时的事放到主程序做。</li>
       <li>方式 2 的中断函数<b>不用写重装语句</b>。</li>
+      <li><code>using n</code> 指定<b>工作寄存器组</b>（0~3，对应 00H~1FH 四组），不是"优先级"、也不是"中断号"。中断里切换寄存器组，省去了手工压栈保护 R0~R7 的开销。</li>
     </ul>
+    <h4 class="kp">四之二、中断处理三阶段（简答原题）</h4>
+    <table>
+      <thead><tr><th>阶段</th><th>做什么</th><th>谁做</th></tr></thead>
+      <tbody>
+        <tr><td class="k">① 中断响应</td><td>置"服务中"标志、<b>断点地址（PC）压栈</b>、清中断标志、跳转到入口地址</td><td><b>硬件自动</b></td></tr>
+        <tr><td class="k">② 中断服务</td><td>执行 ISR 内容：重装初值、处理、清软件标志（TI/RI）</td><td>用户程序</td></tr>
+        <tr><td class="k">③ 中断返回</td><td>执行 <code>RETI</code>：恢复断点、清"服务中"标志，回到主程序继续</td><td>RETI 指令（编译器自动生成）</td></tr>
+      </tbody>
+    </table>
 
     <h4 class="kp">五、外部中断初始化三句（简答常考）</h4>
     <pre>EA  = 1;      <span class="c">// 开总中断（总开关，不开全白费）</span>
@@ -488,10 +678,10 @@ IT0 = 1;      <span class="c">// 下降沿触发（TCON 寄存器）；写 0 则
   <section class="ch" id="ch8">
     <div class="ch-head">
       <div class="num c8">8</div>
-      <div><h2>数码管显示接口技术</h2><div class="tag">静态 vs 动态 · 共阳/共阴 · 段码 · 取位表达式　｜　题库 16 题</div></div>
+      <div><h2>数码管显示接口技术</h2><div class="tag">静态 vs 动态 · 共阳/共阴 · 段码表 · 扫描参数 · 先段后位 · 取位表达式　｜　题库 44 题</div></div>
     </div>
     <div class="ask">
-      <b>本章考什么：</b>静态显示与动态扫描的区别；共阳极/共阴极接法与段码推算；多位数码管动态显示编程（个位 <code>x%10</code>、十位 <code>x/10%10</code>、百位 <code>x/100</code>）。
+      <b>本章考什么：</b>静态显示占 <b>N×8</b> 根口线（8051 最多带 4 位）；动态扫描靠<b>视觉暂留（0.1~0.4s）</b>；共阳接 +5V 低电平点亮、共阴接地高电平点亮、两者段码互为取反（相加 = FFH）；字段码从 D7 到 D0 是 <b>dp g f e d c b a</b>；扫描频率 <b>&gt;50Hz</b>、每位点亮 <b>≥1ms</b>；<b>先送段码再开位选</b>、换位前<b>消隐</b>；多位数码管取位表达式。
     </div>
 
     <h4 class="kp">一、静态显示 vs 动态扫描</h4>
@@ -499,12 +689,13 @@ IT0 = 1;      <span class="c">// 下降沿触发（TCON 寄存器）；写 0 则
       <thead><tr><th></th><th>静态显示</th><th>动态扫描显示</th></tr></thead>
       <tbody>
         <tr><td class="k">每位驱动</td><td>各占一组 I/O（带锁存）</td><td>段选线并联，<b>位选线分时选通</b></td></tr>
-        <tr><td class="k">占用 I/O</td><td><b>多</b></td><td><b>少</b></td></tr>
+        <tr><td class="k">占用 I/O</td><td><b>N 位需 N×8 根</b>（8051 只有 32 根 → 最多 4 位）</td><td><b>8 + N 根</b>，省得多</td></tr>
         <tr><td class="k">编程</td><td><b>简单</b>（送段码即可）</td><td><b>稍复杂</b>（要扫描、消隐）</td></tr>
-        <tr><td class="k">是否刷新</td><td>不需要</td><td><b>必须不断循环刷新</b>（>50Hz 才不闪）</td></tr>
-        <tr><td class="k">原理</td><td>一直通电</td><td><b>视觉暂留</b></td></tr>
+        <tr><td class="k">是否刷新</td><td>不需要，亮度强、不闪</td><td><b>必须不断循环刷新</b>（&gt;50Hz 才不闪）</td></tr>
+        <tr><td class="k">原理</td><td>一直通电</td><td><b>视觉暂留</b>（约 0.1~0.4s）</td></tr>
       </tbody>
     </table>
+    <div class="tip"><b>算口线的题：</b>静态显示 N 位 = N×8 根；8051 共 32 根 I/O，所以 <b>32/8 = 4 位</b>是上限。动态显示只要 8（段）+ N（位）根。</div>
 
     <h4 class="kp">二、共阳 / 共阴（只差一个取反）</h4>
     <table>
@@ -516,7 +707,11 @@ IT0 = 1;      <span class="c">// 下降沿触发（TCON 寄存器）；写 0 则
     </table>
     <div class="tip">共阳段码 = 共阴段码<b>按位取反</b>。<code>0x3F</code> 取反正是 <code>0xC0</code>，会推一个就能推另一个。</div>
 
-    <h4 class="kp">三、共阴段码表（0～9，a 为最低位）</h4>
+    <h4 class="kp">三、字段码的位序（先搞清楚哪一位是谁）</h4>
+    <pre>D7   D6  D5  D4  D3  D2  D1  D0
+<b>dp   g   f   e   d   c   b   a</b>      ← 最高位是小数点 dp，最低位是 a 段</pre>
+
+    <h4 class="kp">四、共阴 / 共阳段码表（0～9）</h4>
     <table>
       <thead><tr><th>数字</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th></tr></thead>
       <tbody>
@@ -525,8 +720,18 @@ IT0 = 1;      <span class="c">// 下降沿触发（TCON 寄存器）；写 0 则
       </tbody>
     </table>
     <div class="tip">别死背全部，记住三个锚点：<b>0=3F</b>、<b>8=7F</b>（七段全亮）、<b>7=07</b>（只有 a/b/c），其余按笔画推。</div>
+    <div class="warn"><b>推论方法（简答题会问"你是怎么推出来的"）：</b>先画七段图，把要点亮的段标 1、灭的标 0，从 a 到 dp 写成 8 位二进制再转十六进制。例："3" 点亮 a、b、c、d、g → 0100 1111 = <b>4FH</b>；"7" 共阴 = 0000 0111 = 07H，取反 = <b>F8H</b>（共阳）。</div>
 
-    <h4 class="kp">四、取位表达式（改程序题第一坑）</h4>
+    <h4 class="kp">五、A~F 的段码（课件补充，填空题见过）</h4>
+    <table>
+      <thead><tr><th>字符</th><th>A</th><th>b</th><th>C</th><th>d</th><th>E</th><th>F</th></tr></thead>
+      <tbody>
+        <tr><td class="k">共阴</td><td>77</td><td>7C</td><td>39</td><td>5E</td><td>79</td><td>71</td></tr>
+        <tr><td class="k">共阳</td><td>88</td><td>83</td><td>C6</td><td>A1</td><td>86</td><td>8E</td></tr>
+      </tbody>
+    </table>
+
+    <h4 class="kp">六、取位表达式（改程序题第一坑）</h4>
     <pre><b>个位 = x % 10</b>
 <b>十位 = x / 10 % 10</b>      <span class="c">// 写成 x/10 只在「两位数」时才对</span>
 <b>百位 = x / 100 % 10</b>     <span class="c">// 或 x/100（x 为 3 位时）</span>
@@ -535,34 +740,81 @@ IT0 = 1;      <span class="c">// 下降沿触发（TCON 寄存器）；写 0 则
       <b>经典陷阱：</b>原来显示两位数，十位写 <code>x/10</code> 没问题；一旦题目改成三位数，十位<b>必须</b>改成 <code>x/10%10</code>。分析题最喜欢考这个改动。
     </div>
 
-    <h4 class="kp">五、动态显示循环骨架</h4>
+    <h4 class="kp">七、扫描参数（数值题就看这张表）</h4>
+    <table>
+      <thead><tr><th>参数</th><th>数值</th><th>为什么</th></tr></thead>
+      <tbody>
+        <tr><td class="k">扫描频率</td><td><b>&gt; 50Hz</b>（每位 1ms → 125Hz，合适）</td><td>高于人眼临界闪烁频率，看不出闪</td></tr>
+        <tr><td class="k">每位点亮时间</td><td><b>≥ 1ms</b></td><td>太短亮度不够；0.5ms（250Hz）频率过高 → <b>亮度偏低 + 重影</b></td></tr>
+        <tr><td class="k">&lt; 25Hz</td><td>会<b>闪烁</b></td><td>低于临界频率，人眼能分辨逐个点亮</td></tr>
+        <tr><td class="k">视觉暂留</td><td><b>0.1 ~ 0.4s</b></td><td>动态扫描的生理基础</td></tr>
+        <tr><td class="k">延时改成 500ms</td><td>变成"逐位轮流亮"</td><td>超过视觉暂留，看起来就是一位一位跳</td></tr>
+      </tbody>
+    </table>
+
+    <h4 class="kp">八、位选码与消隐（低电平有效，最左位 D0）</h4>
+    <table>
+      <thead><tr><th>选通位</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr></thead>
+      <tbody>
+        <tr><td class="k">字位码</td><td>FE</td><td>FD</td><td>FB</td><td>F7</td><td>EF</td><td>DF</td><td>BF</td><td>7F</td></tr>
+      </tbody>
+    </table>
+    <pre>消隐（换位前把上一位关掉）：共阴送 <b>00H</b>（全灭）；共阳送 <b>FFH</b>
+顺序铁律：<b>先送段码 → 再开位选 → 延时 → 消隐 → 换下一位</b>
+（先开位选再送段码，会把上一位的段码"漏"到这一位上 = 鬼影）</pre>
+    <div class="warn"><b>共阳/共阴的消隐隐值千万别弄反：</b>共阴是"高电平亮"，所以全 0（00H）才灭；共阳是"低电平亮"，所以全 1（FFH）才灭。</div>
+
+    <h4 class="kp">九、动态显示循环骨架</h4>
     <pre>while(1){
     P0 = tab[x/100%10];  P2 = 0xFE;  delay(2);  P0 = 0x00;   <span class="c">// 百位</span>
     P0 = tab[x/10%10];   P2 = 0xFD;  delay(2);  P0 = 0x00;   <span class="c">// 十位</span>
     P0 = tab[x%10];      P2 = 0xFB;  delay(2);  P0 = 0x00;   <span class="c">// 个位</span>
 }</pre>
     <div class="tip">送完一位要<b>先消隐（P0=0x00）再切位</b>，否则上一位的笔画会"鬼影"残留在下一位上。位选低电平有效（0xFE/0xFD/0xFB 依次选中 1、2、3 位）。</div>
+
+    <h4 class="kp">十、课件两个例题（分析题原型）</h4>
+    <table>
+      <thead><tr><th>例题</th><th>做法</th><th>要看懂的一句话</th></tr></thead>
+      <tbody>
+        <tr><td class="k">例 8-1</td><td>用 <b>P0/P1/P2/P3</b> 四口<b>静态</b>显示共阴数码管 1、2、3、4</td><td><code>P0 = 0x06;</code> 显示"1"（b、c 两段亮）；<code>P1=0x5B</code> 显 2、<code>P2=0x4F</code> 显 3、<code>P3=0x66</code> 显 4</td></tr>
+        <tr><td class="k">例 8-3</td><td>6 个共阴管动态显示 1~6，<b>P0 送段码、P2 送位选码</b></td><td>第 1 位显"1"：<code>P0 = 0x06; P2 = 0xFE; delay(2); P0 = 0x00;</code></td></tr>
+      </tbody>
+    </table>
   </section>
 
   <!-- ================= 第9章 ================= -->
   <section class="ch" id="ch9">
     <div class="ch-head">
       <div class="num c9">9</div>
-      <div><h2>LED 点阵显示接口技术</h2><div class="tag">扫描原理 · 跳动 · 移动 · 循环次数　｜　题库 13 题</div></div>
+      <div><h2>LED 点阵显示接口技术</h2><div class="tag">行扫描 · 行字形码/列选通码 · 74LS245/74LS154 · 跳动与移动 · 循环次数　｜　题库 28 题</div></div>
     </div>
     <div class="ask">
-      <b>本章考什么：</b>8×8、16×16 点阵行列分时选通与视觉暂留；"跳动"显示（字序号递增 + 地址偏移）；"移动"显示（起始索引右移 1 位、总循环 (字形数+1)×16）；P0/P1/P2/P3 行列驱动与 P2 位线选通。
+      <b>本章考什么：</b>点阵按<b>矩阵</b>排列（8×8 = 64 只 LED，16×16 是<b>大屏基本单元</b>）；<b>行扫描</b>= 任意时刻只点亮<b>一行</b>；行字形码 vs 列选通码的区别；P2 送行字形码、<b>P0 经 74HC245</b> 送列选通码、<b>74LS154</b> 作列译码；先列后行（先送列数据再开通该行）；整屏数 = <b>(文字个数 + 1) × 16</b>；<code>string2[num+n*8]</code> 里的 8；每整屏显示 200 次（跳动）/ 60 次（移动）。
     </div>
 
     <h4 class="kp">一、扫描显示原理</h4>
     <ul>
       <li>点阵每个 LED 接在行线与列线的交叉点上，只有行、列同时选中才点亮。</li>
-      <li><b>8×8 点阵共 8 行</b>，逐行扫描：每行送 8 位列数据 → 点亮一行 → 换下一行，扫完 8 行（<b>8 屏</b>）构成完整图形。</li>
+      <li><b>8×8 点阵 = 8 行 × 8 列 = 64 个 LED</b>，逐行扫描：每行送 8 位列数据 → 点亮一行 → 换下一行，扫完 8 行（<b>8 屏</b>）构成完整图形。</li>
+      <li><b>行扫描的定义</b>：任意时刻只有<b>一行</b>的 LED 点亮，每隔相等时间扫描下一行；行与行轮流，靠<b>视觉暂留</b>合成整幅图。</li>
+      <li><b>多路复用（扫描）的目的</b>：用少量 I/O 线控制大量 LED，省口线、降功耗。所以"8×8 点阵一次点亮 64 只 LED 显示完整图形"是<b>错</b>的。</li>
       <li>16×16 点阵分<b>上下两个 8 行半屏</b>，P2 口位线用于选通上半屏/下半屏，P0 口送列数据。</li>
-      <li>靠<b>视觉暂留</b>叠加成稳定画面。</li>
     </ul>
 
-    <h4 class="kp">二、"跳动" vs "移动"（一字之差，考法完全不同）</h4>
+    <h4 class="kp">二、两个"码"别混：行字形码 vs 列选通码</h4>
+    <table>
+      <thead><tr><th></th><th>行字形码</th><th>列选通码</th></tr></thead>
+      <tbody>
+        <tr><td class="k">是什么</td><td>决定<b>这一行哪几列</b>要亮的 8 位数据（即图形的一行点阵）</td><td>决定<b>哪一列（或哪一行）被选中</b>的选通信号</td></tr>
+        <tr><td class="k">谁送</td><td>由单片机数据口给出（8×8 项目中为 <b>P2</b>）</td><td>经驱动器 / 译码器后送到列线（<b>P0 经 74HC245</b>）</td></tr>
+        <tr><td class="k">个数</td><td>一个 8×8 图形 = <b>8 个</b>字节（每行 1 个）</td><td>8 行 → 8 个选通码依次出现</td></tr>
+      </tbody>
+    </table>
+    <div class="tip">
+      <b>8×8 静态显示箭头项目的数据流：</b>P2 送<b>行字形码</b>（这一行要点哪几列）→ P0 经 <b>74HC245</b>（总线驱动）送出<b>列选通码</b> → 延时 → 下一行。顺序是<b>先送列数据、后开通该行</b>，否则同样会出鬼影。
+    </div>
+
+    <h4 class="kp">三、"跳动" vs "移动"（一字之差，考法完全不同）</h4>
     <table>
       <thead><tr><th></th><th>跳动显示</th><th>移动显示</th></tr></thead>
       <tbody>
@@ -577,7 +829,28 @@ IT0 = 1;      <span class="c">// 下降沿触发（TCON 寄存器）；写 0 则
       <b>为什么是 (字形数+1)×16？</b>多出来的那个 1，是为了让<b>最后一个字也能完全移出屏幕</b>；否则最后一个字还没走完就从第一个字重新开始了。
     </div>
 
-    <h4 class="kp">三、两个易错点</h4>
+    <h4 class="kp">四、16×16 文字移动项目：硬件四件套 + 两个必考常数</h4>
+    <table>
+      <thead><tr><th>组成部分</th><th>作用</th></tr></thead>
+      <tbody>
+        <tr><td class="k">单片机（STC89C52RC）</td><td>产生行字形码与列选通码、控制扫描节奏</td></tr>
+        <tr><td class="k">74HC245</td><td><b>总线驱动器</b>：增强 P0 的驱动能力（P0 开漏，带不动整屏）</td></tr>
+        <tr><td class="k">74LS154</td><td><b>4-16 译码器</b>：把 4 根线译成 16 路列选通信号</td></tr>
+        <tr><td class="k">LED 显示电路</td><td>2 块 8×8 拼成 16×16（上半屏 + 下半屏）</td></tr>
+      </tbody>
+    </table>
+    <pre><b>整屏个数 n = (文字个数 + 1) × 16</b>          <span class="c">// 移动：一屏 16 行，多算 1 屏让最后一个字走完</span>
+<b>string2[ num + n*8 ]</b>                       <span class="c">// 8 = 一个 8×8 图形占 8 字节（8 行 × 每行 1 字节）</span>
+            ↑     ↑
+         字序号   地址偏移量（第 n 屏的起始位置）</pre>
+    <div class="tip">
+      <b>为什么倍数不一样？</b>8×8 图形每个占 <b>8 字节</b>，所以取字模时乘 8；而 16×16 文字移动的"屏"是按 <b>16 行</b>算的，所以整屏数乘 16。<b>这两个数一个都不能记混</b>——选择题就换这一个数字。
+    </div>
+    <div class="warn">
+      <b>每整屏显示次数（控制快慢）：</b>跳动显示每屏约 <b>200 次</b>，移动显示每屏约 <b>60 次</b>。次数越多 → 停留越久 → 速度<b>越慢</b>；"次数越多移得越快"是<b>错</b>的。另外这属于<b>修改循环节拍</b>，不是改字模数据——"跳动/移动靠改字模数组内容实现"也<b>错</b>。
+    </div>
+
+    <h4 class="kp">五、两个易错点</h4>
     <ul>
       <li><b>循环变量类型</b>：移动显示循环次数很大（(字形数+1)×16），循环变量要用 <code>unsigned int</code>（<code>uint</code>），用 <code>int</code> 可能溢出成负数导致显示错乱。</li>
       <li><b>每个字停留固定刷新次数</b>：否则跳得过快看不清。刷新次数和小延时配合，决定跳动/移动的速度。</li>
@@ -588,7 +861,7 @@ IT0 = 1;      <span class="c">// 下降沿触发（TCON 寄存器）；写 0 则
   <section class="ch" id="ch10">
     <div class="ch-head">
       <div class="num c10">10</div>
-      <div><h2>LCD1602 显示接口技术</h2><div class="tag">初始化四命令 · RS/RW/E 时序 · DDRAM 地址 · 定位置/送字符　｜　题库 19 题（含 2 道简答）</div></div>
+      <div><h2>LCD1602 显示接口技术</h2><div class="tag">初始化四命令 · RS/RW/E 时序 · DDRAM 地址 · 定位置/送字符　｜　题库 20 题</div></div>
     </div>
     <div class="ask">
       <b>本章考什么：</b>1602 初始化（0x38、0x0C、0x06、0x01）；RS/RW/E 的读写时序；DDRAM 地址与显示位置映射（命令 = 0x80 + 地址）；定显示位置程序与送字符代码程序；移位实现滚动。
@@ -754,15 +1027,18 @@ void lcd_str(unsigned char *s){
       <div class="card">
         <h3><span class="dot"></span>数字类</h3>
         <ul>
-          <li>复位：<code>PC=0000H</code>、<code>P0～P3=FFH</code></li>
-          <li>机器周期 = <b>12</b> 个振荡周期；12MHz → <b>1μs</b></li>
-          <li>MCS-51 是 <b>8 位</b>机；寻址能力 <b>64KB（2¹⁶）</b></li>
-          <li>中断入口：<b>0003 / 000B / 0013 / 001B / 0023</b>（每次 +8）</li>
+          <li>复位：<code>PC=0000H</code>、<code>SP=07H</code>、<code>P0～P3=FFH</code>、SBUF 不定</li>
+          <li>引脚号：<b>Vcc=40、Vss=20、RST=9、XTAL=19/18、EA=31、PSEN=29、ALE=30</b></li>
+          <li>机器周期 = <b>12</b> 个振荡周期 = <b>6</b> 个状态周期；12MHz → <b>1μs</b>；ALE 输出 <b>f<sub>osc</sub>/6</b></li>
+          <li>MCS-51 是 <b>8 位</b>机；寻址能力 <b>64KB（2¹⁶）</b>；21 个 SFR</li>
+          <li>SFR 地址：<b>PSW=D0H、ACC=E0H、B=F0H、TMOD=89H、TCON=88H、IE=A8H、IP=B8H、SCON=98H</b></li>
+          <li>中断入口：<b>0003 / 000B / 0013 / 001B / 0023</b>（每次 +8，公式 = 号×8+0003H）</li>
           <li>中断号：<b>INT0=0、T0=1、INT1=2、T1=3、串口=4</b></li>
-          <li>方式位数：<b>0→13、1→16、2→8、3→两个8</b></li>
-          <li>初值：<b>65536 / 8192 / 256 − t/Tcy</b></li>
-          <li>共阴 "0"=<b>0x3F</b>、"8"=<b>0x7F</b>；共阳 "0"=<b>0xC0</b></li>
-          <li>1602：<b>0x38 / 0x0C / 0x06 / 0x01</b>；第2行首址 <b>0xC0</b></li>
+          <li>方式位数：<b>0→13、1→16、2→8、3→两个8</b>；初值 <b>X=M−n</b></li>
+          <li>共阴 "0"=<b>0x3F</b>、"8"=<b>0x7F</b>；共阳 "0"=<b>0xC0</b>；两者相加 = <b>FFH</b></li>
+          <li>扫描：<b>&gt;50Hz</b>、每位 <b>≥1ms</b>、视觉暂留 <b>0.1~0.4s</b>；位选码 <b>FE/FD/FB/F7…</b></li>
+          <li>点阵：<b>8×8=64 只</b>；<b>74LS154</b> 译码 + <b>74HC245</b> 驱动；每屏 <b>200</b>（跳动）/ <b>60</b>（移动）次</li>
+          <li>1602：<b>0x38 / 0x0C / 0x06 / 0x01</b>；第2行首址 <b>0xC0</b>（= 0x80 + 0x40）</li>
         </ul>
       </div>
       <div class="card">
@@ -780,6 +1056,14 @@ void lcd_str(unsigned char *s){
           <li>共阴段选高电平点亮 → <b>真</b></li>
           <li>三位数十位仍可用 x/10 → <b>假</b></li>
           <li>P3 八脚都有第二功能 → <b>真</b></li>
+          <li>TMOD 可以位寻址、能写 TR0=1 → <b>假</b>（89H 不可位寻址）</li>
+          <li>8751 是 EEPROM、可电擦除 → <b>假</b>（EPROM，紫外线 15~20min）</li>
+          <li>STC89C52 与 STC89C52RC 是同一型号 → <b>假</b>（两个不同型号）</li>
+          <li>ALE 输出晶振的 1/12 → <b>假</b>（是 1/6）</li>
+          <li>扫描频率过高会亮度偏低并重影 → <b>真</b></li>
+          <li>每屏显示次数越多、移动得越快 → <b>假</b>（越多越慢）</li>
+          <li>跳动/移动靠修改字模数据实现 → <b>假</b>（改取数地址）</li>
+          <li>8×8 点阵能一次点亮 64 只 LED 显示整图 → <b>假</b>（行扫描，一次一行）</li>
         </ul>
       </div>
     </div>
@@ -792,8 +1076,8 @@ void lcd_str(unsigned char *s){
   </section>
 
   <div class="foot">
-    单片机技术 · 期末考点讲义　|　范围依据 2026-12-14 考试复习课件（第 1/2/6/7/8/9/10 章）<br>
-    配套题库：单片机技术_期末冲刺_144题.json —— 导入刷题鸭后按章拆成 8 个题库
+    单片机技术 · 期末考点讲义（v2 · 依据六份课件原文，2026-11 重编）　|　范围：第 1/2/6/7/8/9/10 章<br>
+    配套题库：单片机技术_期末冲刺_300题.json（共 <b>302 题</b>：单选 118 / 判断 82 / 填空 67 / 简答 35）—— 导入刷题鸭后按章拆成 8 个题库
   </div>
 </div>
 

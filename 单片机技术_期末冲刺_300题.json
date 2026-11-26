@@ -1,0 +1,4736 @@
+{
+  "name": "单片机技术",
+  "cats": [
+    {
+      "cat": "第1章 单片机技术概述",
+      "questions": [
+        {
+          "type": "single",
+          "stem": "嵌入式处理器中，通常所说的\"单片机\"指的是（　）。",
+          "options": [
+            "DSP（数字信号处理器）",
+            "MPU（微处理器）",
+            "MCU（微控制器）",
+            "SOC（片上系统）"
+          ],
+          "answer": "C",
+          "explanation": "嵌入式处理器按功能与集成度分为 MCU、MPU、DSP、SOC 四类。MCU（Micro-Control Unit，微控制器）就是单片机，把 CPU、存储器、I/O 等集成在一块芯片上，面向控制应用。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第1题"
+        },
+        {
+          "type": "single",
+          "stem": "以 MCU（单片机）为核心的嵌入式系统，约占嵌入式市场的（　）。",
+          "options": [
+            "30%",
+            "50%",
+            "70%",
+            "90%"
+          ],
+          "answer": "C",
+          "explanation": "课件明确标注 MCU 约占市场份额 70%，是嵌入式领域用量最大的一类处理器，这也是单片机课程如此重要的原因。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第2题"
+        },
+        {
+          "type": "single",
+          "stem": "CPU 最重要的性能指标之一是（　），它指 CPU 一次（同时）能处理的数据位数。",
+          "options": [
+            "主频",
+            "缓存大小",
+            "字长",
+            "功耗"
+          ],
+          "answer": "C",
+          "explanation": "字长是 CPU 一次能同时处理的二进制位数，直接决定运算精度和处理能力。所谓\"8 位单片机/32 位单片机\"，说的就是 CPU 的字长。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第3题"
+        },
+        {
+          "type": "single",
+          "stem": "关于\"字节\"与\"字长\"的关系，正确的是（　）。",
+          "options": [
+            "两者都固定为 8 位",
+            "字节不固定，字长固定为 8 位",
+            "字节固定为 8 位，字长的长度不固定",
+            "两者都不固定，由用户设定"
+          ],
+          "answer": "C",
+          "explanation": "字节（Byte）固定为 8 位（1Byte=8bit），这是行业统一标准；而字长不固定，常见有 4/8/16/32/64 位。这一条是判断题高频陷阱。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第4题"
+        },
+        {
+          "type": "single",
+          "stem": "计算机系统中用于存放程序、固定表格和常数，且单片机运行过程中不可更改的存储器是（　）。",
+          "options": [
+            "RAM",
+            "SFR",
+            "ROM",
+            "堆栈"
+          ],
+          "answer": "C",
+          "explanation": "ROM（Read-Only Memory）是只读存储器，程序在运行前由用户通过编程器烧入，运行中不可更改；RAM 是可读可写的随机存储器，存中间结果和数据缓冲。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第5题"
+        },
+        {
+          "type": "single",
+          "stem": "存储容量的计算公式是（　）。",
+          "options": [
+            "存储容量 = 地址线条数 × 8",
+            "存储容量 = 数据线位数 × 2",
+            "存储容量 = 存储单元个数 × 每单元位数",
+            "存储容量 = 末地址 − 始地址"
+          ],
+          "answer": "C",
+          "explanation": "存储容量 = 存储单元个数 × 位数。单元个数 =（末地址 − 始地址）₂ + 1。例如 16 位地址线有 2¹⁶ = 65536 个单元，若每单元 8 位，容量就是 64KB。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第6题"
+        },
+        {
+          "type": "single",
+          "stem": "地址总线为 16 位时，可寻址的存储单元个数是（　）。",
+          "options": [
+            "16K",
+            "32K",
+            "64K",
+            "128K"
+          ],
+          "answer": "C",
+          "explanation": "2¹⁶ = 65536 = 64K，即 64KB（每单元 8 位）。MCS-51 的 PC 和 DPTR 都是 16 位，所以寻址范围都是 64KB。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第7题"
+        },
+        {
+          "type": "single",
+          "stem": "I/O 接口在微型计算机中的主要作用是（　）。",
+          "options": [
+            "存储程序和数据",
+            "产生时钟信号",
+            "作为 CPU 与外设之间的中间部件，进行速度匹配",
+            "完成算术运算"
+          ],
+          "answer": "C",
+          "explanation": "CPU 速度快、外设速度慢，必须通过 I/O 接口这个\"桥梁\"做速度匹配、数据锁存和地址译码。每个 I/O 接口都有地址，CPU 按地址操作外设。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第8题"
+        },
+        {
+          "type": "single",
+          "stem": "单片机实质上就是（　）。",
+          "options": [
+            "一个 CPU",
+            "一块存储器",
+            "一片计算机",
+            "一个 I/O 接口芯片"
+          ],
+          "answer": "C",
+          "explanation": "课件原文强调\"单片机就是一块芯片\"\"单片机实质上就是一片计算机\"——它把 CPU、RAM、ROM、I/O、中断系统、定时器/计数器都集成在一块硅片上。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第9题"
+        },
+        {
+          "type": "single",
+          "stem": "MCS-51 系列单片机的\"开山鼻祖\"、开创了 MCS-51 时代的是（　）。",
+          "options": [
+            "Intel（英特尔）公司",
+            "Philips（飞利浦）公司",
+            "Atmel 公司",
+            "宏晶（STC）公司"
+          ],
+          "answer": "A",
+          "explanation": "Intel 公司推出 8031/8051 等芯片，开创了 MCS-51 单片机时代；Philips、Atmel、STC 等都是在 Intel 授权或兼容基础上发展起来的。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第10题"
+        },
+        {
+          "type": "single",
+          "stem": "型号为 8031 的单片机，其片内程序存储器 ROM 的配置是（　）。",
+          "options": [
+            "无片内 ROM",
+            "4KB ROM",
+            "4KB EPROM",
+            "8KB ROM"
+          ],
+          "answer": "A",
+          "explanation": "型号规律：\"31 片内无 ROM\"，必须外接 ROM；8051/80C51 有 4KB 掩模 ROM；8751 是 4KB EPROM；8951/89C51 是 4KB Flash EEPROM。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第11题"
+        },
+        {
+          "type": "single",
+          "stem": "89C51 片内程序存储器的类型和容量是（　）。",
+          "options": [
+            "4KB 掩模 ROM",
+            "4KB EPROM",
+            "4KB Flash EEPROM",
+            "8KB EEPROM"
+          ],
+          "answer": "C",
+          "explanation": "型号中的\"9\"表示 Flash EEPROM（电可擦除可编程），\"51\"表示 4KB。Flash 可用电信号擦除并支持在线编程，是目前最常用的类型。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第12题"
+        },
+        {
+          "type": "single",
+          "stem": "52 子系列（如 8052、89C52）相对于 51 子系列（如 8051、89C51）属于（　）。",
+          "options": [
+            "基本型，ROM 容量相同",
+            "精简型，ROM 容量减半",
+            "增强型，ROM 和 RAM 容量增大一倍",
+            "无 ROM 型"
+          ],
+          "answer": "C",
+          "explanation": "末位数字为\"1\"是基本型（4KB ROM），为\"2\"是增强型（8KB ROM），且增强型 ROM 和 RAM 容量都增大一倍。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第13题"
+        },
+        {
+          "type": "single",
+          "stem": "单片机型号中带字母\"C\"（如 80C51）表示采用（　）工艺。",
+          "options": [
+            "HMOS 工艺",
+            "CMOS 之外的双极型工艺",
+            "TTL 工艺",
+            "CHMOS 工艺"
+          ],
+          "answer": "D",
+          "explanation": "型号中无 C 为 HMOS 工艺，有 C 为 CHMOS 工艺。CHMOS 的特点是功耗低，静态电流可低至 mA 甚至 nA 级。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第14题"
+        },
+        {
+          "type": "judge",
+          "stem": "字节和字长都固定为 8 位。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。只有字节固定为 8 位；字长不固定，有 4/8/16/32/64 位等多种。判断\"字长固定\"一定是错的。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第15题"
+        },
+        {
+          "type": "judge",
+          "stem": "MCU 即单片机，以它为核心的嵌入式系统约占市场份额的 70%。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。这是课件明确标红的数据，MCU 是嵌入式处理器中用量最大的一类。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第16题"
+        },
+        {
+          "type": "judge",
+          "stem": "同一系列（如 51 系列）的单片机内核相同，指令系统完全兼容，绝大多数引脚也兼容，学会一种便基本会用所有 51 系列。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。各厂商只是在 51 内核基础上增减存储器与片内外设、改变封装和工艺，内核不变，所以指令兼容、可基本互换。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第17题"
+        },
+        {
+          "type": "judge",
+          "stem": "8051 构成了 MCS-51 系列单片机的基本标准，其它型号都是在它基础上增减功能演变来的。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。所以习惯上用\"8051\"来统称 MCS-51 系列，\"51 单片机\"也是这个意思。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第18题"
+        },
+        {
+          "type": "judge",
+          "stem": "8751 的片内程序存储器是 EEPROM，可以用电信号擦除。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。8751 是 EPROM（Erasable Programmable ROM），要用紫外线照射 15~20 分钟擦除；能电擦的是 8951/89C51 的 Flash EEPROM。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第19题"
+        },
+        {
+          "type": "judge",
+          "stem": "EPROM 可以采用电信号擦除，并支持在线编程。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。EPROM 靠紫外线擦除（15~20 分钟），需要专用编程器写入；电擦除、在线编程是 Flash EEPROM（如 89C51）的特点。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第20题"
+        },
+        {
+          "type": "judge",
+          "stem": "单片机应用系统由硬件和软件两部分组成，硬件是基础。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。硬件包括单片机、接口电路和外设；软件负责合理调配硬件资源完成任务。两者缺一不可。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第21题"
+        },
+        {
+          "type": "judge",
+          "stem": "STC89C52 与 STC89C52RC 是同一个型号的不同写法。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。课件特别标红强调二者是\"不同的\"型号，参数和特性有差别，不能混用。实验箱用的是 STC89C52RC。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第22题"
+        },
+        {
+          "type": "judge",
+          "stem": "型号中带 C 的单片机采用 HMOS 工艺，功耗较高。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。带 C 是 CHMOS 工艺，特点恰恰是功耗低；不带 C 才是 HMOS 工艺。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第23题"
+        },
+        {
+          "type": "judge",
+          "stem": "字长是 CPU 一次能同时处理的二进制位数，\"32 位单片机\"指的是 CPU 的字长为 32 位。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。位数由 CPU（特别是 ALU 和内部数据通路）决定，不是由存储器或 I/O 口决定。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第24题"
+        },
+        {
+          "type": "judge",
+          "stem": "存储器的存储容量等于存储单元个数乘以每个单元的位数。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。单元个数由地址线条数决定（2^n），位数由数据线宽度决定，两者相乘才是总容量。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 3,
+          "source": "第25题"
+        },
+        {
+          "type": "blank",
+          "stem": "嵌入式处理器中，MCU 的中文名称是 ______ ，也就是单片机。",
+          "options": [],
+          "answer": [
+            "微控制器"
+          ],
+          "explanation": "MCU = Micro-Control Unit，微控制器。它面向控制应用，把 CPU、存储器、I/O 等集成在一块芯片上。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 4,
+          "source": "第26题"
+        },
+        {
+          "type": "blank",
+          "stem": "1 字节（Byte）固定等于 ______ 位（bit）。",
+          "options": [],
+          "answer": [
+            "8"
+          ],
+          "explanation": "字节固定 8 位是行业标准；字长则不固定，有 4/8/16/32/64 位之分。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 4,
+          "source": "第27题"
+        },
+        {
+          "type": "blank",
+          "stem": "16 位地址总线的寻址范围是 ______ KB。",
+          "options": [],
+          "answer": [
+            "64"
+          ],
+          "explanation": "2¹⁶ = 65536 个单元，每单元 1 字节即 64KB。MCS-51 的 PC 与 DPTR 都是 16 位，寻址范围 64KB。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 4,
+          "source": "第28题"
+        },
+        {
+          "type": "blank",
+          "stem": "51 子系列片内 ROM 容量为 ______ KB，52 子系列为 ______ KB。",
+          "options": [],
+          "answer": [
+            "4",
+            "8"
+          ],
+          "explanation": "末位为 1 的是基本型（4KB），末位为 2 的是增强型（8KB），且增强型 RAM 也翻倍。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 4,
+          "source": "第29题"
+        },
+        {
+          "type": "blank",
+          "stem": "单片机型号中带字母 C 表示采用 ______ 工艺，其突出优点是功耗低。",
+          "options": [],
+          "answer": [
+            "CHMOS"
+          ],
+          "explanation": "无 C 为 HMOS，有 C 为 CHMOS。CHMOS 静态电流可低至 mA 甚至 nA 级。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 4,
+          "source": "第30题"
+        },
+        {
+          "type": "blank",
+          "stem": "EPROM 用紫外线擦除，一般需要照射 ______ 分钟左右。",
+          "options": [],
+          "answer": [
+            "15~20"
+          ],
+          "explanation": "EPROM 芯片上有一个石英窗口，紫外线透过窗口照射 15~20 分钟即可擦除全部内容，之后用专用编程器重新写入。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 4,
+          "source": "第31题"
+        },
+        {
+          "type": "blank",
+          "stem": "单片机应用系统由 ______ 和 ______ 两大部分组成，其中前者是基础。",
+          "options": [],
+          "answer": [
+            "硬件",
+            "软件"
+          ],
+          "explanation": "硬件包含单片机、接口电路及外设；软件负责调配硬件资源完成任务。课件标红\"硬件和软件\"。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 4,
+          "source": "第32题"
+        },
+        {
+          "type": "blank",
+          "stem": "89C51 的片内程序存储器类型是 ______ ，容量为 4KB。",
+          "options": [],
+          "answer": [
+            "Flash EEPROM"
+          ],
+          "explanation": "型号中的\"9\"代表 Flash EEPROM（电可擦除可编程），可电擦除、支持在线编程，是目前最常用的程序存储器类型。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 4,
+          "source": "第33题"
+        },
+        {
+          "type": "blank",
+          "stem": "单片机发展趋势的四个方面是：发展方向、______ 、片上系统、______ 。",
+          "options": [],
+          "answer": [
+            "功能更强",
+            "微型化"
+          ],
+          "explanation": "①发展方向——由 4 位到 8/16/32 位，朝高性能、多品种发展；②功能更强——集成 A/D、D/A、PWM、WDT 等；③片上系统——SOC、FPGA；④微型化。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 4,
+          "source": "第34题"
+        },
+        {
+          "type": "essay",
+          "stem": "简述微处理器（MPU）、微型计算机、单片机（MCU）三者的区别与联系。",
+          "options": [],
+          "answer": "微处理器只是中央处理器 CPU，由运算器和控制器组成，是计算机的核心部件，不含存储器和 I/O。微型计算机由 CPU、存储器、I/O 接口和总线构成，是完整的计算机系统，即通常说的\"微机\"\"PC 机\"。单片机是把微型计算机的基本部分（CPU、RAM、ROM、I/O、中断系统、定时器/计数器）微型化后集成在一块芯片上，构成功能完整的超小型计算机，所以\"单片机就是一块芯片\"\"实质上是一片计算机\"。",
+          "explanation": "答题要点：① 微处理器 = 只有 CPU；② 微型计算机 = CPU + 存储器 + I/O + 总线（系统级）；③ 单片机 = 把上述基本部分集成在一块芯片上（芯片级）；④ 点出\"专用/控制\"这一用途差异。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 4,
+          "source": "第35题"
+        },
+        {
+          "type": "essay",
+          "stem": "简述 51 系列单片机型号中数字的含义，并说明 8031、8051、8751、89C51 在片内程序存储器上的区别。",
+          "options": [],
+          "answer": "型号末两位中，\"31\"表示片内无 ROM，必须外接，如 8031、80C31；\"51\"表示片内 4KB ROM；\"52\"表示片内 8KB ROM。中间数字表示 ROM 类型：\"0\"是掩模 ROM（如 8051，出厂时由厂家烧入）；\"7\"是 EPROM（如 8751，紫外线擦除，需编程器）；\"9\"是 Flash EEPROM（如 89C51，电擦除、可在线编程）。所以 8031 无 ROM、8051 为 4KB 掩模 ROM、8751 为 4KB EPROM、89C51 为 4KB Flash EEPROM。",
+          "explanation": "答题要点：① 说清末两位决定容量（31 无、51 为 4K、52 为 8K）；② 说清中间位决定类型（0 掩模、7 EPROM、9 Flash EEPROM）；③ 逐个对号入座；④ 可补充 52 系列同样规律（8032 无 ROM、8052 8K 等）。",
+          "tags": [
+            "单片机技术",
+            "第1章 单片机技术概述"
+          ],
+          "difficulty": 4,
+          "source": "第36题"
+        }
+      ]
+    },
+    {
+      "cat": "第2章 MCS-51单片机的结构",
+      "questions": [
+        {
+          "type": "single",
+          "stem": "8051 采用 40 引脚双列直插（DIP）封装，其中电源端 Vcc 是第（　）脚。",
+          "options": [
+            "20 脚",
+            "31 脚",
+            "40 脚",
+            "9 脚"
+          ],
+          "answer": "C",
+          "explanation": "40 脚封装的引脚分配：Vcc 在第 40 脚（+5V），Vss（GND）在第 20 脚，RST 在第 9 脚，XTAL1/XTAL2 在 19/18 脚，EA 在 31 脚。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第1题"
+        },
+        {
+          "type": "single",
+          "stem": "8051 的复位信号 RST 位于第（　）脚。",
+          "options": [
+            "9 脚",
+            "18 脚",
+            "29 脚",
+            "30 脚"
+          ],
+          "answer": "A",
+          "explanation": "第 9 脚是 RST/VPD，既是复位信号输入端，也可外接备用电源。复位要求该引脚持续 2ms 高电平。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第2题"
+        },
+        {
+          "type": "single",
+          "stem": "8051 外接晶振的两个引脚 XTAL1、XTAL2 分别是第（　）脚。",
+          "options": [
+            "9、10 脚",
+            "39、40 脚",
+            "29、30 脚",
+            "18、19 脚"
+          ],
+          "answer": "D",
+          "explanation": "XTAL2 是第 18 脚，XTAL1 是第 19 脚。晶振与两个约 30pF 的瓷片电容接在这两脚与地之间，与内部逻辑门构成振荡电路。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第3题"
+        },
+        {
+          "type": "single",
+          "stem": "8051 的 EA/Vpp 引脚是第（　）脚，其作用是（　）。",
+          "options": [
+            "31 脚，访问片内/片外程序存储器的选择信号",
+            "29 脚，读外部程序存储器选通信号",
+            "30 脚，地址锁存控制信号",
+            "9 脚，复位信号"
+          ],
+          "answer": "A",
+          "explanation": "EA=1 时先访问片内程序存储器，EA=0 时只访问片外程序存储器。31 脚同时兼作编程电源 Vpp 输入。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第4题"
+        },
+        {
+          "type": "single",
+          "stem": "8051 的 ALE/PROG 引脚（第 30 脚）在正常工作时输出（　）频率的正脉冲。",
+          "options": [
+            "与晶振频率相同",
+            "晶振频率的 1/2",
+            "晶振频率的 1/6",
+            "晶振频率的 1/12"
+          ],
+          "answer": "C",
+          "explanation": "ALE 是地址锁存允许信号，以晶振频率的 1/6 固定输出正脉冲，可用于外部时钟或作为\"单片机工作正常\"的指示。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第5题"
+        },
+        {
+          "type": "single",
+          "stem": "8051 的 PSEN 引脚（第 29 脚）的作用是（　）。",
+          "options": [
+            "读外部程序存储器选通信号",
+            "写外部数据存储器选通信号",
+            "地址锁存允许",
+            "复位"
+          ],
+          "answer": "A",
+          "explanation": "PSEN（Program Store Enable）是外部程序存储器读选通信号；读写片外数据存储器用的是 WR（P3.6）和 RD（P3.7）。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第6题"
+        },
+        {
+          "type": "single",
+          "stem": "89C51 片内程序存储器（ROM）的容量是（　）。",
+          "options": [
+            "256B",
+            "64KB",
+            "8KB",
+            "4KB"
+          ],
+          "answer": "D",
+          "explanation": "89C51 片内 ROM 为 4KB，地址范围 0000H~0FFFH，(0FFFH−0000H)+1 = 4096 = 4KB；片内 RAM 为 256B。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第7题"
+        },
+        {
+          "type": "single",
+          "stem": "89C51 片内数据存储器（RAM）的容量是（　）。",
+          "options": [
+            "128B",
+            "64KB",
+            "4KB",
+            "256B"
+          ],
+          "answer": "D",
+          "explanation": "片内 RAM 共 256B，地址 00H~FFH。其中低 128B（00H~7FH）供用户使用，高 128B（80H~FFH）被 21 个特殊功能寄存器占用。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第8题"
+        },
+        {
+          "type": "single",
+          "stem": "片内 RAM 的 256B 中，真正可供用户存放数据的区域是（　）。",
+          "options": [
+            "高 128B",
+            "只有 00H~1FH",
+            "全部 256B",
+            "低 128B"
+          ],
+          "answer": "D",
+          "explanation": "高 128B（80H~FFH）是 SFR 区，用户在其中有意义可用的只是 21 个专用寄存器，其余地址空闲但不能使用；用户数据区是低 128B。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第9题"
+        },
+        {
+          "type": "single",
+          "stem": "MCS-51 单片机的特殊功能寄存器 SFR 共有（　）个，位于片内 RAM 的高 128 单元。",
+          "options": [
+            "8 个",
+            "16 个",
+            "21 个",
+            "33 个"
+          ],
+          "answer": "C",
+          "explanation": "基本型 MCS-51 有 21 个 SFR，分散在 80H~FFH 之间，不连续；增强型（如 52 系列）有 33 个。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第10题"
+        },
+        {
+          "type": "single",
+          "stem": "判断一个特殊功能寄存器能否位寻址，依据是（　）。",
+          "options": [
+            "它的字节地址能否被 8 整除（十六进制尾数为 8 或 0）",
+            "它的字节地址是否大于 80H",
+            "它是否与 P0~P3 有关",
+            "它在 SFR 表中的排列顺序"
+          ],
+          "answer": "A",
+          "explanation": "字节地址能被 8 整除（即十六进制尾数为 8 或 0）的 SFR 可位寻址，如 P1=90H、ACC=E0H、TCON=88H；不能被整除的（表中加括号，如 SBUF=(99H)）不可位寻址。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第11题"
+        },
+        {
+          "type": "single",
+          "stem": "下列特殊功能寄存器中，不能位寻址的是（　）。",
+          "options": [
+            "P1（90H）",
+            "ACC（E0H）",
+            "TCON（88H）",
+            "SBUF（99H）"
+          ],
+          "answer": "D",
+          "explanation": "99H = 153，153÷8 = 19 余 1，不能被 8 整除，所以 SBUF 不可位寻址（SFR 表中用括号标出）。其余三个地址尾数都是 0 或 8，可位寻址。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第12题"
+        },
+        {
+          "type": "single",
+          "stem": "程序状态字 PSW 的字节地址是（　）。",
+          "options": [
+            "D0H",
+            "E0H",
+            "F0H",
+            "B0H"
+          ],
+          "answer": "A",
+          "explanation": "常用 SFR 地址：P0=80H、SP=(81H)、DPL=(82H)、DPH=(83H)、TCON=88H、TMOD=(89H)、P1=90H、SCON=98H、P2=A0H、IE=A8H、P3=B0H、IP=B8H、PSW=D0H、ACC=E0H、B=F0H。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第13题"
+        },
+        {
+          "type": "single",
+          "stem": "累加器 ACC 的字节地址是（　）。",
+          "options": [
+            "80H",
+            "90H",
+            "E0H",
+            "F0H"
+          ],
+          "answer": "C",
+          "explanation": "ACC 地址 E0H，可位寻址（E0H~E7H），是最常用的寄存器；B 寄存器地址是 F0H，主要用于乘除运算。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第14题"
+        },
+        {
+          "type": "single",
+          "stem": "片内 RAM 中，可位寻址的位寻址区地址范围是（　），共 128 个可寻址位。",
+          "options": [
+            "00H~1FH",
+            "80H~FFH",
+            "30H~7FH",
+            "20H~2FH"
+          ],
+          "answer": "D",
+          "explanation": "20H~2FH 共 16 个单元，每单元 8 位，共 128 位，位地址 00H~7FH。字节地址 ×8 就是该单元最低位的位地址（如 20H 对应位地址 00H~07H）。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第15题"
+        },
+        {
+          "type": "single",
+          "stem": "片内 RAM 低 128 单元中，工作寄存器区的地址范围和寄存器个数是（　）。",
+          "options": [
+            "00H~1FH，32 个单元，4 组每组 8 个",
+            "20H~2FH，16 个单元",
+            "30H~7FH，80 个单元",
+            "00H~0FH，16 个单元"
+          ],
+          "answer": "A",
+          "explanation": "00H~1FH 是工作寄存器区，分 4 组（0~3 组），每组 8 个寄存器 R0~R7，共 32 个单元。用哪一组由 PSW 的 RS1、RS0 决定。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第16题"
+        },
+        {
+          "type": "single",
+          "stem": "选择当前工作寄存器组，是由 PSW 中的（　）两位决定的。",
+          "options": [
+            "CY 和 AC",
+            "F0 和 F1",
+            "OV 和 P",
+            "RS1 和 RS0"
+          ],
+          "answer": "D",
+          "explanation": "RS1、RS0 是 PSW 的 D4、D3 位：00 为第 0 组（00H~07H）、01 为第 1 组（08H~0FH）、10 为第 2 组（10H~17H）、11 为第 3 组（18H~1FH）。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第17题"
+        },
+        {
+          "type": "single",
+          "stem": "P0 口作为地址/数据总线使用时，分时复用为（　）。",
+          "options": [
+            "低 8 位地址线和 8 位数据线",
+            "高 8 位地址线",
+            "控制总线",
+            "只作数据线"
+          ],
+          "answer": "A",
+          "explanation": "访问片外存储器时，P0 口分时输出低 8 位地址（A0~A7）和 8 位数据（D0~D7），需外接地址锁存器；P2 口输出高 8 位地址 A8~A15。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第18题"
+        },
+        {
+          "type": "single",
+          "stem": "访问片外存储器时，P2 口的作用是输出（　）。",
+          "options": [
+            "低 8 位地址 A0~A7",
+            "控制信号",
+            "8 位数据",
+            "高 8 位地址 A8~A15"
+          ],
+          "answer": "D",
+          "explanation": "P2 口带内部上拉电阻，作地址总线时输出高 8 位地址 A8~A15，与 P0 口的低 8 位地址合起来构成 16 位地址，寻址 64KB。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第19题"
+        },
+        {
+          "type": "single",
+          "stem": "系统复位后，堆栈指针 SP 的值是（　）。",
+          "options": [
+            "00H",
+            "FFH",
+            "30H",
+            "07H"
+          ],
+          "answer": "D",
+          "explanation": "复位后 SP=07H，即默认堆栈从 08H 开始；实际使用时常把 SP 改到 30H~7FH 的用户区。压栈时\"先 SP 加 1 再存数据\"。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第20题"
+        },
+        {
+          "type": "single",
+          "stem": "MCS-51 的一个机器周期等于（　）。",
+          "options": [
+            "6 个振荡周期",
+            "4 个状态周期",
+            "1 个振荡周期",
+            "12 个振荡周期，即 6 个状态周期"
+          ],
+          "answer": "D",
+          "explanation": "振荡周期 P → 2 个 P 构成 1 个状态周期 S → 6 个 S（12 个 P）构成 1 个机器周期。12MHz 晶振时机器周期为 1μs。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第21题"
+        },
+        {
+          "type": "single",
+          "stem": "数据指针 DPTR 是一个 16 位寄存器，它由（　）两个 SFR 组成。",
+          "options": [
+            "DPH 和 DPL",
+            "TH0 和 TL0",
+            "ACC 和 B",
+            "PC 和 SP"
+          ],
+          "answer": "A",
+          "explanation": "DPH 是高 8 位（地址 83H），DPL 是低 8 位（地址 82H）。DPTR 用于存放 16 位外部数据存储器地址，寻址范围 64KB，自身没有位地址。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第22题"
+        },
+        {
+          "type": "single",
+          "stem": "P0 口要执行输入功能时，必须先（　）才能正确读入外部数据。",
+          "options": [
+            "输出高电平 1",
+            "输出低电平 0",
+            "外接下拉电阻",
+            "关闭上拉"
+          ],
+          "answer": "A",
+          "explanation": "P0 口是漏极开路结构，作输入前必须先向锁存器写 1，使两个驱动管都截止，引脚才处于高阻态，此时才能正确读入外部电平。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第23题"
+        },
+        {
+          "type": "single",
+          "stem": "P3.7 引脚的第二功能是（　）。",
+          "options": [
+            "WR（外部数据存储器写选通）",
+            "INT1",
+            "T1",
+            "RD（外部数据存储器读选通）"
+          ],
+          "answer": "D",
+          "explanation": "P3.6 是 WR（写），P3.7 是 RD（读）。访问片外 RAM 时 CPU 自动输出这两个选通信号，容易记混，注意\"6 写 7 读\"。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第24题"
+        },
+        {
+          "type": "judge",
+          "stem": "程序计数器 PC 是 21 个特殊功能寄存器之一，有字节地址。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。PC 是 16 位寄存器，但**不属于** 21 个 SFR，它没有地址、不可寻址，用户不能用指令直接读写；复位值为 0000H。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第25题"
+        },
+        {
+          "type": "judge",
+          "stem": "系统复位后，所有寄存器的值都变成 00H。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。多数寄存器复位为 00H，但 SP=07H、P0~P3=FFH、SBUF 为不定值。课件特别强调\"初始状态不一定都是 0\"。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第26题"
+        },
+        {
+          "type": "judge",
+          "stem": "P0 口内部带有上拉电阻，作通用 I/O 输出时不需要外接上拉电阻。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。P0 口是漏极开路输出，内部**无**上拉电阻，作通用 I/O 输出时必须外接约 10kΩ 的上拉电阻；P1/P2/P3 内部才有上拉。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第27题"
+        },
+        {
+          "type": "judge",
+          "stem": "某一位的位地址与它所在 SFR 的字节地址可能数值相同（如 P3 口第 0 位的位地址是 B0H，P3 的字节地址也是 B0H）。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。位地址和字节地址是两个不同的地址空间，数值可以相同。C51 中用 sfr 声明字节地址、用 sbit 声明位地址来区分。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第28题"
+        },
+        {
+          "type": "judge",
+          "stem": "MCS-51 采用哈佛结构，程序存储器和数据存储器的地址空间相互独立。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。两者各有独立地址空间和总线，可以同时访问，从而加快程序执行速度。冯·诺依曼结构才是程序和数据共用同一存储区。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第29题"
+        },
+        {
+          "type": "judge",
+          "stem": "片内 RAM 的 256B 全部可以由用户自由存放数据。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。只有低 128B（00H~7FH）是用户区，高 128B（80H~FFH）是 SFR 区，除 21 个专用寄存器外的地址用户不能使用。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第30题"
+        },
+        {
+          "type": "judge",
+          "stem": "DPTR 由 DPH 和 DPL 两个 8 位 SFR 组成，可寻址 64KB 的外部数据存储器。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。DPTR 是 16 位数据指针，对外部 RAM 寻址；与 PC 不同，DPTR 是真实存在的 SFR，有地址、可以被用户读写。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第31题"
+        },
+        {
+          "type": "judge",
+          "stem": "SBUF 的字节地址是 99H，属于可位寻址的特殊功能寄存器。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。99H 不能被 8 整除，SBUF 不可位寻址，没有位地址也没有位名称（SFR 表中加括号表示）。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第32题"
+        },
+        {
+          "type": "judge",
+          "stem": "工作寄存器共有 4 组，用哪一组由 PSW 中的 RS1、RS0 决定，这样便于中断时快速切换现场。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。00~11 分别对应第 0~3 组，地址依次 00H~07H、08H~0FH、10H~17H、18H~1FH。切换寄存器组只需改 PSW 两位，比压栈保护更快。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第33题"
+        },
+        {
+          "type": "judge",
+          "stem": "堆栈遵循先进后出原则，复位后 SP=07H，压栈操作是先令 SP 加 1 再存入数据。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。MCS-51 的堆栈是向上生长的：PUSH 时 SP 先加 1，再把数据写入 SP 指向的单元；POP 时先读出，再 SP 减 1。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第34题"
+        },
+        {
+          "type": "judge",
+          "stem": "复位时要求 RST 引脚持续 2ms 的高电平。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。12MHz 时钟下，RST 需保持 2 个机器周期以上的高电平（课件给 2ms），才能可靠完成复位。复位电路分上电复位和上电加按键复位两类。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第35题"
+        },
+        {
+          "type": "judge",
+          "stem": "P0~P3 四个并行口都可以进行位寻址。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。P0=80H、P1=90H、P2=A0H、P3=B0H，字节地址都能被 8 整除，所以四个口都可位寻址，每一位都能单独操作。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第36题"
+        },
+        {
+          "type": "judge",
+          "stem": "一个机器周期等于 6 个振荡周期。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。一个机器周期 = 6 个**状态**周期 = 12 个**振荡**周期。把\"状态\"和\"振荡\"搞混是这道题的唯一陷阱。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第37题"
+        },
+        {
+          "type": "judge",
+          "stem": "系统复位后 PC=0000H，CPU 从 0000H 单元开始取指令执行。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。所以 0000H 处一般放一条无条件转移指令（如 LJMP MAIN），跳到真正的主程序入口，把后面的中断矢量区让出来。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第38题"
+        },
+        {
+          "type": "judge",
+          "stem": "P3.6 的第二功能是 RD，P3.7 的第二功能是 WR。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错，正好相反：P3.6 是 WR（写选通），P3.7 是 RD（读选通）。记忆口诀\"6 写 7 读\"。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第39题"
+        },
+        {
+          "type": "judge",
+          "stem": "ALE 引脚在正常工作时输出的正脉冲频率是晶振频率的 1/12。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。ALE 输出的是晶振频率的 **1/6**（因为一个机器周期 12 个振荡周期中有两个 ALE 脉冲）。1/12 是机器周期的频率。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 3,
+          "source": "第40题"
+        },
+        {
+          "type": "blank",
+          "stem": "8051 的 40 脚封装中，Vcc 是第 ______ 脚，Vss（GND）是第 ______ 脚。",
+          "options": [],
+          "answer": [
+            "40",
+            "20"
+          ],
+          "explanation": "Vcc 在第 40 脚接 +5V，Vss 在第 20 脚接地。这是最小系统供电的两个引脚。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 4,
+          "source": "第41题"
+        },
+        {
+          "type": "blank",
+          "stem": "复位信号 RST 位于 8051 的第 ______ 脚，要求持续 2ms 高电平。",
+          "options": [],
+          "answer": [
+            "9"
+          ],
+          "explanation": "第 9 脚是 RST/VPD，兼作备用电源输入端。上电复位电路利用电容电压不能跃变的原理，在上电瞬间使 RST 出现高电平。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 4,
+          "source": "第42题"
+        },
+        {
+          "type": "blank",
+          "stem": "89C51 片内 ROM 容量为 ______ KB，片内 RAM 容量为 ______ B。",
+          "options": [],
+          "answer": [
+            "4",
+            "256"
+          ],
+          "explanation": "ROM 地址 0000H~0FFFH 共 4KB；RAM 地址 00H~FFH 共 256B，其中低 128B 用户用、高 128B 是 SFR 区。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 4,
+          "source": "第43题"
+        },
+        {
+          "type": "blank",
+          "stem": "MCS-51 基本型共有 ______ 个特殊功能寄存器，它们分散在片内 RAM 的高 128 单元中。",
+          "options": [],
+          "answer": [
+            "21"
+          ],
+          "explanation": "21 个 SFR 不连续地分布在 80H~FFH 之间，中间的空闲地址用户不能使用。增强型（52 系列）有 33 个。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 4,
+          "source": "第44题"
+        },
+        {
+          "type": "blank",
+          "stem": "判断一个 SFR 能否位寻址，看它的字节地址能否被 ______ 整除。",
+          "options": [],
+          "answer": [
+            "8"
+          ],
+          "explanation": "能被 8 整除（十六进制尾数为 8 或 0）就可位寻址，如 P1=90H、IE=A8H、PSW=D0H、ACC=E0H；不能被整除的表中加括号，如 SBUF=(99H)、SP=(81H)。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 4,
+          "source": "第45题"
+        },
+        {
+          "type": "blank",
+          "stem": "系统复位后，PC= ______ ，SP= ______ ，P0~P3= ______ 。",
+          "options": [],
+          "answer": [
+            "0000H",
+            "07H",
+            "FFH"
+          ],
+          "explanation": "这三个是复位后最容易被考的非零值：PC 指向程序起点，SP 指向默认栈底，并行口输出全高电平。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 4,
+          "source": "第46题"
+        },
+        {
+          "type": "blank",
+          "stem": "片内 RAM 中可位寻址的位寻址区位于 ______ 到 ______ ，共 128 个位。",
+          "options": [],
+          "answer": [
+            "20H",
+            "2FH"
+          ],
+          "explanation": "16 个单元 × 8 位 = 128 位，位地址 00H~7FH。该单元字节地址乘以 8 就是其最低位的位地址。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 4,
+          "source": "第47题"
+        },
+        {
+          "type": "blank",
+          "stem": "工作寄存器区共分 ______ 组、每组 ______ 个寄存器（R0~R7），由 PSW 的 RS1、RS0 选择。",
+          "options": [],
+          "answer": [
+            "4",
+            "8"
+          ],
+          "explanation": "00H~1FH 共 32 个单元，4 组各 8 个。RS1RS0 = 00/01/10/11 分别对应第 0/1/2/3 组。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 4,
+          "source": "第48题"
+        },
+        {
+          "type": "blank",
+          "stem": "一个机器周期等于 ______ 个振荡周期，等于 ______ 个状态周期。",
+          "options": [],
+          "answer": [
+            "12",
+            "6"
+          ],
+          "explanation": "振荡周期 P → 2P = 1 个状态周期 S → 6S = 12P = 1 个机器周期。12MHz 晶振时机器周期为 1μs。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 4,
+          "source": "第49题"
+        },
+        {
+          "type": "blank",
+          "stem": "数据指针 DPTR 由 ______ （高 8 位）和 ______ （低 8 位）两个 SFR 组成。",
+          "options": [],
+          "answer": [
+            "DPH",
+            "DPL"
+          ],
+          "explanation": "DPH 地址 83H，DPL 地址 82H。DPTR 寻址 64KB 外部数据存储器，可自动加 1，常用于查表和片外数据搬运。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 4,
+          "source": "第50题"
+        },
+        {
+          "type": "blank",
+          "stem": "P3.4 引脚的第二功能是 ______ ，P3.5 的第二功能是 ______ 。",
+          "options": [],
+          "answer": [
+            "T0",
+            "T1"
+          ],
+          "explanation": "T0、T1 是定时器/计数器的外部计数脉冲输入端。作计数器使用时，外部脉冲就从这两个引脚输入。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 4,
+          "source": "第51题"
+        },
+        {
+          "type": "blank",
+          "stem": "EA 引脚是访问程序存储器的控制信号，EA= ______ 时先访问片内程序存储器。",
+          "options": [],
+          "answer": [
+            "1"
+          ],
+          "explanation": "EA=1 时先访问片内 ROM，超出片内容量才转向片外；EA=0 时只访问片外程序存储器。8031 无片内 ROM，EA 必须接地。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 4,
+          "source": "第52题"
+        },
+        {
+          "type": "blank",
+          "stem": "8051 内部有 ______ 个 16 位定时器/计数器、______ 个 8 位并行 I/O 口、______ 个中断源和一个全双工串行口。",
+          "options": [],
+          "answer": [
+            "2",
+            "4",
+            "5"
+          ],
+          "explanation": "这就是 MCS-51 的\"内部资源五件套\"：2 个 16 位定时器（T0/T1）、4 个 8 位并行口（P0~P3）、5 个中断源、1 个全双工串口、4KB ROM 与 256B RAM。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 4,
+          "source": "第53题"
+        },
+        {
+          "type": "blank",
+          "stem": "P0 口作通用 I/O 输出时，必须外接阻值约 ______ kΩ 的上拉电阻。",
+          "options": [],
+          "answer": [
+            "10"
+          ],
+          "explanation": "P0 是漏极开路结构，不外接上拉就只能输出低电平或高阻，无法输出高电平、也带不动负载。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 4,
+          "source": "第54题"
+        },
+        {
+          "type": "essay",
+          "stem": "简述 89C51 片内 RAM 低 128 单元（00H~7FH）的分区及各区用途。",
+          "options": [],
+          "answer": "低 128 单元分三个区：① 00H~1FH 为工作寄存器区，共 32 个单元，分 4 组，每组 8 个寄存器 R0~R7，由 PSW 的 RS1、RS0 选择当前使用哪一组；② 20H~2FH 为位寻址区，16 个单元共 128 位，位地址 00H~7FH，可按位单独置位、清零，常用来放状态标志和位控制变量；③ 30H~7FH 为用户使用区，共 80 个单元，作数据缓冲区和堆栈区，实际使用中常把堆栈设在这里。",
+          "explanation": "答题要点：三个区段地址范围与单元数写准；说明工作寄存器组的选择方式；说明位寻址区的位地址范围；说明堆栈一般设 30H~7FH。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 4,
+          "source": "第55题"
+        },
+        {
+          "type": "essay",
+          "stem": "简述哈佛结构与冯·诺依曼结构的区别，并说明哈佛结构的优点。",
+          "options": [],
+          "answer": "冯·诺依曼（普林斯顿）结构中，程序和数据共用同一个存储空间、同一套地址，取指令和取数据只能分时进行，PC 机、ARM Cortex-A 属于此类。哈佛结构中，程序存储器（ROM）和数据存储器（RAM）各有独立的地址空间，通过各自的总线与 CPU 相连，可以同时取指令和取数据，因此能加快程序执行速度。MCS-51 采用哈佛结构，程序 ROM 与数据 RAM 地址空间相互独立。",
+          "explanation": "答题要点：① 冯氏=共用存储区；② 哈佛=独立地址空间、独立总线；③ 优点是能同时访问、加快执行速度；④ 举例：51 系列、ARM Cortex-M 是哈佛，PC 机是冯氏。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 4,
+          "source": "第56题"
+        },
+        {
+          "type": "essay",
+          "stem": "写出 C51 中用 sbit 定义位变量的三种合法方法（各举一例），并指出一种非法写法。",
+          "options": [],
+          "answer": "三种合法方法：① 寄存器名^位号，如 sbit CY = PSW^7; ② 字节地址^位号，如 sbit P1_0 = 0x90^0; ③ 直接给位地址，如 sbit OV = 0xD2;（也可写 sbit P3_0 = 0xB0;）。非法写法：sbit P3.0 = P3^0; —— C51 标识符不能含小数点，而且 P0~P3 口每一位的位名称（P3.0 这类写法）不能直接用作 sbit 的左值，必须自定义名称，如 sbit led0 = P3^0;",
+          "explanation": "答题要点：三种合法写法要分别举例；强调 P0~P3 的位名称不可直接作位变量名；指出小数点非法；可补充 sfr 声明字节地址、sbit 声明位地址的分工。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 4,
+          "source": "第57题"
+        },
+        {
+          "type": "essay",
+          "stem": "比较 P0 口与 P2 口在电气结构和第二功能上的区别。",
+          "options": [],
+          "answer": "P0 口是 8 位漏极开路双向 I/O 口，内部没有上拉电阻，作通用 I/O 输出时必须外接约 10kΩ 的上拉电阻；访问片外存储器时，P0 口分时复用为低 8 位地址线 A0~A7 和 8 位数据线 D0~D7，此时内部有上拉，不需外接。P2 口是 8 位带内部上拉电阻的双向 I/O 口，作通用 I/O 不需外接上拉；访问外部存储器时作高 8 位地址线 A8~A15。两口的共同点是都为 8 位双向口、复位后均为 FFH、都可位寻址。",
+          "explanation": "答题要点：① P0 开漏无上拉、要外接 10kΩ；② P0 分时复用地址/数据；③ P2 有上拉、作高 8 位地址；④ 共同点（8 位双向、复位 FFH、可位寻址）。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 4,
+          "source": "第58题"
+        },
+        {
+          "type": "essay",
+          "stem": "写出系统复位后 PC、SP、P0~P3、SBUF 的初始状态，并说明\"复位后寄存器不一定都是 0\"的含义。",
+          "options": [],
+          "answer": "复位后 PC=0000H、SP=07H、P0~P3=FFH、SBUF 为不定值；其余大多数寄存器（ACC、B、PSW、DPTR、TMOD、TCON、TH0/TL0、TH1/TL1、SCON 等）为 00H。所谓\"不一定都是 0\"，指的是 SP 复位为 07H、并行口复位为 FFH（输出高电平）、SBUF 为不确定值这三种例外。复位的作用就是让 PC 指向 0000H、各 SFR 回到初始状态。",
+          "explanation": "答题要点：四个特殊值要写全；说明复位=PC 清 0 + SFR 回初值；点出\"复位后 I/O 输出高电平\"这一实用结论。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 4,
+          "source": "第59题"
+        },
+        {
+          "type": "essay",
+          "stem": "简述 MCS-51 单片机执行程序的工作过程（CPU 反复执行的五个步骤）。",
+          "options": [],
+          "answer": "CPU 周而复始地执行：① 取指令——按 PC 的值从 ROM 中取出指令，PC 自动加 1 指向下一条；② 分析（译码）指令——指令送指令寄存器，再由译码器译码，确定要做什么操作；③ 取操作数——从存储器或寄存器中取出参与运算的数据；④ 执行指令——由运算器完成运算或由控制器发出控制信号；⑤ 存放结果——把运算结果写回寄存器或存储器。之后取第二条指令，如此循环，直到遇到暂停或结束指令。",
+          "explanation": "答题要点：五个步骤按顺序写全（取指—译码—取操作数—执行—存结果）；强调 PC 自动加 1；说明这个过程是周而复始的顺序执行。",
+          "tags": [
+            "单片机技术",
+            "第2章 MCS-51单片机的结构"
+          ],
+          "difficulty": 4,
+          "source": "第60题"
+        }
+      ]
+    },
+    {
+      "cat": "第6章 单片机与定时器/计数器接口技术",
+      "questions": [
+        {
+          "type": "single",
+          "stem": "MCS-51 内部的 T0、T1 两个定时器/计数器是（　）位的加法计数器。",
+          "options": [
+            "8 位",
+            "13 位",
+            "16 位",
+            "32 位"
+          ],
+          "answer": "C",
+          "explanation": "T0、T1 都是 16 位加法计数器，由 THx（高 8 位，地址 8CH/8DH）和 TLx（低 8 位，地址 8AH/8BH）拼成，最大计数值 65536。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第1题"
+        },
+        {
+          "type": "single",
+          "stem": "定时器方式寄存器 TMOD 的字节地址是（　）。",
+          "options": [
+            "88H",
+            "8CH",
+            "8AH",
+            "89H"
+          ],
+          "answer": "D",
+          "explanation": "TMOD 地址 89H，**不可位寻址**，只能用字节赋值（如 TMOD=0x01）；TCON 地址 88H 可位寻址；TL0=8AH、TH0=8CH、TL1=8BH、TH1=8DH。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第2题"
+        },
+        {
+          "type": "single",
+          "stem": "定时器控制寄存器 TCON 的字节地址是（　）。",
+          "options": [
+            "88H",
+            "89H",
+            "98H",
+            "A8H"
+          ],
+          "answer": "A",
+          "explanation": "TCON 地址 88H，可位寻址，位地址为 TF1=8FH、TR1=8EH、TF0=8DH、TR0=8CH、IE1=8BH、IT1=8AH、IE0=89H、IT0=88H。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第3题"
+        },
+        {
+          "type": "single",
+          "stem": "定时器 0 的低字节寄存器 TL0 的字节地址是（　）。",
+          "options": [
+            "8AH",
+            "8BH",
+            "8CH",
+            "8DH"
+          ],
+          "answer": "A",
+          "explanation": "TL0=8AH，TH0=8CH，TL1=8BH，TH1=8DH，四个都不可位寻址。奇数地址是 T1 的低/高字节，偶数地址是 T0 的低/高字节。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第4题"
+        },
+        {
+          "type": "single",
+          "stem": "在 TMOD 中，C/T 位置 1 表示（　）。",
+          "options": [
+            "定时工作方式，对内部机器周期计数",
+            "允许中断",
+            "停止计数",
+            "计数工作方式，对 Tx 引脚外部脉冲计数"
+          ],
+          "answer": "D",
+          "explanation": "C/T=0 是定时方式，计数脉冲来自内部 OSC 的 12 分频（机器周期）；C/T=1 是计数方式，脉冲来自 T0（P3.4）或 T1（P3.5）引脚的外部输入。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第5题"
+        },
+        {
+          "type": "single",
+          "stem": "TMOD 中 GATE=1 时，定时器启动的条件是（　）。",
+          "options": [
+            "TRx=1 即可启动",
+            "需要外部中断请求才启动",
+            "只要计数溢出就启动",
+            "INTx 引脚为高电平且 TRx=1 才启动"
+          ],
+          "answer": "D",
+          "explanation": "GATE 是门控位：GATE=0 时由 TRx 单独控制（一般用这种）；GATE=1 时还需要 INTx 引脚为高电平，两个条件同时满足才启动，可用于测量外部脉冲宽度。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第6题"
+        },
+        {
+          "type": "single",
+          "stem": "T0 工作在方式 0 时是（　）位计数器，最大计数值是（　）。",
+          "options": [
+            "13 位，8192",
+            "16 位，65536",
+            "8 位，256",
+            "8 位，256（两个）"
+          ],
+          "answer": "A",
+          "explanation": "方式 0 是 13 位方式，由 TH0 的 8 位和 TL0 的低 5 位组成，2¹³ = 8192，是为了兼容早期 8048 而保留的方式。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第7题"
+        },
+        {
+          "type": "single",
+          "stem": "T0 工作在方式 2 时，其突出特点是（　）。",
+          "options": [
+            "13 位计数，最大 8192",
+            "需要外部提供重装信号",
+            "拆成两个独立的 8 位计数器",
+            "8 位计数，溢出时硬件自动把 TH0 装入 TL0"
+          ],
+          "answer": "D",
+          "explanation": "方式 2 是 8 位自动重装方式：TL0 溢出时，硬件自动把 TH0 中的初值重新装回 TL0 继续计数，因此中断服务程序中不必写重装语句，定时精度高。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第8题"
+        },
+        {
+          "type": "single",
+          "stem": "工作方式 3 的特殊之处在于（　）。",
+          "options": [
+            "T0、T1 都有效，各拆成两个 8 位计数器",
+            "方式 3 是 13 位方式",
+            "仅 T1 有效",
+            "仅 T0 有效，TL0 和 TH0 作为两个独立的 8 位计数器"
+          ],
+          "answer": "D",
+          "explanation": "方式 3 只对 T0 有效：TL0 用 T0 的 TR0、TF0；TH0 借用 T1 的 TR1、TF1，成为另一个独立 8 位定时器；此时 T1 停止计数（不工作）。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第9题"
+        },
+        {
+          "type": "single",
+          "stem": "T0 工作在方式 3 时，T1 的状态是（　）。",
+          "options": [
+            "正常工作，方式不变",
+            "作为波特率发生器继续工作",
+            "自动切换到方式 2",
+            "停止计数（不工作）"
+          ],
+          "answer": "D",
+          "explanation": "因为 TH0 借用了 T1 的 TR1、TF1，T1 的控制资源被占用，所以方式 3 下 T1 停止计数。这也是方式 3 只能用于 T0 的原因。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第10题"
+        },
+        {
+          "type": "single",
+          "stem": "方式 3 下，TH0 和 TL0 的功能差异是（　）。",
+          "options": [
+            "TL0 有定时/计数功能，TH0 只有定时功能",
+            "TH0 有定时/计数功能，TL0 只有定时功能",
+            "两者都有定时和计数功能",
+            "两者都只能定时"
+          ],
+          "answer": "A",
+          "explanation": "TL0 使用原 T0 的 C/T 选择位，既能定时也能计数；TH0 借用的是 T1 的控制位，而 T1 的 C/T 在方式 3 下不起作用，所以 TH0 只能作定时器。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第11题"
+        },
+        {
+          "type": "single",
+          "stem": "计数初值 X、计数值 n 与最大计数值 M 的正确关系是（　）。",
+          "options": [
+            "X = M + n",
+            "X = M × n",
+            "X = n − M",
+            "X = M − n"
+          ],
+          "answer": "D",
+          "explanation": "定时器是加法计数器，从初值 X 数到溢出，需要数 n = M − X 个脉冲，所以 X = M − n。例如方式 1 要 50000 个脉冲，X = 65536 − 50000 = 15536。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第12题"
+        },
+        {
+          "type": "single",
+          "stem": "12MHz 晶振下，T0 工作在方式 1 时能实现的最大定时时间是（　）。",
+          "options": [
+            "256μs",
+            "8192μs",
+            "65.536ms",
+            "1s"
+          ],
+          "answer": "C",
+          "explanation": "最大定时 = 最大计数值 × 机器周期 = 65536 × 1μs = 65.536ms。超过这个时间必须用\"循环次数 K\"的方式累加，方式 2 的最大定时只有 256μs。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第13题"
+        },
+        {
+          "type": "single",
+          "stem": "【例6-1】12MHz 晶振，T0 方式 1 实现 1s 定时，取计数时间 50ms 时的计数初值是（　）。",
+          "options": [
+            "50000 = C350H",
+            "6 = 06H",
+            "60536 = EC78H",
+            "15536 = 3CB0H"
+          ],
+          "answer": "D",
+          "explanation": "50ms 需要 50000 个机器周期，X = 65536 − 50000 = 15536 = 3CB0H，即 TH0=0x3C、TL0=0xB0。1s = 20 × 50ms，循环 20 次。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第14题"
+        },
+        {
+          "type": "single",
+          "stem": "【例6-2】12MHz 晶振，T1 方式 2 实现 1s 定时，取计数时间 250μs 时的计数初值是（　）。",
+          "options": [
+            "6",
+            "250",
+            "256",
+            "65536"
+          ],
+          "answer": "A",
+          "explanation": "X = 256 − 250 = 6，TH1 = TL1 = 6。1s = 4000 × 250μs，循环 4000 次。注意方式 2 的初值装载必须用 `%256`，写成 `/256` 会得到 0。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第15题"
+        },
+        {
+          "type": "single",
+          "stem": "【例6-2】中 T1 采用方式 2 定时，TMOD 应赋值为（　）。",
+          "options": [
+            "0x01",
+            "0x10",
+            "0x20",
+            "0x02"
+          ],
+          "answer": "C",
+          "explanation": "TMOD 高 4 位管 T1、低 4 位管 T0。T1 方式 2 定时即高 4 位为 0010（GATE=0、C/T=0、M1M0=10），所以 TMOD=0x20；若用 T0 方式 2 定时则是 0x02。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第16题"
+        },
+        {
+          "type": "single",
+          "stem": "【二路方波发生器】要求 T0 工作在方式 3，从 P1.0、P1.1 输出 200μs 和 400μs 方波，TMOD 应赋值为（　）。",
+          "options": [
+            "0x01",
+            "0x02",
+            "0x03",
+            "0x06"
+          ],
+          "answer": "C",
+          "explanation": "T0 方式 3 定时 → 低 4 位为 0011，TMOD=0x03。程序中还要同时置 TR0=1（启动 TL0）和 TR1=1（启动 TH0），并开 ET0、ET1、EA。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第17题"
+        },
+        {
+          "type": "single",
+          "stem": "二路方波发生器中，TL0 用于产生 100μs 定时（对应 200μs 方波），其初值是（　）。",
+          "options": [
+            "156（9CH）",
+            "56（38H）",
+            "100（64H）",
+            "200（C8H）"
+          ],
+          "answer": "A",
+          "explanation": "方波周期是定时时间的 2 倍（取反一次算半个周期）。200μs 方波 → 100μs 定时 → X = 256 − 100 = 156 = 9CH；400μs 方波 → 200μs 定时 → X = 256 − 200 = 56 = 38H。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第18题"
+        },
+        {
+          "type": "single",
+          "stem": "二路方波发生器中，TH0 用于产生 200μs 定时（对应 400μs 方波），其初值是（　）。",
+          "options": [
+            "156（9CH）",
+            "256（00H）",
+            "200（C8H）",
+            "56（38H）"
+          ],
+          "answer": "D",
+          "explanation": "X = 256 − 200 = 56 = 38H。注意方式 3 的 TL0、TH0 溢出后都要**软件重装初值**，这一点与方式 2 不同。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第19题"
+        },
+        {
+          "type": "single",
+          "stem": "定时器采用**查询**方式工作时，计数溢出后 TF0 应由（　）清零。",
+          "options": [
+            "硬件自动",
+            "不需要清零",
+            "复位电路",
+            "软件写 `TF0=0;`"
+          ],
+          "answer": "D",
+          "explanation": "查询方式下必须由程序软件清 TF0（`TF0=0;`），否则下次查询会误判；中断方式下 CPU 响应中断时由硬件自动清 0。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第20题"
+        },
+        {
+          "type": "single",
+          "stem": "方式 2 中 THx 与 TLx 的初值装载，正确的写法是（　）。（X 为计数初值）",
+          "options": [
+            "THx = X/256; TLx = X%256;",
+            "THx = X; TLx = 0;",
+            "THx = X%256; TLx = X/256;",
+            "THx = TLx = X%256;"
+          ],
+          "answer": "D",
+          "explanation": "方式 2 是 8 位方式，初值 X < 256，所以 THx 和 TLx 都装 X 本身，必须用 `%256`。若写成 `/256` 结果恒为 0，这是改程序题的高频陷阱。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第21题"
+        },
+        {
+          "type": "single",
+          "stem": "关于方式 1 的缺点，下列说法正确的是（　）。",
+          "options": [
+            "只能定时不能计数",
+            "不能产生中断",
+            "最大计数值只有 256",
+            "每次溢出后计数器归零，需软件重装初值，编程麻烦且影响定时精度"
+          ],
+          "answer": "D",
+          "explanation": "方式 1 溢出后计数器从 0 重新开始，必须在程序中重装 THx、TLx；重装指令的执行需要时间，因此会带来累积误差，定时精度不如方式 2。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第22题"
+        },
+        {
+          "type": "judge",
+          "stem": "工作方式 3 对 T0 和 T1 都有效，两者都能拆成两个 8 位计数器。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。方式 3 只对 T0 有效；T1 若被设为方式 3 将停止计数，不工作。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第23题"
+        },
+        {
+          "type": "judge",
+          "stem": "方式 2 是自动重装方式，溢出时硬件自动把 THx 的内容装入 TLx，中断服务程序中无需再重装初值。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。这是方式 2 相对方式 1 的最大优势，定时精度高、编程简单，常用于波特率发生器和短周期重复定时。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第24题"
+        },
+        {
+          "type": "judge",
+          "stem": "方式 1 溢出后必须在程序中重装初值，重装语句的执行时间会影响定时精度。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。这正是方式 1 的缺点。改用方式 2 可以消除这部分误差，但方式 2 单次最长只能定时 256 个机器周期。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第25题"
+        },
+        {
+          "type": "judge",
+          "stem": "GATE=0 时，只要 TR0 置 1 定时器就开始计数。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。GATE=0 时门控电路放行，由 TRx 单独控制启停；GATE=1 时才需要 INTx 引脚为高电平配合。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第26题"
+        },
+        {
+          "type": "judge",
+          "stem": "TMOD 寄存器可以位寻址，所以能用 `TR0=1;` 这样的位操作启动定时器。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。TMOD（89H）不可位寻址，只能整体赋值；能位寻址的是 TCON（88H），`TR0` 是 TCON 的第 4 位（位地址 8CH）。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第27题"
+        },
+        {
+          "type": "judge",
+          "stem": "TCON 寄存器可以位寻址，TR0、TF0、TR1、TF1 都是它的位。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。TCON 地址 88H 能被 8 整除，8 位全部可位寻址：TF1(8FH)、TR1(8EH)、TF0(8DH)、TR0(8CH)、IE1、IT1、IE0、IT0。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第28题"
+        },
+        {
+          "type": "judge",
+          "stem": "计数工作方式下，计数脉冲来自内部振荡器的 12 分频信号。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。计数方式（C/T=1）的脉冲来自 T0（P3.4）或 T1（P3.5）引脚的外部输入；内部 OSC÷12 是定时方式的计数源（C/T=0）。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第29题"
+        },
+        {
+          "type": "judge",
+          "stem": "定时器装入的初值越大，定时时间越长。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。定时器是加法计数，初值越大离溢出越近，定时时间越短。t =（M − X）× T。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第30题"
+        },
+        {
+          "type": "judge",
+          "stem": "方式 3 下 TL0 和 TH0 溢出后都需要软件重装初值。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。方式 3 没有自动重装功能，两个 8 位计数器都要在各自的中断服务程序里重装，二路方波程序里就写了 `TL0=156;` 和 `TH0=56;`。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第31题"
+        },
+        {
+          "type": "judge",
+          "stem": "方式 0 的最大计数值是 8192。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。方式 0 是 13 位，2¹³ = 8192。要注意与方式 1 的 65536、方式 2 的 256 区分，这三组数字最容易被张冠李戴。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第32题"
+        },
+        {
+          "type": "judge",
+          "stem": "方式 2 中 THx 起\"备份初值\"的作用，TLx 才是实际计数的 8 位计数器。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。TLx 溢出时硬件把 THx 的内容重新装入 TLx，所以 THx 相当于\"备胎\"，两者初值必须相同。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第33题"
+        },
+        {
+          "type": "judge",
+          "stem": "采用 16 位方式（方式 0/1）时，初值的高 8 位装入 THx，低 8 位装入 TLx。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。C51 中写作 `THx = X/256;`（取整得高 8 位）、`TLx = X%256;`（取余得低 8 位）。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第34题"
+        },
+        {
+          "type": "judge",
+          "stem": "定时时间 = 循环次数 K × 计数时间，当定时时间超过最大计数时间时必须采用循环。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。方式 1 的最大计数时间只有 65.536ms，要定时 1s 就必须循环 20 次（每次 50ms）之类的累加。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第35题"
+        },
+        {
+          "type": "judge",
+          "stem": "计数值 n 可以大于最大计数值 M，只要初值取负值即可。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。必须满足 0 ≤ n ≤ M、0 ≤ X ≤ M，n 大于 M 时一次计数无法完成，只能通过循环实现。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第36题"
+        },
+        {
+          "type": "blank",
+          "stem": "T0、T1 都是 ______ 位的加法计数器。",
+          "options": [],
+          "answer": [
+            "16"
+          ],
+          "explanation": "由 THx（高 8 位）和 TLx（低 8 位）两个 8 位 SFR 拼成 16 位，最大计数值 65536。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第37题"
+        },
+        {
+          "type": "blank",
+          "stem": "TMOD 的字节地址是 ______ ，TCON 的字节地址是 ______ 。",
+          "options": [],
+          "answer": [
+            "89H",
+            "88H"
+          ],
+          "explanation": "TMOD 不可位寻址只能整体赋值；TCON 可位寻址，TR0、TF0 等都是它的位。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第38题"
+        },
+        {
+          "type": "blank",
+          "stem": "四种工作方式中，方式 0 为 ______ 位、方式 1 为 ______ 位、方式 2 为 ______ 位，方式 3 为两个 8 位。",
+          "options": [],
+          "answer": [
+            "13",
+            "16",
+            "8"
+          ],
+          "explanation": "对应最大计数值 8192 / 65536 / 256。方式 3 也常按 256 记忆，但它是两个独立的 8 位计数器。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第39题"
+        },
+        {
+          "type": "blank",
+          "stem": "12MHz 晶振下，T0 方式 1 定时 50ms 的计数初值是 ______ （十进制）。",
+          "options": [],
+          "answer": [
+            "15536"
+          ],
+          "explanation": "50ms ÷ 1μs = 50000，X = 65536 − 50000 = 15536 = 3CB0H，即 TH0=0x3C、TL0=0xB0。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第40题"
+        },
+        {
+          "type": "blank",
+          "stem": "方式 2 的初值计算公式是 X = ______ − 定时时间/机器周期。",
+          "options": [],
+          "answer": [
+            "256"
+          ],
+          "explanation": "方式 2 是 8 位，2⁸ = 256。方式 0 用 8192、方式 1 用 65536。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第41题"
+        },
+        {
+          "type": "blank",
+          "stem": "【例6-1】1s 定时采用 50ms 计数时间，循环次数 K = ______ ，计数初值 X = ______ 。",
+          "options": [],
+          "answer": [
+            "20",
+            "15536"
+          ],
+          "explanation": "1s ÷ 50ms = 20 次；每次 50ms 需 50000 个机器周期，X = 65536 − 50000 = 15536。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第42题"
+        },
+        {
+          "type": "blank",
+          "stem": "二路方波发生器中 TL0 的初值是 ______ ，TH0 的初值是 ______ 。",
+          "options": [],
+          "answer": [
+            "156",
+            "56"
+          ],
+          "explanation": "TL0 = 256 − 100 = 156（9CH），对应 100μs 定时、200μs 方波；TH0 = 256 − 200 = 56（38H），对应 200μs 定时、400μs 方波。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第43题"
+        },
+        {
+          "type": "blank",
+          "stem": "TCON 中 TF1 的位地址是 ______ ，TR0 的位地址是 ______ 。",
+          "options": [],
+          "answer": [
+            "8FH",
+            "8CH"
+          ],
+          "explanation": "8 位依次为 TF1=8FH、TR1=8EH、TF0=8DH、TR0=8CH、IE1=8BH、IT1=8AH、IE0=89H、IT0=88H。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第44题"
+        },
+        {
+          "type": "blank",
+          "stem": "TMOD 中 GATE=1 时，定时器需要 ______ 引脚为高电平且 TRx=1 才能启动。",
+          "options": [],
+          "answer": [
+            "INTx"
+          ],
+          "explanation": "T0 对应 INT0（P3.2），T1 对应 INT1（P3.3）。这种方式常用于测量外部脉冲的宽度。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第45题"
+        },
+        {
+          "type": "blank",
+          "stem": "晶振为 12MHz 时，一个机器周期为 ______ μs。",
+          "options": [],
+          "answer": [
+            "1"
+          ],
+          "explanation": "机器周期 = 12/fosc = 12/12MHz = 1μs。所有定时初值的计算都以它为单位。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第46题"
+        },
+        {
+          "type": "blank",
+          "stem": "方式 3 下 TH0 借用的是 T1 的 ______ 作运行控制位、______ 作溢出标志位。",
+          "options": [],
+          "answer": [
+            "TR1",
+            "TF1"
+          ],
+          "explanation": "正因为 T1 的这两位被 TH0 占用，方式 3 下 T1 才停止计数。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第47题"
+        },
+        {
+          "type": "blank",
+          "stem": "T0 作计数器使用时，外部计数脉冲从 P3.______ 引脚输入。",
+          "options": [],
+          "answer": [
+            "4"
+          ],
+          "explanation": "P3.4 是 T0，P3.5 是 T1。外部脉冲每出现一个下降沿，计数器加 1。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第48题"
+        },
+        {
+          "type": "blank",
+          "stem": "【例6-3】用 T0 以计数方式、方式 2 统计外部脉冲个数，TMOD 应赋值为 ______ 。",
+          "options": [],
+          "answer": [
+            "0x06"
+          ],
+          "explanation": "T0 + C/T=1（计数）+ 方式 2 → 低 4 位 0110 → TMOD=0x06。初值取 0，把 TL0 的内容送 P1 口即可显示脉冲个数。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第49题"
+        },
+        {
+          "type": "blank",
+          "stem": "每来一个外部脉冲就产生一次中断的扩展方案中，应把 TL0、TH0 都置为 ______ 。",
+          "options": [],
+          "answer": [
+            "0xFF"
+          ],
+          "explanation": "0xFF 再加 1 就溢出，硬件随即自动装回 0xFF，实现\"一个脉冲一次中断\"，相当于把 T0 引脚扩展成一个外部中断源。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第50题"
+        },
+        {
+          "type": "essay",
+          "stem": "【例6-1】设 fosc=12MHz，用 T0 方式 1、查询方式实现 1s 定时。写出完整的初始化程序与查询循环（要求说明循环次数）。",
+          "options": [],
+          "answer": "1s 超过方式 1 的最大定时 65.536ms，必须循环：取计数时间 50ms，K = 1s ÷ 50ms = 20 次。初值 X = 65536 − 50000 = 15536 = 3CB0H。初始化：TMOD=0x01; TH0=0x3C; TL0=0xB0; TR0=1; 查询循环：do{ }while(!TF0); TF0=0; num++; if(num==20){ num=0; led=!led; } TH0=0x3C; TL0=0xB0;",
+          "explanation": "答题要点：① 说明 1s > 65.536ms 必须循环、K=20；② 算出 X=15536=3CB0H；③ TMOD=0x01；④ 查询方式必须软件清 TF0；⑤ 方式 1 每次溢出后要重装 TH0、TL0。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第51题"
+        },
+        {
+          "type": "essay",
+          "stem": "【例6-2】设 fosc=12MHz，用 T1 方式 2、查询方式实现 1s 定时。写出初始化程序，并说明初值装载为什么用 `%256`。",
+          "options": [],
+          "answer": "取计数时间 250μs，K = 1s ÷ 250μs = 4000 次。初值 X = 256 − 250 = 6。初始化：TMOD=0x20; TH1=6; TL1=6; TR1=1; 循环中 do{ }while(!TF1); TF1=0; num++; if(num==4000){ num=0; led=!led; } 因为方式 2 是 8 位方式，初值 X=6 小于 256，TH1 和 TL1 都要装 X 本身，所以必须用 X%256（结果为 6）；若写 X/256 得到的是 0，定时会完全错误。方式 2 由硬件自动重装，循环中不需要再写重装语句。",
+          "explanation": "答题要点：① 分解 1s=4000×250μs；② X=6，TMOD=0x20（T1 方式 2）；③ 强调方式 2 用 %256；④ 方式 2 无需重装；⑤ 注意 num 范围 0~3999，变量要声明为 uint。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第52题"
+        },
+        {
+          "type": "essay",
+          "stem": "写出二路方波发生器的完整程序（T0 方式 3，12MHz，P1.0 输出 200μs、P1.1 输出 400μs 方波，中断方式）。",
+          "options": [],
+          "answer": "sbit P1_0=P1^0; sbit P1_1=P1^1; main(){ TMOD=0x03; TL0=156; TH0=56; TR0=1; TR1=1; ET0=1; ET1=1; EA=1; while(1); } 然后 void T0_time() interrupt 1 { P1_0=~P1_0; TL0=156; } void T1_time() interrupt 3 { P1_1=~P1_1; TH0=56; }",
+          "explanation": "答题要点：① TMOD=0x03 选 T0 方式 3；② TL0=156（9CH）产生 100μs 定时、TH0=56（38H）产生 200μs 定时；③ 必须同时 TR0=1 和 TR1=1（TH0 借 TR1 启动）；④ 中断号：T0 溢出用 interrupt 1，TH0 溢出（借 TF1）用 interrupt 3；⑤ 中断里取反引脚并重装初值。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第53题"
+        },
+        {
+          "type": "essay",
+          "stem": "如何把定时器 T0 扩展成一个外部中断源（要求每来一个外部脉冲就中断一次）？写出配置思路与初始化语句。",
+          "options": [],
+          "answer": "思路：把 T0 设为计数方式、工作方式 2，令 TL0=TH0=0xFF，这样再来 1 个脉冲就溢出申请中断，且硬件自动装回 0xFF，实现\"一个脉冲一次中断\"。初始化：TMOD=0x06; TH0=0xFF; TL0=0xFF; EA=1; ET0=1; TR0=1; 外部脉冲从 P3.4 输入。",
+          "explanation": "答题要点：① C/T=1 选计数方式；② 方式 2 保证自动重装，不用软件补装；③ 初值 0xFF 使\"再加 1 即溢出\"；④ 开 EA、ET0 并启动；⑤ 用途：外部中断源不够时，用 T0/T1 引脚扩充中断源。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第54题"
+        },
+        {
+          "type": "essay",
+          "stem": "写出定时器/计数器初始化的四个步骤（以 T0 方式 1 定时为例说明每一步做什么）。",
+          "options": [],
+          "answer": "① 确定用哪个定时器和哪种工作方式，给 TMOD 赋值——如 TMOD=0x01 表示 T0 方式 1 定时；② 计算并装入计数初值，给 THx、TLx 赋值——如 TH0=(65536-50000)/256; TL0=(65536-50000)%256; ③ 需要中断时开中断——EA=1; ET0=1; ④ 启动定时器——TR0=1;（启动必须放在最后）。",
+          "explanation": "答题要点：四步按顺序写全；强调 TRx=1 必须最后执行；说明方式 1/0/3 需软件重装、方式 2 自动重装。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第55题"
+        },
+        {
+          "type": "essay",
+          "stem": "比较定时器方式 1 与方式 2 的异同（位数、最大计数值、初值装载、溢出后处理、精度、典型用途）。",
+          "options": [],
+          "answer": "相同点：都属于定时/计数器的基本工作方式，都用 TMOD 的 M1M0 选择，都可作定时或计数。不同点：方式 1 是 16 位、最大计数值 65536、初值装载 THx=X/256、TLx=X%256；溢出后计数器归零，必须在程序中软件重装初值，重装需要时间故影响定时精度；适合较长定时（如 50ms）。方式 2 是 8 位、最大计数值 256、THx=TLx=X%256；溢出时硬件自动把 THx 装回 TLx，不需软件重装，精度高；适合短周期重复定时、波特率发生器。",
+          "explanation": "答题要点：位数、最大计数值、装载写法（/256 与 %256 的区别）、溢出后软件重装还是硬件重装、精度影响、典型用途，这五组对比都要写到。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第56题"
+        },
+        {
+          "type": "essay",
+          "stem": "设 fosc=12MHz，用 T0 方式 0 实现 5ms 延时，求 TMOD 和初值并写出初始化程序。",
+          "options": [],
+          "answer": "5ms 需 5000 个机器周期；5ms < 65.536ms，不循环即可，K=1。n=5000，5000 < 8192 且 > 256，可用方式 0 或方式 1，本例用方式 0：TMOD=0x00。X = 8192 − 5000 = 3192 = 0C78H。初始化：TMOD=0x00; TH0=(8192-5000)/256; TL0=(8192-5000)%256; TR0=1;",
+          "explanation": "答题要点：① 算出 n=5000；② 根据 n 的范围（256<n≤8192）选方式 0 或 1；③ 方式 0 的 M=8192，X=3192=0C78H；④ TH0 用 /256 得 0x0C，TL0 用 %256 得 0x78；⑤ 方式 0 溢出后同样需要软件重装。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第57题"
+        },
+        {
+          "type": "essay",
+          "stem": "【例6-3】用 T0 以计数方式、方式 2 统计 P3.4 引脚上的按键脉冲个数，并把结果显示在 P1 口。写出程序并说明原理。",
+          "options": [],
+          "answer": "#include <reg51.h> void main(void){ TMOD=0x06; TH0=0x00; TL0=0x00; TR0=1; while(1){ P1=TL0; } } 原理：C/T=1 使 T0 对外部脉冲计数，按键每按下弹起一次，P3.4 上产生一个脉冲，TL0 加 1；把 TL0 的内容送到 P1 口，用 LED 的二进制亮灭表示当前计数值，最大可显示 256 个脉冲。",
+          "explanation": "答题要点：① TMOD=0x06（T0+计数+方式 2）；② 初值取 0，从头开始数；③ P1=TL0 直接读低 8 位计数值；④ 说明方式 2 自动重装，数满 256 后自动从 0 重新开始，所以最大只显示 256 个数。",
+          "tags": [
+            "单片机技术",
+            "第6章 单片机与定时器/计数器接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第58题"
+        }
+      ]
+    },
+    {
+      "cat": "第7章 单片机与中断系统接口技术",
+      "questions": [
+        {
+          "type": "single",
+          "stem": "MCS-51 单片机共有（　）个中断源。",
+          "options": [
+            "3 个",
+            "4 个",
+            "5 个",
+            "8 个"
+          ],
+          "answer": "C",
+          "explanation": "5 个中断源：2 个外部中断（INT0、INT1）、2 个定时器中断（T0、T1）、1 个串行口中断。它们都是 P3 引脚的第二功能。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第1题"
+        },
+        {
+          "type": "single",
+          "stem": "外部中断 0（INT0）的请求信号从（　）引脚输入。",
+          "options": [
+            "P3.1",
+            "P3.4",
+            "P3.3",
+            "P3.2"
+          ],
+          "answer": "D",
+          "explanation": "INT0 走 P3.2，INT1 走 P3.3，T0 走 P3.4，T1 走 P3.5，串行口用 P3.0（RxD）和 P3.1（TxD）。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第2题"
+        },
+        {
+          "type": "single",
+          "stem": "中断入口地址（矢量地址）的计算公式是（　）。",
+          "options": [
+            "中断号 + 0003H",
+            "中断号 × 8 + 0000H",
+            "中断号 × 16 + 0003H",
+            "中断号 × 8 + 0003H"
+          ],
+          "answer": "D",
+          "explanation": "入口地址 =（中断号 × 8）H + 0003H。如 INT0：0×8+0003=0003H；T0：1×8+0003=000BH；串口：4×8+0003=0023H。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第3题"
+        },
+        {
+          "type": "single",
+          "stem": "串行口中断的入口地址是（　）。",
+          "options": [
+            "001BH",
+            "0030H",
+            "002BH",
+            "0023H"
+          ],
+          "answer": "D",
+          "explanation": "串行口中断号是 4，入口地址 = 4×8+0003H = 0023H。五者依次为 0003H、000BH、0013H、001BH、0023H。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第4题"
+        },
+        {
+          "type": "single",
+          "stem": "ROM 中每个中断入口地址区占（　）个存储单元。",
+          "options": [
+            "3 个",
+            "4 个",
+            "8 个",
+            "16 个"
+          ],
+          "answer": "C",
+          "explanation": "每个中断源占 8 个单元，如 0003H~000AH、000BH~0012H……因为只有 8 个单元，通常在里面放一条无条件转移指令，跳到真正的中断服务程序。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第5题"
+        },
+        {
+          "type": "single",
+          "stem": "MCS-51 各中断源中，自然优先级最高的是（　）。",
+          "options": [
+            "外部中断 0（INT0）",
+            "定时器 T0",
+            "外部中断 1（INT1）",
+            "串行口"
+          ],
+          "answer": "A",
+          "explanation": "自然优先级由硬件固定，不可更改，顺序为 INT0 > T0 > INT1 > T1 > 串口，与中断号的 0~4 顺序一致。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第6题"
+        },
+        {
+          "type": "single",
+          "stem": "中断系统的 4 个控制寄存器是（　）。",
+          "options": [
+            "TMOD、TCON、IE、IP",
+            "TCON、IE、IP、SCON",
+            "IE、IP、PSW、ACC",
+            "TCON、SCON、TMOD、PSW"
+          ],
+          "answer": "B",
+          "explanation": "TCON（控制寄存器，88H）含触发方式与请求标志、定时器运行控制；IE（中断允许，A8H）；IP（中断优先级，B8H）；SCON（串行口控制，98H）含 TI、RI 标志。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第7题"
+        },
+        {
+          "type": "single",
+          "stem": "IE 寄存器中的 EA 位作用是（　）。",
+          "options": [
+            "允许外部中断 0",
+            "中断总允许（总开关）",
+            "允许定时器 0 中断",
+            "设置中断优先级"
+          ],
+          "answer": "B",
+          "explanation": "EA 是所有中断的总开关，EA=0 时任何中断都不响应；EA=1 后还需要对应的分开关（EX0、ET0、EX1、ET1、ES）为 1。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第8题"
+        },
+        {
+          "type": "single",
+          "stem": "IP 寄存器的作用是（　）。",
+          "options": [
+            "允许或禁止各中断源",
+            "设置各中断源的优先级（高/低两级）",
+            "选择外部中断触发方式",
+            "存放中断请求标志"
+          ],
+          "answer": "B",
+          "explanation": "IP 是中断优先级寄存器，某位置 1 即把对应中断源设为高优先级。它只能分高、低两级，且不能改变同级内的自然优先级顺序。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第9题"
+        },
+        {
+          "type": "single",
+          "stem": "C51 中断函数 `void t0_isr(void) interrupt 1 using 2` 中的 `using 2` 表示（　）。",
+          "options": [
+            "中断号是 2",
+            "使用第 2 组工作寄存器",
+            "中断优先级是 2",
+            "中断响应需要 2 个机器周期"
+          ],
+          "answer": "B",
+          "explanation": "`interrupt m` 的 m 是中断号（0~4），`using n` 的 n 是工作寄存器组号（0~3）。中断函数用 using 切换寄存器组可以省去压栈保护现场的开销。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第10题"
+        },
+        {
+          "type": "single",
+          "stem": "定时器 T1 溢出中断的中断号是（　）。",
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ],
+          "answer": "C",
+          "explanation": "中断号：INT0=0、T0=1、INT1=2、T1=3、串口=4。写错中断号会让中断进错函数，是编程题的常见错误。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第11题"
+        },
+        {
+          "type": "single",
+          "stem": "TCON 中 IT0=0 表示外部中断 0 采用（　）触发方式。",
+          "options": [
+            "下降沿触发",
+            "低电平触发",
+            "上升沿触发",
+            "高电平触发"
+          ],
+          "answer": "B",
+          "explanation": "IT0/IT1=0 为低电平触发，=1 为下降沿（边沿）触发。实际工程中常用边沿触发（IT0=1），因为标志可以由硬件自动清除。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第12题"
+        },
+        {
+          "type": "single",
+          "stem": "外部中断采用**电平触发**方式时，IE0/IE1 标志应如何清除？（　）",
+          "options": [
+            "由硬件自动清除",
+            "由软件写 `IE0=0;` 清除",
+            "硬件和软件都清不掉，必须由外部接口电路撤除请求信号",
+            "复位时自动清除"
+          ],
+          "answer": "C",
+          "explanation": "这是本章最容易被忽略的一点：电平触发方式下，只要引脚上还是有效低电平，标志就会被重新置位，软硬件都清不干净，必须让外部电路及时撤除请求信号。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第13题"
+        },
+        {
+          "type": "single",
+          "stem": "CPU 响应中断后，必须由**软件**清零的标志位是（　）。",
+          "options": [
+            "TF0",
+            "TF1",
+            "IE0（边沿触发）",
+            "串行口的 TI 和 RI"
+          ],
+          "answer": "D",
+          "explanation": "TI、RI 在响应中断后不会自动清除，必须在中断服务程序中写 `TI=0; RI=0;`（或通过读写 SBUF 间接清除），否则会反复进入中断。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第14题"
+        },
+        {
+          "type": "single",
+          "stem": "中断处理过程分为三个阶段，正确的顺序是（　）。",
+          "options": [
+            "中断服务 → 中断响应 → 中断返回",
+            "中断响应（保护断点、入栈）→ 中断服务 → 中断返回（恢复断点、出栈）",
+            "中断返回 → 中断响应 → 中断服务",
+            "保护断点 → 中断返回 → 中断服务"
+          ],
+          "answer": "B",
+          "explanation": "响应用硬件自动完成（保护断点、把入口地址装入 PC）；服务阶段执行用户写的中断函数；返回阶段执行 RETI，恢复断点并清除\"正在服务\"标志。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第15题"
+        },
+        {
+          "type": "single",
+          "stem": "关于中断方式与查询方式，下列说法正确的是（　）。",
+          "options": [
+            "查询方式由外设主动申请，CPU 自动响应",
+            "中断方式由外设主动申请，CPU 自动响应，效率高",
+            "两者效率完全相同",
+            "查询方式不需要 CPU 参与"
+          ],
+          "answer": "B",
+          "explanation": "中断是\"外设找 CPU\"，CPU 不必空等，效率高、实时性好；查询是\"CPU 反复问外设\"，占用 CPU 时间、效率低，但程序结构简单。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第16题"
+        },
+        {
+          "type": "single",
+          "stem": "某一中断源被 CPU 响应时，硬件自动完成的操作是（　）。",
+          "options": [
+            "把中断服务程序的全部指令读入",
+            "保护断点（PC 压栈），并把该中断的入口地址装入 PC",
+            "清除所有中断标志",
+            "切换工作寄存器组"
+          ],
+          "answer": "B",
+          "explanation": "响应时硬件自动把当前 PC（断点）压栈保存，同时把对应入口地址装入 PC，跳去执行中断服务程序；返回时 RETI 自动弹出断点。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第17题"
+        },
+        {
+          "type": "single",
+          "stem": "7.3.1 电风扇风量显示电路项目中，实现\"按键切换档位\"通常采用（　）。",
+          "options": [
+            "定时器查询",
+            "外部中断或按键扫描配合档位变量",
+            "串口通信",
+            "A/D 转换"
+          ],
+          "answer": "B",
+          "explanation": "该项目通过按键（可用外部中断或扫描方式检测）改变档位变量，再根据档位输出不同的风量显示/控制信号，是中断与显示结合的综合应用。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第18题"
+        },
+        {
+          "type": "judge",
+          "stem": "MCS-51 的 5 个中断源都是 P3 引脚的第二功能。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。INT0/P3.2、INT1/P3.3、T0/P3.4、T1/P3.5、RxD/TxD 在 P3.0/P3.1，全部是 P3 口的第二功能。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第19题"
+        },
+        {
+          "type": "judge",
+          "stem": "同一优先级的中断之间可以互相打断。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。同级中断不能互相打断，只有高优先级中断才能打断正在执行的低优先级中断服务程序。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第20题"
+        },
+        {
+          "type": "judge",
+          "stem": "高优先级中断可以打断正在执行的低优先级中断服务程序，形成中断嵌套。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。这就是中断嵌套：高打断低、低不能打断高、同级按自然优先级排队且不嵌套。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第21题"
+        },
+        {
+          "type": "judge",
+          "stem": "自然优先级可以通过 IP 寄存器修改。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。自然优先级由硬件固定（INT0>T0>INT1>T1>串口），不可改；IP 只能把某个中断源提升为\"高优先级\"，改变的是级别（高/低两级），同级内部仍按自然优先级排队。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第22题"
+        },
+        {
+          "type": "judge",
+          "stem": "外部中断采用边沿（下降沿）触发时，IE0/IE1 由硬件自动清零。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。边沿触发下 CPU 响应中断时硬件自动清除标志，不需要软件干预。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第23题"
+        },
+        {
+          "type": "judge",
+          "stem": "串行口中断标志 TI、RI 在 CPU 响应中断后由硬件自动清除。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。TI、RI 必须由软件清零，这是与 TF0/TF1、边沿触发下 IE0/IE1 的重要区别。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第24题"
+        },
+        {
+          "type": "judge",
+          "stem": "IE 寄存器中的 EA 位是中断总允许位，EA=0 时任何中断都不会被响应。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。EA 相当于总闸，各中断源的分开关（EX0、ET0 等）必须在 EA=1 的前提下才起作用。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第25题"
+        },
+        {
+          "type": "judge",
+          "stem": "中断服务程序应该尽量简短，耗时的处理放到主程序去做。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。中断服务程序执行时间越长，越容易影响其它中断的响应和其它任务的实时性，因此只做必要的标志处理和数据更新。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第26题"
+        },
+        {
+          "type": "judge",
+          "stem": "C51 中写中断函数时，interrupt 后面的数字表示中断优先级。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。interrupt 后面是**中断号**（0~4），对应 INT0/T0/INT1/T1/串口；优先级由 IP 寄存器设置，与 interrupt 的数字无关。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第27题"
+        },
+        {
+          "type": "judge",
+          "stem": "系统复位后 IE=0xx00000B，即各中断源默认处于关闭状态。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。所以任何中断应用都必须在初始化里显式写 EA=1 以及对应的分开关，否则中断永远不会被响应。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第28题"
+        },
+        {
+          "type": "judge",
+          "stem": "中断响应时，硬件自动把断点地址压入堆栈保存。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。断点就是现行程序被打断的那条指令的地址，压栈后执行 RETI 时再弹出，程序得以继续运行。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第29题"
+        },
+        {
+          "type": "judge",
+          "stem": "MCS-51 的中断入口地址可以按用户需要随意重新分配。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。入口地址区是硬件固定的（0003H、000BH、0013H、001BH、0023H），用户只能在这些固定位置放跳转指令，把执行流程引到自己写的服务程序。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第30题"
+        },
+        {
+          "type": "judge",
+          "stem": "中断服务程序用 C51 编写时，入栈和出栈由系统（编译器）自动完成。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。用汇编写需要自己 PUSH/POP 保护现场，用 C51 时编译器会自动处理，这也是 C51 编程更简单的原因之一。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第31题"
+        },
+        {
+          "type": "judge",
+          "stem": "当多个中断源同时申请且优先级相同时，按自然优先级顺序响应。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。同级同时申请时按 INT0 > T0 > INT1 > T1 > 串口的顺序依次响应。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第32题"
+        },
+        {
+          "type": "blank",
+          "stem": "MCS-51 的 5 个中断源是：外部中断 0、______ 、外部中断 1、______ 、串行口。",
+          "options": [],
+          "answer": [
+            "T0",
+            "T1"
+          ],
+          "explanation": "即 2 个外部中断 + 2 个定时器中断 + 1 个串行口中断，共 5 个，是 P3 引脚的第二功能。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第33题"
+        },
+        {
+          "type": "blank",
+          "stem": "外部中断 0 的入口地址是 ______ ，定时器 T1 的入口地址是 ______ 。",
+          "options": [],
+          "answer": [
+            "0003H",
+            "001BH"
+          ],
+          "explanation": "五个入口地址依次是 0003H、000BH、0013H、001BH、0023H，每个占 8 个单元。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第34题"
+        },
+        {
+          "type": "blank",
+          "stem": "中断入口地址 =（中断号 × ______ ）H + 0003H。",
+          "options": [],
+          "answer": [
+            "8"
+          ],
+          "explanation": "正因为每个入口区占 8 个单元，所以中断号每加 1，地址加 8。中断号 0~4 对应 0003H~0023H。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第35题"
+        },
+        {
+          "type": "blank",
+          "stem": "中断系统的 4 个控制寄存器是 TCON、______ 、______ 、SCON。",
+          "options": [],
+          "answer": [
+            "IE",
+            "IP"
+          ],
+          "explanation": "TCON 管触发方式与请求标志，IE 管中断允许，IP 管优先级，SCON 管串行口的 TI/RI 标志。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第36题"
+        },
+        {
+          "type": "blank",
+          "stem": "IE 寄存器中，允许外部中断 0 的位是 ______ ，允许定时器 0 中断的位是 ______ 。",
+          "options": [],
+          "answer": [
+            "EX0",
+            "ET0"
+          ],
+          "explanation": "IE 各位：EA（总允许）、ES（串口）、ET1、EX1、ET0、EX0。开中断三件套：EA=1; EX0=1;（或 ET0=1）。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第37题"
+        },
+        {
+          "type": "blank",
+          "stem": "TCON 中 IT0= ______ 表示外部中断 0 采用下降沿触发。",
+          "options": [],
+          "answer": [
+            "1"
+          ],
+          "explanation": "IT0=1 为边沿（下降沿）触发，IT0=0 为低电平触发。边沿触发时 IE0 由硬件自动清零，使用更方便。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第38题"
+        },
+        {
+          "type": "blank",
+          "stem": "串行口的中断标志位 TI、RI 响应中断后必须由 ______ 清零。",
+          "options": [],
+          "answer": [
+            "软件"
+          ],
+          "explanation": "这是 5 个中断源里唯一需要软件清标志的，在中断服务程序中写 `TI=0; RI=0;` 即可。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第39题"
+        },
+        {
+          "type": "blank",
+          "stem": "中断处理分为三个阶段：中断响应、______ 、中断返回。",
+          "options": [],
+          "answer": [
+            "中断服务"
+          ],
+          "explanation": "响应阶段硬件自动保护断点并装入入口地址；服务阶段执行用户的中断函数；返回阶段执行 RETI 恢复断点。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第40题"
+        },
+        {
+          "type": "blank",
+          "stem": "C51 中断函数 `void f(void) interrupt 2` 对应的是 ______ 中断。",
+          "options": [],
+          "answer": [
+            "外部中断1"
+          ],
+          "explanation": "中断号 2 对应 INT1（外部中断 1），入口地址 0013H。0=INT0、1=T0、2=INT1、3=T1、4=串口。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第41题"
+        },
+        {
+          "type": "blank",
+          "stem": "MCS-51 的 5 个中断源自然优先级从高到低为：INT0、______ 、INT1、______ 、串行口。",
+          "options": [],
+          "answer": [
+            "T0",
+            "T1"
+          ],
+          "explanation": "这个顺序由硬件固定不可更改，与中断号和入口地址的高低顺序完全一致。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第42题"
+        },
+        {
+          "type": "essay",
+          "stem": "写出外部中断 0 采用下降沿触发、并允许中断的初始化语句，并说明各语句的作用。",
+          "options": [],
+          "answer": "EA=1; EX0=1; IT0=1; 其中 EA=1 打开中断总开关；EX0=1 允许外部中断 0（IE 寄存器）；IT0=1 选择下降沿触发（TCON 寄存器），若写 IT0=0 则为低电平触发。中断服务函数写作 void int0_isr(void) interrupt 0 { …… }。",
+          "explanation": "答题要点：三条语句缺一不可，顺序可调；说明 EA 是总开关、EX0 是分开关、IT0 管触发方式；补充 interrupt 0 的写法更好。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第43题"
+        },
+        {
+          "type": "essay",
+          "stem": "简述中断请求的撤除（标志清除）规则，分别说明定时器中断、边沿触发外部中断、电平触发外部中断、串行口中断四种情况。",
+          "options": [],
+          "answer": "① 定时器中断：TF0/TF1 由硬件在 CPU 响应中断时自动清 0，查询方式下要软件 `TF0=0;`；② 边沿触发的外部中断：IE0/IE1 由硬件自动清除；③ 电平触发的外部中断：硬件和软件都不能清除，必须由外部接口电路及时撤除加在引脚上的有效电平，否则会反复进入中断；④ 串行口中断：TI、RI 响应后不自动清除，必须由软件清零。",
+          "explanation": "答题要点：四种情况逐一说明\"谁清、怎么清\"；特别强调电平触发必须靠外部电路撤除这一特殊之处；可补充为什么必须撤除（不撤除会反复响应同一次请求）。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第44题"
+        },
+        {
+          "type": "essay",
+          "stem": "简述中断优先级的 4 条基本原则。",
+          "options": [],
+          "answer": "① 高优先级的中断可以打断正在执行的低优先级中断服务程序（中断嵌套）；② 低优先级中断不能打断高优先级中断；③ 同级中断之间不能互相打断；④ 同级中断同时申请时，按自然优先级顺序响应，即 INT0 > T0 > INT1 > T1 > 串行口。另外，IP 寄存器可以把某个中断源设为高优先级，但只能分高、低两级，不能改变同级内部的自然顺序。",
+          "explanation": "答题要点：四条原则要写全（高打低、低不能打高、同级不互打、同级按自然顺序）；补充 IP 只能分两级、自然优先级不可改。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第45题"
+        },
+        {
+          "type": "essay",
+          "stem": "说明中断方式与查询方式实现定时的区别，各写出一句关键代码。",
+          "options": [],
+          "answer": "中断方式：CPU 不必等待，定时器溢出时由硬件置 TF0 并申请中断，CPU 自动转去执行中断服务程序，主程序可以并行做其它事情。关键代码：初始化中 EA=1; ET0=1; TR0=1; 中断函数 void t0_isr(void) interrupt 1 {……}。查询方式：CPU 一直在循环里反复检查 TF0，效率低但结构简单。关键代码：do{ }while(!TF0); TF0=0;（查询方式必须软件清标志）。",
+          "explanation": "答题要点：说明\"谁主动\"的区别；各给关键代码；指出中断方式效率高、查询方式占用 CPU 且必须软件清 TF0；可补充中断方式要注意服务程序尽量短。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第46题"
+        },
+        {
+          "type": "essay",
+          "stem": "某系统中断服务函数写作 `void isr(void) interrupt 3`，请指出它对应哪个中断源、入口地址是多少，并说明函数体开头通常要做什么。",
+          "options": [],
+          "answer": "interrupt 3 对应定时器 T1 溢出中断，入口地址 = 3×8+0003H = 001BH。函数体开头通常要做两件事：① 如果是方式 0/1/3，要重新装入 TH1、TL1 初值（方式 2 不用）；② 清除需要软件清除的标志（如涉及串口则清 TI/RI，TF1 由硬件自动清）。函数应尽量简短，只做标志位处理和数据更新。",
+          "explanation": "答题要点：中断号与中断源、入口地址的对应要算对；说明方式 1 需重装初值、方式 2 不用；强调服务程序要短。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第47题"
+        },
+        {
+          "type": "essay",
+          "stem": "简述 MCS-51 中断响应的过程（从产生请求到返回主程序），并说明哪些动作由硬件自动完成。",
+          "options": [],
+          "answer": "过程：① 中断源发出请求，相应标志位置 1（IE0/TF0/IE1/TF1/TI 或 RI）；② 在满足 EA=1 且对应分开关为 1、当前无同级或更高优先级中断正在服务等条件时，CPU 在当前指令执行完后响应；③ 硬件自动保护断点（PC 压栈），把该中断的入口地址装入 PC；④ 从入口地址开始执行（通常是一条跳转指令，跳到真正的中断服务程序）；⑤ 执行中断服务程序；⑥ 执行 RETI 返回，硬件自动弹出断点地址恢复 PC，并清除优先级状态。其中保护断点、装入入口地址、恢复断点、清 TF 都由硬件自动完成，用户只需编写服务程序。",
+          "explanation": "答题要点：按\"请求—响应条件—保护断点—转服务—RETI 返回\"的顺序叙述；明确指出硬件自动完成的部分；可补充入口区只有 8 个单元所以常放跳转指令。",
+          "tags": [
+            "单片机技术",
+            "第7章 单片机与中断系统接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第48题"
+        }
+      ]
+    },
+    {
+      "cat": "第8章 单片机与数码管显示接口技术",
+      "questions": [
+        {
+          "type": "single",
+          "stem": "共阳极 LED 数码管的公共端应接（　），对应段输入（　）时该段点亮。",
+          "options": [
+            "电源正极；低电平",
+            "电源正极；高电平",
+            "地（GND）；高电平",
+            "地（GND）；低电平"
+          ],
+          "answer": "A",
+          "explanation": "共阳极是八只 LED 的阳极接在一起接 +5V，要让某段发光，其阴极（段选端）必须是低电平，形成电流通路，所以叫\"低电平驱动\"。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第1题"
+        },
+        {
+          "type": "single",
+          "stem": "共阴极 LED 数码管要点亮某一段，应在该段输入（　）。",
+          "options": [
+            "低电平",
+            "高电平",
+            "高阻态",
+            "任意电平"
+          ],
+          "answer": "B",
+          "explanation": "共阴是各段阴极共接地，段选端（阳极侧）给高电平即导通发光，所以共阴是\"高电平驱动\"，与共阳正好相反。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第2题"
+        },
+        {
+          "type": "single",
+          "stem": "共阴极数码管显示数字\"0\"的字段码是（　）。",
+          "options": [
+            "3FH",
+            "C0H",
+            "06H",
+            "7FH"
+          ],
+          "answer": "A",
+          "explanation": "0 需要 a、b、c、d、e、f 六段亮、g 段灭，dp 也灭，即 0011 1111 = 3FH。共阴段码表（0~9）：3F、06、5B、4F、66、6D、7D、07、7F、6F。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第3题"
+        },
+        {
+          "type": "single",
+          "stem": "共阳极数码管显示数字\"0\"的字段码是（　）。",
+          "options": [
+            "3FH",
+            "C0H",
+            "F9H",
+            "00H"
+          ],
+          "answer": "B",
+          "explanation": "共阳段码是共阴段码按位取反，3FH 取反得 C0H。记住\"共阴 + 共阳 = FFH\"这一关系就能互相推算。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第4题"
+        },
+        {
+          "type": "single",
+          "stem": "共阴极数码管显示数字\"8\"的字段码是（　）。",
+          "options": [
+            "07H",
+            "7FH",
+            "6FH",
+            "FFH"
+          ],
+          "answer": "B",
+          "explanation": "8 要七段全亮（dp 不亮），二进制 0111 1111 = 7FH。全亮（含 dp）才是 FFH。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第5题"
+        },
+        {
+          "type": "single",
+          "stem": "关于共阳极与共阴极数码管的字段码，正确的说法是（　）。",
+          "options": [
+            "两者完全相同",
+            "两者互为逻辑非关系，相加等于 FFH",
+            "两者相差 80H",
+            "共阳段码是共阴段码左移一位"
+          ],
+          "answer": "B",
+          "explanation": "同一字符的共阳段码与共阴段码按位取反，两者相加正好是 FFH。例如\"1\"：共阴 06H、共阳 F9H，06H+F9H=FFH。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第6题"
+        },
+        {
+          "type": "single",
+          "stem": "LED 数码管的字段码按位排列时，从最高位 D7 到最低位 D0 依次对应（　）。",
+          "options": [
+            "a b c d e f g dp",
+            "dp g f e d c b a",
+            "g f e d c b a dp",
+            "a dp g f e d c b"
+          ],
+          "answer": "B",
+          "explanation": "顺序是 dp g f e d c b a，其中 a 是最低位。所以共阴\"1\"（只亮 b、c）的二进制是 0000 0110 = 06H。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第7题"
+        },
+        {
+          "type": "single",
+          "stem": "采用静态显示方式时，N 位数码管需要占用单片机的 I/O 口线数为（　）。",
+          "options": [
+            "N 根",
+            "8 根",
+            "N×8 根",
+            "N+8 根"
+          ],
+          "answer": "C",
+          "explanation": "静态显示每一位都要独立的一组 8 位口线来送字段码，所以 N 位需要 N×8 根口线。因此一片单片机静态显示最多只能带 4 位数码管（4×8=32 根）。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第8题"
+        },
+        {
+          "type": "single",
+          "stem": "一片 8051 采用静态显示方式，最多能控制（　）个 LED 数码管。",
+          "options": [
+            "2 个",
+            "4 个",
+            "8 个",
+            "16 个"
+          ],
+          "answer": "B",
+          "explanation": "8051 共 32 根 I/O 口线，每位静态显示要 8 根，32÷8=4。位数更多时必须改用动态扫描显示。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第9题"
+        },
+        {
+          "type": "single",
+          "stem": "动态扫描显示能让多个数码管看起来\"同时\"发光，依据的是（　）。",
+          "options": [
+            "电容的充放电",
+            "人眼的视觉暂留效应",
+            "中断嵌套",
+            "总线复用"
+          ],
+          "answer": "B",
+          "explanation": "动态显示任何时刻只点亮一位，逐位快速轮流点亮，靠人眼视觉暂留把分时画面叠加成\"同时\"显示的整体。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第10题"
+        },
+        {
+          "type": "single",
+          "stem": "人眼视觉暂留时间大约是（　）。",
+          "options": [
+            "0.1~0.4 秒",
+            "1~4 毫秒",
+            "1~4 秒",
+            "10~40 微秒"
+          ],
+          "answer": "A",
+          "explanation": "课件给出视觉暂留时间为 0.1~0.4 秒。只要每位 LED 的亮灭间隔远小于这个时间，人眼就感觉不到它熄灭。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第11题"
+        },
+        {
+          "type": "single",
+          "stem": "动态扫描显示的扫描频率一般应（　），人眼才分辨不出闪烁。",
+          "options": [
+            "大于 50Hz",
+            "小于 25Hz",
+            "等于 1Hz",
+            "大于 1MHz"
+          ],
+          "answer": "A",
+          "explanation": "扫描频率大于 50Hz（每秒 50 次以上）人眼就分辨不出来；低于 25Hz 会出现明显闪烁；但频率过高又会导致亮度偏低和重影。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第12题"
+        },
+        {
+          "type": "single",
+          "stem": "动态扫描显示中，每一位选通点亮的时间一般不低于（　）。",
+          "options": [
+            "1μs",
+            "1ms",
+            "50ms",
+            "0.5s"
+          ],
+          "answer": "B",
+          "explanation": "每位点亮时间一般 ≥1ms。课件给出的对照：0.5ms（250Hz）频率过高、亮度低有重影；1ms（125Hz）合适；2ms 以上频率偏低接近闪烁。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第13题"
+        },
+        {
+          "type": "single",
+          "stem": "动态显示时，送数据的正确顺序是（　）。",
+          "options": [
+            "先送字位码，再送字段码",
+            "先送字段码，再送字位码（先段后位）",
+            "两个同时送",
+            "顺序无所谓"
+          ],
+          "answer": "B",
+          "explanation": "必须\"先段后位\"：先送字段码确定这一位显示什么字形，再送字位码选通这一位，否则切换瞬间会把上一位的字形带到下一位，出现鬼影。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第14题"
+        },
+        {
+          "type": "single",
+          "stem": "动态显示中要让某一位熄灭（消隐），共阴极数码管应送（　）。",
+          "options": [
+            "00H",
+            "FFH",
+            "3FH",
+            "0xFE"
+          ],
+          "answer": "A",
+          "explanation": "共阴是送 00H（所有段都为低，全灭）；共阳是送 FFH（所有段都为高，全灭）。消隐码与段码的点亮电平正好相反。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第15题"
+        },
+        {
+          "type": "single",
+          "stem": "字位码为 0xFE（1111 1110）时，选通的是（　）。",
+          "options": [
+            "第 1 位数码管",
+            "第 2 位数码管",
+            "第 8 位数码管",
+            "全部数码管"
+          ],
+          "answer": "A",
+          "explanation": "共阴动态显示中字位码为 0 的位被选中（低电平选通）。0xFE 的 D0 为 0，所以选通第 1 位；0xFD 选第 2 位、0xFB 选第 3 位，依此类推。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第16题"
+        },
+        {
+          "type": "judge",
+          "stem": "静态显示编程简单、亮度强且不闪烁，但占用 I/O 口多，位数多时不合适。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。静态显示每位独立送码并保持，所以简单、亮、不闪；代价是 N×8 根口线，一片 8051 最多带 4 位。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第17题"
+        },
+        {
+          "type": "judge",
+          "stem": "动态扫描显示的编程比静态显示更简单。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。动态显示要处理位选切换、消隐、刷新频率，编程反而更复杂；它的优点是省 I/O 口。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第18题"
+        },
+        {
+          "type": "judge",
+          "stem": "共阴极数码管的字段码与共阳极数码管的字段码互为逻辑非，两者相加等于 FFH。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。这是本章最实用的一条规律，知道一个就能推出另一个，例如 8 的共阴 7FH ↔ 共阳 80H。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第19题"
+        },
+        {
+          "type": "judge",
+          "stem": "共阴极数码管消隐时应送 FFH。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。共阴消隐送 00H（全灭），共阳消隐才送 FFH。送反了会变成\"全亮\"。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第20题"
+        },
+        {
+          "type": "judge",
+          "stem": "动态扫描频率过高会造成亮度偏低并出现重影。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。频率过高时每位点亮时间相对变短，亮度降低；同时段码由亮转暗人眼还没反应，下一段已被点亮，画面就会重影、连成一片。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第21题"
+        },
+        {
+          "type": "judge",
+          "stem": "共阳数码管字位码选通时送高电平，共阴数码管字位码选通时送低电平。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。公共端的有效电平与段选的有效电平一致：共阳公共端接 +5V（选通送高），共阴公共端接地（选通送低）。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第22题"
+        },
+        {
+          "type": "judge",
+          "stem": "在【例8-1】中，用 P0、P1、P2、P3 四个口静态显示共阴极数码管的 1、2、3、4，其中 P0=0x06 显示的是数字 1。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。共阴 1 的字段码是 06H（只亮 b、c 两段）。该例中 P0=0x06 显示 1、P1=0x66 显示 4、P2=0x5B 显示 2、P3=0x4F 显示 3。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第23题"
+        },
+        {
+          "type": "judge",
+          "stem": "把动态显示程序里的延时从 5ms 改成 500ms，画面会从\"同时\"显示变成逐位轮流显示。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。课件给出的现象：delayms(500) 是 123456 轮流显示、delayms(50) 是闪烁、delayms(5) 才是\"同时\"显示。延时决定扫描频率。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第24题"
+        },
+        {
+          "type": "judge",
+          "stem": "段选决定显示什么字形，位选决定哪一位亮。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。段选（字段端）送字段码/字形码，接到各数码管并接的 a~dp；位选（字位端/扫描口）送字位码，接到各位的公共端。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第25题"
+        },
+        {
+          "type": "judge",
+          "stem": "数码管的 8 个发光二极管中，7 个构成字形（a~g），1 个是小数点 dp。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。共 8 段：a、b、c、d、e、f、g 七段构成字形，dp 是小数点，另有一个公共端 com。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第26题"
+        },
+        {
+          "type": "judge",
+          "stem": "静态显示时，同一位数码管在不同时刻可以显示不同字符，多位之间也可以各不相同。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。静态显示各位独立驱动、各自保持自己的字段码，所以能同时显示不同的字符，这正是它相对动态显示的优势之一。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第27题"
+        },
+        {
+          "type": "judge",
+          "stem": "动态显示在任一时刻可以有多位数码管同时被选通。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。动态扫描任何时刻只选通一位，靠快速轮换和视觉暂留造成\"同时\"的错觉。同时选通多位会导致显示内容互相干扰。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第28题"
+        },
+        {
+          "type": "blank",
+          "stem": "共阳极数码管的公共端接 ______ ，段选端输入 ______ 电平时对应段点亮。",
+          "options": [],
+          "answer": [
+            "正极",
+            "低"
+          ],
+          "explanation": "共阳极公共端接 +5V，段选端（阴极侧）拉低才导通，所以是低电平驱动。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第29题"
+        },
+        {
+          "type": "blank",
+          "stem": "共阴极数码管 0~9 的字段码依次为 3FH、06H、5BH、4FH、66H、6DH、______ 、07H、______ 、6FH。",
+          "options": [],
+          "answer": [
+            "7DH",
+            "7FH"
+          ],
+          "explanation": "6 是 7DH，8 是 7FH。记三个锚点：0=3FH、8=7FH、7=07H，其余按笔画推。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第30题"
+        },
+        {
+          "type": "blank",
+          "stem": "同一字符的共阳字段码与共阴字段码互为逻辑非，两者相加等于 ______ H。",
+          "options": [],
+          "answer": [
+            "FF"
+          ],
+          "explanation": "如\"1\"共阴 06H、共阳 F9H，06H+F9H=FFH。会推这一条，段码表就不用死记两套。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第31题"
+        },
+        {
+          "type": "blank",
+          "stem": "动态显示中，共阴极数码管消隐送 ______ H，共阳极数码管消隐送 ______ H。",
+          "options": [],
+          "answer": [
+            "00",
+            "FF"
+          ],
+          "explanation": "消隐就是让所有段都不导通的字段码，共阴全 0、共阳全 1。注意不要与\"全亮\"（共阴 FFH、共阳 00H）搞反。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第32题"
+        },
+        {
+          "type": "blank",
+          "stem": "动态扫描的扫描频率一般应大于 ______ Hz，每一位点亮时间一般不低于 ______ ms。",
+          "options": [],
+          "answer": [
+            "50",
+            "1"
+          ],
+          "explanation": "低于 25Hz 会明显闪烁，高于 50Hz 人眼分辨不出；每位点亮 ≥1ms 保证亮度，但也不能太长否则频率过低。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第33题"
+        },
+        {
+          "type": "blank",
+          "stem": "共阴 6 位数码管动态显示时，选通第 2 位的字位码是 ______ H。",
+          "options": [],
+          "answer": [
+            "FD"
+          ],
+          "explanation": "字位码低电平选通：第 1 位 FE、第 2 位 FD、第 3 位 FB、第 4 位 F7、第 5 位 EF、第 6 位 DF、第 7 位 BF、第 8 位 7F。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第34题"
+        },
+        {
+          "type": "blank",
+          "stem": "静态显示 N 位数码管需要 ______ 根 I/O 口线，因此一片 8051 静态显示最多带 ______ 位数码管。",
+          "options": [],
+          "answer": [
+            "N×8",
+            "4"
+          ],
+          "explanation": "8051 共 32 根口线，32÷8=4。位数更多时改用动态扫描，段选共用 8 根、位选 N 根。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第35题"
+        },
+        {
+          "type": "blank",
+          "stem": "动态显示必须按\"先 ______ 后 ______ \"的顺序送数据，否则会出现鬼影。",
+          "options": [],
+          "answer": [
+            "段",
+            "位"
+          ],
+          "explanation": "先送字段码确定字形，再送字位码选通该位；切换下一位之前还要先消隐。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第36题"
+        },
+        {
+          "type": "blank",
+          "stem": "数码管 8 段的字段码中，最高位 D7 对应 ______ 段，最低位 D0 对应 ______ 段。",
+          "options": [],
+          "answer": [
+            "dp",
+            "a"
+          ],
+          "explanation": "顺序为 dp g f e d c b a。所以共阴\"1\"（只亮 b、c）是 0000 0110 = 06H。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第37题"
+        },
+        {
+          "type": "blank",
+          "stem": "视觉暂留的时间约为 0.1~______ 秒，这是动态扫描显示的基础。",
+          "options": [],
+          "answer": [
+            "0.4"
+          ],
+          "explanation": "只要刷新周期远小于这个时间，人眼就感觉不到闪烁，从而把分时显示看成同时显示。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第38题"
+        },
+        {
+          "type": "essay",
+          "stem": "写出计算某数字共阴字段码的思路，并推出数字\"3\"的共阴字段码与\"7\"的共阳字段码。",
+          "options": [],
+          "answer": "思路：按 dp g f e d c b a 的顺序确定 8 位，哪一段要亮该位就写 1（共阴），不亮写 0，再转成十六进制。数字 3 需要 a、b、c、d、g 五段亮，e、f 灭，dp 灭，即 0100 1111 = 4FH。数字 7 需要 a、b、c 三段亮，则共阴为 0000 0111 = 07H，共阳取反为 1111 1000 = F8H。",
+          "explanation": "答题要点：① 说明字段位排列顺序 dp~a；② 指出共阴\"亮=1、灭=0\"、共阳相反；③ 3 的共阴 4FH、7 的共阳 F8H 要算对；④ 可补充\"共阴+共阳=FFH\"用于验算。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第39题"
+        },
+        {
+          "type": "essay",
+          "stem": "比较静态显示与动态扫描显示的优缺点和适用场合。",
+          "options": [],
+          "answer": "静态显示：每位数码管用独立的一组 8 位 I/O 口驱动，送一次字段码后保持不变。优点是编程简单、亮度强、不闪烁、各位可显示不同字符；缺点是 N 位需要 N×8 根口线，一片 8051 最多带 4 位。适用于位数少（≤4 位）的场合。动态扫描显示：各位段选线并联、由位选线分时选通，逐位快速轮流点亮。优点是占用 I/O 少（段选 8 根 + 位选 N 根），可带 8 位甚至更多；缺点是需要不断刷新、编程稍复杂，亮度较低，频率不当会闪烁或重影。适用于位数较多的场合。",
+          "explanation": "答题要点：分别说清驱动方式、I/O 占用、亮度与闪烁、编程复杂度、最多位数、适用场景；点出动态显示的关键参数（>50Hz、≥1ms、先段后位、消隐）。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第40题"
+        },
+        {
+          "type": "essay",
+          "stem": "写出 3 位数码管动态扫描显示的主循环程序（共阴，P0 送字段码、P2 送字位码，显示变量为 x 的三位数字）。",
+          "options": [],
+          "answer": "while(1){ P0=table[x/100%10]; P2=0xFB; delayms(2); P0=0x00; P0=table[x/10%10]; P2=0xFD; delayms(2); P0=0x00; P0=table[x%10]; P2=0xFE; delayms(2); P0=0x00; } 其中 table 是共阴段码表，0xFB/0xFD/0xFE 分别是第 3/2/1 位的字位码（共阴低电平选通）。",
+          "explanation": "答题要点：① 取位表达式个位 x%10、十位 x/10%10、百位 x/100%10（三位数时十位不能写 x/10）；② 每个循环内先段后位；③ 每位延时约 2ms 保证亮度；④ 切换前送 0x00 消隐；⑤ 整个 while 循环不断重复扫描。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第41题"
+        },
+        {
+          "type": "essay",
+          "stem": "动态扫描中，如果扫描频率过低或过高分别会出现什么现象？为什么？",
+          "options": [],
+          "answer": "频率过低（尤其低于 25Hz）会出现闪烁：因为每次点亮间隔超过了人眼视觉暂留时间（0.1~0.4s 的数量级），人眼能察觉到数码管在熄灭，感觉画面在闪。频率过高（如每位 0.5ms、250Hz）会出现亮度偏低和重影：点亮时间太短导致平均亮度下降；同时段码由亮转暗时人眼还没反应，下一位的段码已经被点亮，两幅画面在眼中叠加，看起来就像数字连在一起、有重影。合适的取值是每位点亮 1ms 左右、扫描频率约 50~125Hz。",
+          "explanation": "答题要点：过低→闪烁（低于视觉暂留门槛）；过高→亮度低+重影（点亮时间短、视觉叠加）；给出合适参数（≥1ms、>50Hz）；可补充\"改变延时就会改变这两个现象\"。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第42题"
+        },
+        {
+          "type": "essay",
+          "stem": "【例8-3】用 6 个共阴数码管依次显示 1~6，说明 P0 和 P2 各送什么，并写出显示第 1 位数字 1 的那一行语句及其作用。",
+          "options": [],
+          "answer": "P0 送字段码（字形码），决定这一位显示什么数字；P2 送字位码，决定选通哪一位（共阴低电平有效）。显示第 1 位数字 1 的语句是：P0=table[0]; P2=0xfe; delayms(500); P0=0x00; 其中 table[0]=0x06 是共阴\"1\"的字段码；P2=0xFE（1111 1110）使第 1 位公共端为低电平而选通；delayms(500) 延时 0.5s；P0=0x00 是送消隐码关掉这一位，避免切换时残留。",
+          "explanation": "答题要点：① 分清 P0 送字段码、P2 送字位码；② 0x06 是共阴 1 的段码；③ 0xFE 的推导（只有 D0 为 0）；④ 说明延时与消隐的作用；⑤ 可补充把延时改成 5ms 就会变成\"同时\"显示。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第43题"
+        },
+        {
+          "type": "essay",
+          "stem": "说明数码管动态显示中\"段选\"和\"位选\"的区别，以及为什么必须先段后位。",
+          "options": [],
+          "answer": "段选（字段端/字段控制端）接到各数码管并接的 a~dp 段线上，送的是字段码（字形码），决定\"显示什么字形\"，如 0x06 表示显示 1。位选（字位端/字位控制端/扫描口）接到各位数码管的公共端 com 上，送的是字位码，决定\"哪一位亮\"，如 0xFE 选通第 1 位。必须先段后位：如果先选通某一位再送段码，那么在这一位被选通的瞬间，段线上还残留着上一位的字形码，会短暂点亮错误的笔画，产生鬼影；先送段码再选通，就保证了选通时段线上的数据已经是本位的正确字形。",
+          "explanation": "答题要点：段选管字形、位选管哪一位；给出典型码值；解释\"先段后位\"是为了避免残影/鬼影；可补充切换前还要消隐。",
+          "tags": [
+            "单片机技术",
+            "第8章 单片机与数码管显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第44题"
+        }
+      ]
+    },
+    {
+      "cat": "第9章 单片机与LED点阵显示接口技术",
+      "questions": [
+        {
+          "type": "single",
+          "stem": "LED 点阵显示屏是把发光二极管按（　）方式排列成的显示屏幕。",
+          "options": [
+            "一字排开",
+            "矩阵（行列）方式",
+            "环形",
+            "随机"
+          ],
+          "answer": "B",
+          "explanation": "点阵显示屏把 LED 按矩阵方式排列，通过对各 LED 发光与否的控制来显示各种字符和图形，面积可以拼接扩展。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第1题"
+        },
+        {
+          "type": "single",
+          "stem": "在各类 LED 点阵中，（　）是大型显示屏的基本单元。",
+          "options": [
+            "5×7 点阵",
+            "7×9 点阵",
+            "8×8 点阵",
+            "16×16 点阵"
+          ],
+          "answer": "D",
+          "explanation": "课件给出：5×7、7×9、8×8 用于显示西文字符，而 16×16 是大型 LED 显示屏的基本单元，可以显示一个汉字。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第2题"
+        },
+        {
+          "type": "single",
+          "stem": "8×8 LED 点阵共有（　）个发光二极管。",
+          "options": [
+            "8 个",
+            "16 个",
+            "64 个",
+            "128 个"
+          ],
+          "answer": "C",
+          "explanation": "8 行 × 8 列 = 64 个 LED。逐行扫描时每次点亮一行（8 个），扫 8 次构成一幅完整图形。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第3题"
+        },
+        {
+          "type": "single",
+          "stem": "\"行扫描\"的正确含义是（　）。",
+          "options": [
+            "任意时刻只有一行的 LED 点亮，每间隔相等时间再扫描下一行",
+            "所有行同时点亮",
+            "任意时刻只有一列点亮",
+            "逐点依次点亮全部 LED"
+          ],
+          "answer": "A",
+          "explanation": "行扫描是任意时刻只点亮一行，按相等时间间隔依次换到下一行；列扫描则是任意时刻只点亮一列。两者都靠快速扫描加视觉暂留合成完整图形。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第4题"
+        },
+        {
+          "type": "single",
+          "stem": "点阵显示采用动态扫描（多路复用）技术的主要目的是（　）。",
+          "options": [
+            "提高显示亮度",
+            "减少 I/O 口和驱动电路的使用",
+            "降低功耗",
+            "提高分辨率"
+          ],
+          "answer": "B",
+          "explanation": "如果 64 个 LED 各用一根口线，需要 64 根；采用行列扫描后只需 8+8=16 根，大幅减少 I/O 口和驱动电路，这正是动态扫描的核心价值。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第5题"
+        },
+        {
+          "type": "single",
+          "stem": "点阵显示中的\"行字形码\"指的是（　）。",
+          "options": [
+            "选通哪一行的编码",
+            "决定被选通那一行上 8 个 LED 亮灭的 8 位数据",
+            "字模在数组中的起始地址",
+            "扫描频率"
+          ],
+          "answer": "B",
+          "explanation": "行字形码是\"这一行显示什么\"，8 位对应 8 列 LED 的亮灭；选通哪一行用行扫描码（列选通码），两者配合才能显示出一行图形。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第6题"
+        },
+        {
+          "type": "single",
+          "stem": "8×8 LED 点阵静态显示箭头图形的项目中，P2 口和 P0 口的作用分别是（　）。",
+          "options": [
+            "P2 送行字形码，P0 经 74HC245 送列选通码",
+            "P2 送列选通码，P0 送行字形码",
+            "两端口都送行字形码",
+            "P0 接晶振，P2 接复位"
+          ],
+          "answer": "A",
+          "explanation": "该项目的电路设计是：P2 口送行字形码（8 行的字模数据），P0 口经 74HC245 三态双向总线驱动器送列选通码。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第7题"
+        },
+        {
+          "type": "single",
+          "stem": "8×8 点阵静态显示项目中，送数据的正确顺序是（　）。",
+          "options": [
+            "先送行字形码，再送列选通码",
+            "先送列选通码，再送行字形码，然后延时",
+            "两个同时送，无需延时",
+            "只送列选通码即可"
+          ],
+          "answer": "B",
+          "explanation": "编程思路是先 P0 送列选通码、再 P2 送行字形码，然后延时；用 for 循环取每分屏的行/列码，循环 8 次构成一屏。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第8题"
+        },
+        {
+          "type": "single",
+          "stem": "16×16 LED 点阵显示文字移动时，\"整屏\"的个数 n 的计算方法是（　）。",
+          "options": [
+            "n = 文字个数",
+            "n =（文字个数 + 1）× 16",
+            "n = 文字个数 × 8",
+            "n = 文字个数 × 16"
+          ],
+          "answer": "B",
+          "explanation": "多出来的那个 1 是为了让最后一个字也能完整移出屏幕，否则最后一个字还没走完就从头开始。例如移动 5 个字，整屏数 =(5+1)×16 = 96。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第9题"
+        },
+        {
+          "type": "single",
+          "stem": "16×16 点阵数字跳动显示中按 `string2[num+n*8]` 取字模，其中\"8\"的含义是（　）。",
+          "options": [
+            "8 位数据线",
+            "每个 8×8 数字图形占 8 行（8 字节）",
+            "扫描频率为 8Hz",
+            "有 8 个数字"
+          ],
+          "answer": "B",
+          "explanation": "该项目用 8×8 点阵显示四个数字（0、1、2、3），每个数字 8 行即 8 字节，所以按第 n 个数字偏移时要乘以 8，才能定位到该数字字模的起始位置。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第10题"
+        },
+        {
+          "type": "judge",
+          "stem": "8×8 点阵可以一次把 64 个 LED 全部点亮来显示完整图形。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。点阵必须采用行列扫描与刷新，把字样分解成一幅幅分解字样图分别显示，再靠视觉暂留叠加成完整字样图。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第11题"
+        },
+        {
+          "type": "judge",
+          "stem": "行扫描时任意时刻只有一行的 LED 点亮。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。这正是行扫描的定义：每间隔相等时间再扫描下一行，逐行轮流点亮。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第12题"
+        },
+        {
+          "type": "judge",
+          "stem": "16×16 LED 点阵是大型显示屏的基本单元。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。16×16 可以显示一个完整的汉字，多个 16×16 模块拼接就能组成大面积显示屏。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第13题"
+        },
+        {
+          "type": "judge",
+          "stem": "点阵显示中，LED 的阳极接高电平、阴极接低电平时该 LED 点亮。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。这是 LED 导通的基本条件，点阵中行线接阳极、列线接阴极（或相反），通过行列电平配合选中交叉点的 LED。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第14题"
+        },
+        {
+          "type": "judge",
+          "stem": "16×16 点阵文字移动显示中，每一整屏显示的次数越多，移动速度越快。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。每整屏停留的显示次数越多，停留时间越长，移动反而越慢。课件在跳动项目里也说明\"数值小于 200 跳动快、大于 200 跳动慢\"。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第15题"
+        },
+        {
+          "type": "judge",
+          "stem": "跳动显示是通过修改字模数组中的数据内容来实现的。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。跳动不改字模内容，只是改变取数的起始地址（按字序号偏移），让显示的字一个接一个地换。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第16题"
+        },
+        {
+          "type": "judge",
+          "stem": "16×16 点阵文字移动显示项目由单片机、74LS245 驱动电路、74LS154 译码器电路和显示电路四部分组成。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。74LS245 是双向总线驱动器（增强驱动能力），74LS154 是 4-16 线译码器，配合 for 循环产生列选通信号。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第17题"
+        },
+        {
+          "type": "judge",
+          "stem": "列扫描与行扫描一样，都是利用人眼的视觉暂留把分时画面合成完整图形。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。两者只是扫描方向不同（一行一行 / 一列一列），原理完全一样，都依赖视觉暂留。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第18题"
+        },
+        {
+          "type": "blank",
+          "stem": "8×8 LED 点阵共有 ______ 行 ______ 列，共 64 个发光二极管。",
+          "options": [],
+          "answer": [
+            "8",
+            "8"
+          ],
+          "explanation": "逐行扫描时需要扫描 8 次（8 屏）才能构成一幅完整图形，靠视觉暂留看起来是同时点亮的。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第19题"
+        },
+        {
+          "type": "blank",
+          "stem": "行扫描的定义是：任意时刻只有 ______ 行的 LED 点亮，每间隔相等时间再扫描下一行。",
+          "options": [],
+          "answer": [
+            "一"
+          ],
+          "explanation": "与列扫描对称：列扫描是任意时刻只有一列点亮。两者都是动态扫描的具体形式。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第20题"
+        },
+        {
+          "type": "blank",
+          "stem": "16×16 点阵文字移动显示时，整屏个数 n =（文字个数 + ______ ）×16。",
+          "options": [],
+          "answer": [
+            "1"
+          ],
+          "explanation": "多加 1 个字的宽度，保证最后一个字能完全移出屏幕，实现循环滚动的完整效果。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第21题"
+        },
+        {
+          "type": "blank",
+          "stem": "16×16 点阵数字跳动显示项目中，每一整屏显示 ______ 次，用来控制跳动速度。",
+          "options": [],
+          "answer": [
+            "200"
+          ],
+          "explanation": "课件说明该项取 200 次；数值小于 200 跳动加快，大于 200 跳动变慢。文字移动项目取的是 60 次。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第22题"
+        },
+        {
+          "type": "blank",
+          "stem": "16×16 点阵文字移动显示项目中，每一整屏显示约 ______ 次，用来控制移动速度。",
+          "options": [],
+          "answer": [
+            "60"
+          ],
+          "explanation": "外层 n 循环 96 次（5 个字），中间 k 循环 60 次控制速度，内层 num 循环 16 次扫完 16 行。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第23题"
+        },
+        {
+          "type": "blank",
+          "stem": "16×16 点阵项目中用 ______ 译码器产生列选通信号，用 ______ 作总线驱动器。",
+          "options": [],
+          "answer": [
+            "74LS154",
+            "74LS245"
+          ],
+          "explanation": "74LS154 是 4-16 线译码器，把 4 根输入译成 16 路列选通信号，节省 I/O；74LS245 是双向三态总线驱动器，增强驱动能力。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第24题"
+        },
+        {
+          "type": "essay",
+          "stem": "说明行扫描与列扫描的区别，以及为什么点阵显示必须采用扫描方式。",
+          "options": [],
+          "answer": "行扫描：任意时刻只点亮一行 LED，间隔相等时间换到下一行，逐行轮流点亮。列扫描：任意时刻只点亮一列，逐列轮流点亮。两者原理相同，只是扫描方向不同。必须采用扫描的原因：要在点阵上同时显示一个完整字样在硬件上做不到（64 个 LED 若各用一根口线需要 64 根 I/O，且驱动能力不够），所以必须把字样分解成一幅幅分解字样图，分时逐行（逐列）显示，再利用人眼的视觉暂留，把若干分解字样图叠加成完整的字样图。这样还能大幅减少 I/O 口和驱动电路。",
+          "explanation": "答题要点：① 两者的定义（只亮一行 / 只亮一列）；② 说明\"同时显示不可能做到\"；③ 分解字样图 + 视觉暂留叠加；④ 减少 I/O 与驱动电路的好处。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第25题"
+        },
+        {
+          "type": "essay",
+          "stem": "比较 LED 点阵\"跳动\"显示与\"移动\"显示的区别，并说明各自的实现要点。",
+          "options": [],
+          "answer": "跳动：整屏字形按顺序一个接一个切换，字停在原地换内容。实现要点是用 for 循环让字序号 n 递增，取字模时按 n 偏移起始地址（如 8×8 四数字项目用 string2[num+n*8]），每个字保持固定的整屏显示次数（如 200 次）后换下一个。移动：整幅画面整体平移，从右往左滚出屏幕。实现要点是把字模当作连续数据，外层循环让整屏序号从 0 递增到（字数+1）×16，每次起始索引右移一位，内层照常扫 16 行（如 string1[num+n]、string2[num+n]），每整屏显示约 60 次控制速度。两者都不修改字模数据本身，区别是前者按\"字\"跳、后者按\"列\"移。",
+          "explanation": "答题要点：① 效果差异；② 偏移方式（按字序号 vs 按整屏序号）；③ 整屏个数公式（字数+1）×16；④ 显示次数控制速度；⑤ 都不改字模数据。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第26题"
+        },
+        {
+          "type": "essay",
+          "stem": "写出 8×8 点阵静态显示一个图形的主程序设计思路（含两个数组的作用和主循环结构）。",
+          "options": [],
+          "answer": "① 定义两个一维数组：Liedata[] 存 8 个列选通码（如 0x7f、0xbf、0xdf、0xef、0xf7、0xfb、0xfd、0xfe，逐个只有一位为 0），Hangdata[] 存 8 个行字形码（该图形 8 行每行的 8 位数据，如 0x10、0x38、0x7c、0xfe、0x38、0x38、0x38、0x38 是箭头）。② 主循环 while(1) 中用 for(num=0; num<8; num++) 循环 8 次，每次 P0=Liedata[num] 送列选通码、P2=Hangdata[num] 送行字形码、delayms(1) 延时，扫完 8 行即显示出一幅完整图形。③ 因为不断循环扫描，靠视觉暂留看上去是静止稳定的图形。",
+          "explanation": "答题要点：① 两个数组各自的作用（列选通码 vs 行字形码）；② 循环 8 次；③ 先送列选通码再送行字形码；④ 延时 + 循环实现持续刷新；⑤ 指出\"图形不动\"是因为反复扫描同一组数据。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第27题"
+        },
+        {
+          "type": "essay",
+          "stem": "16×16 LED 点阵显示文字移动时，整屏数 n 为什么是（文字个数+1）×16？请结合循环结构说明。",
+          "options": [],
+          "answer": "因为每个字占 16 列，显示窗口一次只能看到 16 列。要让文字\"从右边进、左边出\"完整滚动一遍，必须让窗口在数据中滑过（文字个数×16 + 16）列，多出的 16 列是为了最后一个字也能完全移出屏幕，否则最后一个字还没走完就会跳回第一个字。程序结构是三层循环：最外层 n 从 0 到（字数+1）×16−1，表示整屏序号（起始列偏移）；中间层 k 控制每一整屏的显示次数（约 60 次），决定移动速度；最内层 num 从 0 到 15 扫完 16 行。取字模时用 string1[num+n] 和 string2[num+n] 分别取上半屏和下半屏的数据。",
+          "explanation": "答题要点：① 每字 16 列、窗口 16 列；② 多 16 列让最后一字移出，形成循环；③ 三层循环各自的含义；④ 上下半屏分别取数。",
+          "tags": [
+            "单片机技术",
+            "第9章 单片机与LED点阵显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第28题"
+        }
+      ]
+    },
+    {
+      "cat": "第10章 单片机与LCD显示接口技术",
+      "questions": [
+        {
+          "type": "single",
+          "stem": "1602 LCD 的初始化命令 0x38 表示（　）。",
+          "options": [
+            "8 位数据接口、两行显示、5×7 点阵",
+            "4 位数据接口、一行显示",
+            "清屏",
+            "开显示、关光标"
+          ],
+          "answer": "A",
+          "explanation": "0x38 是功能设置命令：DL=1 选 8 位接口，N=1 选两行显示，F=0 选 5×7 点阵。它是初始化时最先写的一条命令。",
+          "tags": [
+            "单片机技术",
+            "第10章 单片机与LCD显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第1题"
+        },
+        {
+          "type": "single",
+          "stem": "1602 LCD 的初始化命令 0x0C 的作用是（　）。",
+          "options": [
+            "清屏",
+            "开显示、关光标、不闪烁",
+            "光标右移",
+            "设置 8 位接口"
+          ],
+          "answer": "B",
+          "explanation": "0x0C = 0000 1100B：D=1 开显示，C=0 关光标，B=0 不闪烁。要光标出现用 0x0E，光标加闪烁用 0x0F。",
+          "tags": [
+            "单片机技术",
+            "第10章 单片机与LCD显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第2题"
+        },
+        {
+          "type": "single",
+          "stem": "1602 LCD 的清屏命令是（　）。",
+          "options": [
+            "0x01",
+            "0x02",
+            "0x06",
+            "0x0C"
+          ],
+          "answer": "A",
+          "explanation": "0x01 清屏并把光标复位到左上角，执行时间较长（约 1.64ms），程序中要留延时；0x02 只是光标归位，不清内容。",
+          "tags": [
+            "单片机技术",
+            "第10章 单片机与LCD显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第3题"
+        },
+        {
+          "type": "single",
+          "stem": "1602 LCD 的 0x06 命令表示（　）。",
+          "options": [
+            "清屏",
+            "读写后光标右移、屏幕不移动",
+            "读写后光标左移",
+            "开显示"
+          ],
+          "answer": "B",
+          "explanation": "0x06 = 0000 0110B：I/D=1 光标右移，S=0 显示不移动。这样连续送字符时会从左到右依次排开。",
+          "tags": [
+            "单片机技术",
+            "第10章 单片机与LCD显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第4题"
+        },
+        {
+          "type": "single",
+          "stem": "向 1602 LCD 写入显示数据（字符代码）时，RS 和 RW 应为（　）。",
+          "options": [
+            "RS=0，RW=0",
+            "RS=1，RW=0",
+            "RS=1，RW=1",
+            "RS=0，RW=1"
+          ],
+          "answer": "B",
+          "explanation": "写数据：RS=1（选数据寄存器）、RW=0（写）；写指令：RS=0、RW=0；读数据：RS=1、RW=1。",
+          "tags": [
+            "单片机技术",
+            "第10章 单片机与LCD显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第5题"
+        },
+        {
+          "type": "single",
+          "stem": "要让 1602 LCD 在第二行第一个位置开始显示，应写入的命令是（　）。",
+          "options": [
+            "0x80",
+            "0xC0",
+            "0x40",
+            "0x0F"
+          ],
+          "answer": "B",
+          "explanation": "写命令 = 0x80 + DDRAM 地址。第一行首址 0x00 → 0x80；第二行首址 0x40 → 0x80+0x40 = 0xC0。",
+          "tags": [
+            "单片机技术",
+            "第10章 单片机与LCD显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第6题"
+        },
+        {
+          "type": "single",
+          "stem": "1602 LCD 的 E 引脚作用是（　）。",
+          "options": [
+            "选择指令或数据",
+            "选择读或写",
+            "产生使能信号，在下降沿执行读写操作",
+            "复位"
+          ],
+          "answer": "C",
+          "explanation": "E 是使能端，写操作时先置 E=1，数据在此期间被锁存，E 由 1 变 0（下降沿）时 LCD 执行该命令或数据。",
+          "tags": [
+            "单片机技术",
+            "第10章 单片机与LCD显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第7题"
+        },
+        {
+          "type": "single",
+          "stem": "设置 1602 LCD 的 DDRAM 地址时，命令字都要或上 0x80，原因是（　）。",
+          "options": [
+            "0x80 是地址偏移量",
+            "该指令的最高位 D7 固定为 1，低 7 位才是地址",
+            "0x80 表示清屏",
+            "为了区分读和写"
+          ],
+          "answer": "B",
+          "explanation": "设置 DDRAM 地址的指令格式规定 D7=1、D6~D0 为地址，所以命令 = 0x80 + 地址。第一行 0x80~0x8F，第二行 0xC0~0xCF。",
+          "tags": [
+            "单片机技术",
+            "第10章 单片机与LCD显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第8题"
+        },
+        {
+          "type": "judge",
+          "stem": "向 1602 LCD 写操作时，RW 引脚应为 0。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。RW=0 表示写（MCU→LCD），RW=1 表示读。显示字符基本都是写操作，所以程序中 RW 常直接接地或恒定写 0。",
+          "tags": [
+            "单片机技术",
+            "第10章 单片机与LCD显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第9题"
+        },
+        {
+          "type": "judge",
+          "stem": "1602 LCD 第二行显示区域的 DDRAM 起始地址是 0x40。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。第一行 0x00~0x0F，第二行 0x40~0x4F，所以第二行的写命令范围是 0xC0~0xCF。",
+          "tags": [
+            "单片机技术",
+            "第10章 单片机与LCD显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第10题"
+        },
+        {
+          "type": "judge",
+          "stem": "1602 LCD 第一行的显示地址范围是 0x00~0x0F。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。1602 每行 16 个字符，第一行 DDRAM 地址 0x00~0x0F 共 16 个位置，对应写命令 0x80~0x8F。",
+          "tags": [
+            "单片机技术",
+            "第10章 单片机与LCD显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第11题"
+        },
+        {
+          "type": "judge",
+          "stem": "向 1602 LCD 送字符代码时，RS 应置 0。",
+          "options": [],
+          "answer": "F",
+          "explanation": "错。送字符属于写数据，RS 必须置 1；RS=0 是写指令，会把字符代码当命令执行，显示会乱掉。",
+          "tags": [
+            "单片机技术",
+            "第10章 单片机与LCD显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第12题"
+        },
+        {
+          "type": "judge",
+          "stem": "0x01 是 1602 LCD 的清屏指令，执行后光标回到左上角。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。清屏会把 DDRAM 全部填为空格，光标复位到第一行第一列，执行时间约 1.64ms。",
+          "tags": [
+            "单片机技术",
+            "第10章 单片机与LCD显示接口技术"
+          ],
+          "difficulty": 3,
+          "source": "第13题"
+        },
+        {
+          "type": "blank",
+          "stem": "1602 LCD 常用的四条初始化命令依次是 ______ 、______ 、______ 、______ 。",
+          "options": [],
+          "answer": [
+            "0x38",
+            "0x0C",
+            "0x06",
+            "0x01"
+          ],
+          "explanation": "0x38 设 8 位接口两行 5×7 点阵，0x0C 开显示关光标，0x06 光标右移屏幕不动，0x01 清屏。四条的先后顺序一般不能颠倒。",
+          "tags": [
+            "单片机技术",
+            "第10章 单片机与LCD显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第14题"
+        },
+        {
+          "type": "blank",
+          "stem": "1602 LCD 第二行第一个位置的写命令是 ______ ，第一行第一个位置是 ______ 。",
+          "options": [],
+          "answer": [
+            "0xC0",
+            "0x80"
+          ],
+          "explanation": "命令 = 0x80 + DDRAM 地址；第二行首址 0x40 故为 0xC0，第一行首址 0x00 故为 0x80。",
+          "tags": [
+            "单片机技术",
+            "第10章 单片机与LCD显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第15题"
+        },
+        {
+          "type": "blank",
+          "stem": "1602 LCD 中 RS=1 表示本次操作要写入的是 ______ ，RS=0 表示写入的是 ______ 。",
+          "options": [],
+          "answer": [
+            "数据",
+            "指令"
+          ],
+          "explanation": "RS 是寄存器选择位：1 选数据寄存器（显示字符代码），0 选指令寄存器（命令字）。",
+          "tags": [
+            "单片机技术",
+            "第10章 单片机与LCD显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第16题"
+        },
+        {
+          "type": "blank",
+          "stem": "1602 LCD 的 E 引脚在由 ______ 变为 ______ 的下降沿时，LCD 执行被锁存的命令或数据。",
+          "options": [],
+          "answer": [
+            "1",
+            "0"
+          ],
+          "explanation": "E 必须产生一个正脉冲：先置 1 让数据稳定锁存，再清 0 触发执行。写指令和写数据的时序完全一致，只有 RS 不同。",
+          "tags": [
+            "单片机技术",
+            "第10章 单片机与LCD显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第17题"
+        },
+        {
+          "type": "essay",
+          "stem": "写出 1602 LCD \"写指令（定显示位置）\"的函数，并说明每条语句的作用。",
+          "options": [],
+          "answer": "void write_com(unsigned char com){ RS=0; RW=0; P0=com; delay(1); E=1; delay(1); E=0; } 调用时写 write_com(0x80+地址) 定位第一行、write_com(0xC0+地址) 定位第二行。RS=0 表明写的是指令；RW=0 表明是写操作；P0 送出命令字；延时等待数据稳定；E 先置 1 再清 0，用下降沿让 LCD 执行该命令。",
+          "explanation": "答题要点：① RS=0、RW=0 必须先设对；② 命令字经 P0 送出；③ E 要产生正脉冲，靠下降沿执行；④ 每条语句后要有短延时；⑤ 调用时命令字要加 0x80 基址。",
+          "tags": [
+            "单片机技术",
+            "第10章 单片机与LCD显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第18题"
+        },
+        {
+          "type": "essay",
+          "stem": "写出 1602 LCD \"送字符代码\"的函数，并说明它与写指令函数在引脚控制上的唯一区别。",
+          "options": [],
+          "answer": "void write_data(unsigned char dat){ RS=1; RW=0; P0=dat; delay(1); E=1; delay(1); E=0; } 与写指令函数的唯一区别是 RS 的电平：写指令 RS=0，写数据 RS=1；RW 都是 0，E 都要产生正脉冲（下降沿执行），数据都从 P0 送出。送完一个字符后光标自动右移一位，因此可以连续送字符串。",
+          "explanation": "答题要点：① RS=1、RW=0；② 数据从 P0 送出；③ E 正脉冲时序与写指令一致；④ 明确指出两者唯一区别在 RS；⑤ 补充光标自动右移，可顺序送字符串或用移位命令滚动。",
+          "tags": [
+            "单片机技术",
+            "第10章 单片机与LCD显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第19题"
+        },
+        {
+          "type": "essay",
+          "stem": "写出 1602 LCD 的初始化程序（含四条命令），并说明 DDRAM 地址与显示位置的对应关系。",
+          "options": [],
+          "answer": "void lcd_init(void){ write_com(0x38); delay(5); write_com(0x0C); write_com(0x06); write_com(0x01); delay(5); } 说明：0x38 设 8 位接口、两行显示、5×7 点阵；0x0C 开显示、关光标、不闪烁；0x06 读写后光标右移、屏幕不移动；0x01 清屏。DDRAM 地址映射：第一行 0x00~0x0F（写命令 0x80~0x8F），第二行 0x40~0x4F（写命令 0xC0~0xCF），每行 16 个字符位置。",
+          "explanation": "答题要点：四条命令写全且顺序正确；说明各命令含义；DDRAM 两行的地址范围与写命令的换算（0x80+地址）；清屏后要留延时。",
+          "tags": [
+            "单片机技术",
+            "第10章 单片机与LCD显示接口技术"
+          ],
+          "difficulty": 4,
+          "source": "第20题"
+        }
+      ]
+    },
+    {
+      "cat": "考前须知与题型分值",
+      "questions": [
+        {
+          "type": "single",
+          "stem": "本课程期末考试成绩在总评成绩中所占比例为（　）。",
+          "options": [
+            "20%",
+            "40%",
+            "60%",
+            "80%"
+          ],
+          "answer": "C",
+          "explanation": "总评构成：平时成绩 20%、实验成绩 20%、期末考试成绩 60%。",
+          "tags": [
+            "单片机技术",
+            "考前须知与题型分值"
+          ],
+          "difficulty": 3,
+          "source": "第1题"
+        },
+        {
+          "type": "single",
+          "stem": "期末考试中分析题共 3 道，每道题的分值是（　）。",
+          "options": [
+            "5 分",
+            "8 分",
+            "10 分",
+            "15 分"
+          ],
+          "answer": "C",
+          "explanation": "分析题 3 道每题 10 分共 30 分，是分值最大的题型，主要考查按题目要求修改项目程序语句。",
+          "tags": [
+            "单片机技术",
+            "考前须知与题型分值"
+          ],
+          "difficulty": 3,
+          "source": "第2题"
+        },
+        {
+          "type": "single",
+          "stem": "期末考试中简答题共 4 道，每道题的分值是（　）。",
+          "options": [
+            "3 分",
+            "5 分",
+            "10 分",
+            "20 分"
+          ],
+          "answer": "B",
+          "explanation": "简答题 4 道每题 5 分共 20 分。简答题主要是按题目要求写出重要的程序语句，如定时器/计数器初始化程序、1602 定显示位置程序和送字符代码程序。",
+          "tags": [
+            "单片机技术",
+            "考前须知与题型分值"
+          ],
+          "difficulty": 3,
+          "source": "第3题"
+        },
+        {
+          "type": "single",
+          "stem": "期末考试的判断题共 10 道，每道题的分值是（　）。",
+          "options": [
+            "1 分",
+            "2 分",
+            "3 分",
+            "5 分"
+          ],
+          "answer": "A",
+          "explanation": "判断题 10 道每题 1 分共 10 分。分值小但题量大，把易错概念记牢最划算。",
+          "tags": [
+            "单片机技术",
+            "考前须知与题型分值"
+          ],
+          "difficulty": 3,
+          "source": "第4题"
+        },
+        {
+          "type": "single",
+          "stem": "期末考试中的程序题（分析题）主要考查（　）章的内容。",
+          "options": [
+            "第 1～2 章",
+            "第 3～5 章",
+            "第 6～10 章",
+            "全书平均分布"
+          ],
+          "answer": "C",
+          "explanation": "程序题主要考第 6～10 章，重点复习二路方波发生器、电风扇风量显示、电子秒表、脉冲计数、篮球 24s 定时器、16×16 点阵文字移动与数字跳动、1602 字符循环移动等项目。",
+          "tags": [
+            "单片机技术",
+            "考前须知与题型分值"
+          ],
+          "difficulty": 3,
+          "source": "第5题"
+        },
+        {
+          "type": "single",
+          "stem": "平时成绩中，\"课堂成绩\"所占比例为（　）。",
+          "options": [
+            "5%",
+            "10%",
+            "15%",
+            "20%"
+          ],
+          "answer": "A",
+          "explanation": "平时成绩 20% 由三部分构成：考勤成绩 10%（课前签到）、作业成绩 5%（课后作业）、课堂成绩 5%（随机点名回答问题）。",
+          "tags": [
+            "单片机技术",
+            "考前须知与题型分值"
+          ],
+          "difficulty": 3,
+          "source": "第6题"
+        },
+        {
+          "type": "judge",
+          "stem": "期末考试选择题 10 道，每题 2 分，共 20 分。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。题型分值：选择 20 分（10×2）、填空 20 分（10×2）、判断 10 分（10×1）、简答 20 分（4×5）、分析 30 分（3×10）。",
+          "tags": [
+            "单片机技术",
+            "考前须知与题型分值"
+          ],
+          "difficulty": 3,
+          "source": "第7题"
+        },
+        {
+          "type": "judge",
+          "stem": "实验（实训）缺勤三分之一及以上者，不得参加该门课程的考核。",
+          "options": [],
+          "answer": "T",
+          "explanation": "对。按规定，实验缺勤 1/3 及以上、缺课累计超过学时数 1/3、未交平时作业次数达 1/3 及以上，三种情况之一都不得参加考核。",
+          "tags": [
+            "单片机技术",
+            "考前须知与题型分值"
+          ],
+          "difficulty": 3,
+          "source": "第8题"
+        }
+      ]
+    }
+  ]
+}
