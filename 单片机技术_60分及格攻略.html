@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>单片机技术 · 60 分及格攻略</title>
+<style>
+  :root{
+    --ink:#1b2233; --ink2:#4a5468; --ink3:#78829a;
+    --line:#e6e9f2; --card:#fff; --bg:#f5f6fb;
+    --brand1:#6366f1; --brand2:#8b5cf6; --brand3:#06b6d4;
+    --warn:#b45309; --warnbg:#fff8ed; --warnline:#fcd9a4;
+    --ok:#0f766e; --okbg:#effcf9; --okline:#b7ebe3;
+    --red:#be123c; --redbg:#fff1f4;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1200px 520px at 10% -8%, #e7e4ff 0%, rgba(231,228,255,0) 62%),
+      radial-gradient(900px 460px at 96% 2%, #dcf6ff 0%, rgba(220,246,255,0) 60%),
+      var(--bg);
+    color:var(--ink);
+    font:16px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    padding:0 16px 72px;
+  }
+  .wrap{max-width:940px;margin:0 auto}
+
+  .hero{
+    margin:32px 0 22px; padding:34px 30px 28px; border-radius:24px; color:#fff;
+    background:linear-gradient(135deg,#4f46e5 0%,#7c3aed 48%,#0891b2 100%);
+    box-shadow:0 20px 44px -22px rgba(79,70,229,.6);
+    position:relative; overflow:hidden;
+  }
+  .hero:after{
+    content:""; position:absolute; right:-80px; top:-110px; width:320px; height:320px;
+    background:radial-gradient(circle,rgba(255,255,255,.32),rgba(255,255,255,0) 68%); border-radius:50%;
+  }
+  .hero .kicker{font-size:12.5px;letter-spacing:.2em;text-transform:uppercase;opacity:.85}
+  .hero h1{margin:8px 0 6px;font-size:34px;line-height:1.25;letter-spacing:-.4px}
+  .hero .sub{font-size:15px;opacity:.95}
+  .hero .meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;position:relative;z-index:1}
+  .pill{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);padding:6px 13px;border-radius:999px;font-size:13px}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;box-shadow:0 10px 26px -20px rgba(27,34,51,.35);margin:16px 0}
+  .card h3{margin:0 0 12px;font-size:16.5px;display:flex;align-items:center;gap:9px}
+  .card h3 .dot{width:9px;height:9px;border-radius:3px;background:linear-gradient(135deg,var(--brand1),var(--brand3))}
+
+  section.ch{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 24px 18px;margin:18px 0;box-shadow:0 14px 32px -26px rgba(27,34,51,.4);scroll-margin-top:18px}
+  .ch-head{display:flex;align-items:center;gap:13px;margin-bottom:4px}
+  .num{flex:0 0 auto;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:17px;color:#fff;background:linear-gradient(135deg,var(--brand1),var(--brand2));box-shadow:0 10px 20px -12px rgba(99,102,241,.9)}
+  .num.c6{background:linear-gradient(135deg,#f43f5e,#fb923c)}
+  .num.c7{background:linear-gradient(135deg,#8b5cf6,#6366f1)}
+  .num.c8{background:linear-gradient(135deg,#0ea5e9,#06b6d4)}
+  .num.c9{background:linear-gradient(135deg,#059669,#10b981)}
+  .num.c10{background:linear-gradient(135deg,#d97706,#f59e0b)}
+  .num.cx{background:linear-gradient(135deg,#475569,#94a3b8)}
+  .ch-head h2{margin:0;font-size:20px;letter-spacing:-.2px}
+  .ch-head .tag{font-size:12.5px;color:var(--ink3);margin-top:2px}
+
+  h4.kp{font-size:15px;margin:20px 0 8px;padding-left:11px;border-left:4px solid var(--brand2);line-height:1.35}
+  ul,ol{margin:8px 0;padding-left:22px}
+  li{margin:7px 0}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;font-size:.92em;background:#f2f4fa;border:1px solid #e5e8f2;border-radius:6px;padding:1px 6px;color:#3b3f6b}
+  pre{margin:10px 0;padding:14px 16px;border-radius:12px;overflow:auto;background:#1e2233;color:#e6e9f5;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:1.68;border:1px solid #2b3149}
+  pre .c{color:#8f9bbd}
+  pre b{color:#8ee6c8;font-weight:600}
+
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+  th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}
+  th{background:#f4f6fd;font-weight:700;color:#2b3350;white-space:nowrap}
+  tbody tr:nth-child(even){background:#fafbff}
+  td.k{font-weight:700;color:#3b3f6b;white-space:nowrap}
+  td.c{text-align:center;white-space:nowrap}
+
+  .warn,.tip,.bad{margin:13px 0;padding:11px 15px 11px 42px;border-radius:12px;position:relative;font-size:14.2px}
+  .warn{background:var(--warnbg);border:1px solid var(--warnline);color:#7c4a08}
+  .tip{background:var(--okbg);border:1px solid var(--okline);color:#0d5f59}
+  .bad{background:var(--redbg);border:1px solid #f8c6d3;color:#8c1231}
+  .warn:before{content:"⚠";position:absolute;left:15px;top:11px;font-size:15px}
+  .tip:before{content:"✓";position:absolute;left:16px;top:10px;font-size:15px;font-weight:700}
+  .bad:before{content:"×";position:absolute;left:17px;top:10px;font-size:17px;font-weight:700}
+
+  .toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .toc a{text-decoration:none;color:#3b3f6b;font-size:13.5px;padding:6px 13px;border-radius:999px;border:1px solid var(--line);background:#fff}
+  .toc a:hover{border-color:#c7c9f5;background:#f6f5ff;color:#4c3fd1}
+
+  .tf{font-size:14.2px}
+  .tf li{margin:6px 0}
+  .tf b.t{color:#0f766e}
+  .tf b.f{color:#be123c}
+
+  .foot{margin:30px 0 0;text-align:center;color:var(--ink3);font-size:12.8px;line-height:1.9}
+  .up{position:fixed;right:20px;bottom:20px;width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;background:linear-gradient(135deg,var(--brand1),var(--brand3));color:#fff;font-size:17px;box-shadow:0 12px 24px -10px rgba(99,102,241,.9)}
+
+  @media print{
+    body{background:#fff;padding:0;font-size:10.5pt;color:#000}
+    .hero{box-shadow:none;border-radius:0;margin:0 0 12pt;padding:16pt}
+    .hero h1{font-size:20pt}
+    section.ch,.card{box-shadow:none;border:1px solid #ccc;margin:0 0 10pt;padding:10pt}
+    .up,.toc{display:none}
+    table,pre{break-inside:avoid}
+    pre{background:#f4f5f9;color:#111;border:1px solid #ddd}
+    pre b{color:#0b6b56}
+    pre .c{color:#666}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div class="kicker">Pass Strategy · 2026-12-14</div>
+    <h1>单片机技术 · 60 分及格攻略</h1>
+    <div class="sub">按复习课件的「主要考察」出题 —— 目标只求过线：<b>客观题背句子，主观题背语句</b></div>
+    <div class="meta">
+      <span class="pill">配套题库 192 题（8 个题库）</span>
+      <span class="pill">选择 20 + 填空 20 + 判断 10 + 简答 20 + 分析 30</span>
+      <span class="pill">总耗时约 12~15 小时</span>
+    </div>
+  </header>
+
+  <div class="card">
+    <h3><span class="dot"></span>这份东西怎么用</h3>
+    <p style="margin:0 0 10px">全套只有三件事，按顺序做：</p>
+    <ol style="margin:0">
+      <li><b>先把下面「分数账本」看懂</b>——知道 60 分从哪几个题里抠出来，就不会瞎复习。</li>
+      <li><b>背「每章必背」+「6 段程序」</b>——这两块直接决定客观题 50 分和主观题 50 分。</li>
+      <li><b>刷配套 192 题</b>——每道题的解析都写了「必背」那句话，刷一遍等于把清单又过一遍。</li>
+    </ol>
+    <div class="toc">
+      <a href="#score">分数账本</a>
+      <a href="#drop">能放弃的</a>
+      <a href="#ch1">第1章</a>
+      <a href="#ch2">第2章</a>
+      <a href="#ch6">第6章</a>
+      <a href="#ch7">第7章</a>
+      <a href="#ch8">第8章</a>
+      <a href="#ch9">第9章</a>
+      <a href="#ch10">第10章</a>
+      <a href="#code">6 段程序</a>
+      <a href="#tf">判断 30 条</a>
+      <a href="#plan">7 天计划</a>
+    </div>
+  </div>
+
+  <!-- ========== 分数账本 ========== -->
+  <section class="ch" id="score">
+    <div class="ch-head">
+      <div class="num cx">60</div>
+      <div><h2>先把分算清楚：60 分到底怎么凑</h2><div class="tag">不是每道题都要会，是每个题型都要拿到最低分</div></div>
+    </div>
+    <table>
+      <thead><tr><th>题型</th><th>分值</th><th>过线目标</th><th>怎么拿</th></tr></thead>
+      <tbody>
+        <tr><td class="k">选择题</td><td class="c">20（10×2）</td><td class="c"><b>12~14</b></td><td>背句子，看到关键词就能选。允许错 3~4 道</td></tr>
+        <tr><td class="k">填空题</td><td class="c">20（10×2）</td><td class="c"><b>12~14</b></td><td>全是短答案（地址、数值、术语），背了就有</td></tr>
+        <tr><td class="k">判断题</td><td class="c">10（10×1）</td><td class="c"><b>8</b></td><td>全卷最好拿的分，下面 30 条背完基本不满分也 8 分</td></tr>
+        <tr><td class="k">简答题</td><td class="c">20（4×5）</td><td class="c"><b>10~12</b></td><td>按点给分：写出关键语句就给分，写不满也给一半</td></tr>
+        <tr><td class="k">分析题</td><td class="c">30（3×10）</td><td class="c"><b>8~12</b></td><td>只要求「改哪一句、改成什么」，每题写到 1~2 个点就有分</td></tr>
+        <tr><td class="k">合计</td><td class="c">100</td><td class="c"><b>50~60</b></td><td>往上留一点余量，正常发挥就是 60+</td></tr>
+      </tbody>
+    </table>
+    <div class="tip">
+      <b>核心结论：</b>客观题 50 分靠「背一句话」，主观题 50 分靠「背 6 段程序」。所以复习只要两件事：<b>背句子 + 背语句</b>。别去推导原理、别做难题。
+    </div>
+    <div class="warn">
+      <b>三条绝对不能违反的原则：</b>① 判断题不许空，看不懂也猜（50% 概率）；② 简答、分析题不许空，写「TMOD=0x02」这种具体语句也比空白强；③ 客观题不会的题先跳过，先把会做的拿满再回来猜。
+    </div>
+  </section>
+
+  <!-- ========== 能放弃的 ========== -->
+  <section class="ch" id="drop">
+    <div class="ch-head">
+      <div class="num cx">－</div>
+      <div><h2>哪些可以放心放弃，哪些一个字都不能错</h2><div class="tag">把时间花在能拿分的地方</div></div>
+    </div>
+    <table>
+      <thead><tr><th>可以放弃（不背）</th><th>为什么</th></tr></thead>
+      <tbody>
+        <tr><td>40 脚封装的引脚编号（Vcc 第几脚、RST 第几脚）</td><td>复习课件没提，最多 1 分，背了不划算</td></tr>
+        <tr><td>21 个 SFR 的字节地址表（PSW=D0H 之类）</td><td>课件只要求"理解"，实际考的是 TMOD/TCON 的<b>作用</b>不是地址</td></tr>
+        <tr><td>74LS154、74HC245 这些芯片型号</td><td>第 9 章只考扫描原理和跳动/移动，不考芯片</td></tr>
+        <tr><td>A~F 的段码、每屏刷 200 次/60 次</td><td>边角数据，考到也就 1 分，性价比极低</td></tr>
+        <tr><td>CPU 执行程序的五个步骤、存储器容量推导</td><td>课件未列入"主要考察"，简答不会考</td></tr>
+      </tbody>
+    </table>
+    <table>
+      <thead><tr><th>绝对不能错（性价比最高）</th><th>为什么</th></tr></thead>
+      <tbody>
+        <tr><td>复位后 <code>PC=0000H</code>、<code>P0~P3=FFH</code>（高电平）</td><td>选择、填空、判断三个题型都可能出，一句话换 4~6 分</td></tr>
+        <tr><td>机器周期 = 12 个振荡周期（12MHz → 1μs）</td><td>所有定时初值题的入口，算错就整题没分</td></tr>
+        <tr><td>5 个中断源 + 5 个入口地址（+8 递推）+ 中断号 0~4</td><td>第 7 章的半壁江山，全是纯记忆</td></tr>
+        <tr><td>定时器初始化四步顺序（TMOD→初值→开中断→TRx=1）</td><td>简答必考，四行写完就有分</td></tr>
+        <tr><td>1602 的四条初始化命令 + <code>0x80+地址</code> 规则</td><td>简答必考，且选择填空也在考</td></tr>
+        <tr><td>共阴 0=3FH、共阳 0=C0H、两者相加 FFH</td><td>会推一个就够，段码题一律拿分</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ========== 第1章 ========== -->
+  <section class="ch" id="ch1">
+    <div class="ch-head">
+      <div class="num">1</div>
+      <div><h2>第1章 单片机技术概述</h2><div class="tag">课件只考 3 条：CPU 组成、复位状态、三个概念</div></div>
+    </div>
+    <ul>
+      <li><b>CPU = 运算器 + 控制器</b>（就这两个，不含存储器）。</li>
+      <li><b>四个并行 I/O 口</b>：P0、P1、P2、P3，共 <b>32 根</b>口线。</li>
+      <li><b>复位后 PC = 0000H</b>，程序从 0000H 开始执行。</li>
+      <li><b>复位后 P0~P3 锁存器 = FFH</b>，即各引脚输出<b>高电平</b>（不是低电平）。</li>
+      <li>MCS-51 是 <b>8 位</b>单片机。</li>
+      <li>三个概念一条线：<b>微处理器只有 CPU → 微型计算机 = CPU+存储+I/O → 单片机 = 全部集成在一块芯片上</b>（所以叫微控制器 MCU）。</li>
+    </ul>
+    <div class="bad">全卷最高频错句：<b>「复位后 P0~P3 输出低电平」→ 错</b>。FFH = 1111 1111，是高电平。</div>
+  </section>
+
+  <!-- ========== 第2章 ========== -->
+  <section class="ch" id="ch2">
+    <div class="ch-head">
+      <div class="num">2</div>
+      <div><h2>第2章 MCS-51 的结构</h2><div class="tag">课件考 6 条，全是「一句话」考点</div></div>
+    </div>
+    <ul>
+      <li><b>哈佛结构</b>：程序存储器（ROM，存固定程序）与数据存储器（RAM，存临时变量，可读可写）<b>地址空间相互独立</b>，89C51 各 64KB（2^16）。</li>
+      <li><b>机器周期 = 12 个振荡周期 = 12/fosc</b>。12MHz → 1μs；6MHz → 2μs。</li>
+      <li><b>P0 作通用 I/O 必须外接上拉电阻</b>（漏极开路，内部没有）；<b>P1~P3 内部已有上拉</b>。</li>
+      <li><b>P3 口第二功能</b>：0 收（RxD）、1 发（TxD）、2/3 中断（INT0/INT1）、4/5 定时（T0/T1）、6 写（WR）、7 读（RD）。</li>
+      <li><b>PC 是 16 位</b>，复位后 0000H，属于 CPU 内部寄存器、<b>没有地址、不可直接寻址</b>。</li>
+      <li><b>sbit 三种写法</b>：<code>0x90^0</code>（字节地址^位号）、<code>0xD2</code>（位地址）、<code>PSW^7</code>（寄存器名^位号）。</li>
+      <li>C51 标识符<b>不能含小数点</b>、<b>区分大小写</b>；数组下标<b>从 0 开始</b>（<code>int a[10]</code> 有效下标 0~9）。</li>
+    </ul>
+    <div class="bad"><code>sbit LED = P1.0;</code> 是<b>非法</b>的。看到这个写法，一律判错。</div>
+  </section>
+
+  <!-- ========== 第6章 ========== -->
+  <section class="ch" id="ch6">
+    <div class="ch-head">
+      <div class="num c6">6</div>
+      <div><h2>第6章 定时器/计数器</h2><div class="tag">分值最重的一章：初值计算 + 初始化程序</div></div>
+    </div>
+    <ul>
+      <li>T0、T1 都是 <b>16 位加 1 计数器</b>。</li>
+      <li><b>四种方式位数：0→13、1→16、2→8（自动重装）、3→两个 8 位（只 T0 有效）</b>。</li>
+      <li>方式 3 下：<b>TL0 用自己的 TR0/TF0，TH0 借 T1 的 TR1/TF1</b>，T1 若设成方式 3 就停止计数。</li>
+      <li><b>TMOD</b> 管方式（GATE、C/T、M1M0，高 4 位管 T1，低 4 位管 T0）；<b>TCON</b> 管启停和标志（TR0/TR1 运行、TF0/TF1 溢出）。</li>
+      <li><b>初值 = 2^n − 定时时间/机器周期</b>（方式 1 用 65536、方式 2 用 256、方式 0 用 8192）。</li>
+      <li>方式 2：<b>THx = TLx = 256 − 定时时间/机器周期</b>，溢出自动重装，<b>中断里不用重装</b>。</li>
+      <li>扩展外部中断：<b>计数方式 + 方式 2 + TL0=TH0=0xFF</b> → 来一个脉冲中断一次（脉冲从 P3.4 进）。</li>
+      <li><b>初始化四步</b>：TMOD 定方式 → 装 THx/TLx → EA=1、ETx=1 → <b>TRx=1 启动（必须最后）</b>。</li>
+    </ul>
+    <div class="warn">
+      <b>两个反着记就错的点：</b>① <b>初值越大，定时越短</b>（不是越长）；② <b>方式 2 不需要重装</b>，需要重装的是方式 1。
+    </div>
+    <h4 class="kp">会算这两道就够（12MHz，机器周期 1μs）</h4>
+    <pre>定时 50ms，方式 1：<b>65536 − 50000 = 15536 = 3CB0H</b> → TH0=0x3C; TL0=0xB0;
+定时 250μs，方式 2：<b>256 − 250 = 6</b>          → TH0=6; TL0=6;</pre>
+  </section>
+
+  <!-- ========== 第7章 ========== -->
+  <section class="ch" id="ch7">
+    <div class="ch-head">
+      <div class="num c7">7</div>
+      <div><h2>第7章 中断系统</h2><div class="tag">全章都是纯记忆，最容易拿满</div></div>
+    </div>
+    <ul>
+      <li><b>5 个中断源</b>：外部中断 0、T0、外部中断 1、T1、串行口。</li>
+      <li><b>5 个入口地址</b>（每次 +8）：<b>0003H、000BH、0013H、001BH、0023H</b>。</li>
+      <li><b>中断号</b>：INT0=0、T0=1、INT1=2、T1=3、串口=4（<code>interrupt n</code> 里的 n）。</li>
+      <li><b>IE</b> 管开关（EA 总开关 + EX0/ET0/EX1/ET1/ES）；<b>IP</b> 管优先级；<b>TCON</b> 管触发方式和标志（IT0/IT1、IE0/IE1）。</li>
+      <li><b>优先级</b>：2 级。高可打断低，同级不能互断；同级同时申请按自然优先级 <b>INT0 → T0 → INT1 → T1 → 串口</b>。</li>
+      <li><b>触发方式</b>：IT0/IT1 = 0 电平触发（低电平有效），= 1 边沿触发（下降沿有效）。</li>
+      <li><b>标志清除</b>：TF0/TF1、边沿触发下的 IE0/IE1 由<b>硬件自动清</b>；电平触发要<b>外部电路撤除</b>；<b>只有 TI、RI 必须软件清</b>。</li>
+    </ul>
+    <div class="bad">错句预警：<b>「串口 TI/RI 硬件自动清零」→ 错</b>。这是全章唯一必须软件清的一对标志。</div>
+  </section>
+
+  <!-- ========== 第8章 ========== -->
+  <section class="ch" id="ch8">
+    <div class="ch-head">
+      <div class="num c8">8</div>
+      <div><h2>第8章 数码管显示</h2><div class="tag">课件只考 3 条：静态/动态、段码、取位</div></div>
+    </div>
+    <ul>
+      <li><b>静态</b>：编程简单、亮度强不闪，但占 I/O 多（N 位要 <b>N×8</b> 根，8051 最多带 4 位）。</li>
+      <li><b>动态扫描</b>：段选并联、位选分时选通，占 I/O 少（8+N），靠<b>视觉暂留</b>，但必须不断刷新、编程稍复杂。</li>
+      <li><b>共阳</b>：公共端接高电平（+5V），段选<b>低电平</b>点亮，"0"= <b>C0H</b>。</li>
+      <li><b>共阴</b>：公共端接地，段选<b>高电平</b>点亮，"0"= <b>3FH</b>。两者段码互为取反，<b>相加 = FFH</b>。</li>
+      <li><b>取位</b>：个位 <code>x%10</code>、十位 <code>x/10%10</code>、百位 <code>x/100</code>。</li>
+      <li><b>先送段码再开位选</b>，每位结束送消隐（共阴 00H / 共阳 FFH），否则出鬼影。</li>
+    </ul>
+    <div class="tip">段码只背三个锚点：<b>0=3F、7=07、8=7F</b>，其余按笔画推（点亮哪几段就写哪几位为 1）。共阳直接取反。</div>
+  </section>
+
+  <!-- ========== 第9章 ========== -->
+  <section class="ch" id="ch9">
+    <div class="ch-head">
+      <div class="num c9">9</div>
+      <div><h2>第9章 LED 点阵</h2><div class="tag">课件考 4 条，实质只有 2 个公式</div></div>
+    </div>
+    <ul>
+      <li>8×8 点阵 = 8 行 × 8 列 = <b>64 只 LED</b>；16×16 常用来显示一个汉字。</li>
+      <li><b>行扫描</b>：任意时刻只点亮<b>一行</b>，逐行轮换，扫完 8 行靠<b>视觉暂留</b>叠成完整图形。</li>
+      <li>为什么要扫描：64 只 LED 单独控制要 64 根线，扫描只要 8+8=16 根。</li>
+      <li><b>跳动</b>：字序号 num 递增，按序号<b>偏移字形码起始地址</b>，字在原地一个接一个换。</li>
+      <li><b>移动</b>：起始索引每次<b>右移 1 位</b>，画面从右往左滚；总循环 <b>(字形数+1)×16</b>；循环变量用 <b>unsigned int</b>。</li>
+      <li>两者都<b>只改取数地址、不改字模数据</b>。</li>
+    </ul>
+    <div class="warn">"每屏刷新次数越多移动越快" → <b>错</b>。次数越多停留越久，移动越<b>慢</b>。</div>
+  </section>
+
+  <!-- ========== 第10章 ========== -->
+  <section class="ch" id="ch10">
+    <div class="ch-head">
+      <div class="num c10">10</div>
+      <div><h2>第10章 LCD1602</h2><div class="tag">两条命令 + 两个函数，简答必考</div></div>
+    </div>
+    <ul>
+      <li><b>四条初始化命令（顺序固定）</b>：0x38（8 位接口、两行、5×7）→ 0x0C（开显示、关光标、不闪）→ 0x06（光标右移、屏幕不动）→ 0x01（清屏、光标归位）。</li>
+      <li><b>RS</b>：0 写指令、1 写数据；<b>RW</b>：0 写、1 读（显示字符只用写，所以 RW 恒 0）；<b>E</b>：正脉冲，<b>下降沿执行</b>。</li>
+      <li><b>DDRAM 地址</b>：第一行 0x00~0x0F，第二行 0x40~0x4F。</li>
+      <li><b>写命令 = 0x80 + 地址</b>：第一行首 0x80，第二行首 <b>0xC0</b>。</li>
+      <li>写指令函数和写数据函数<b>只差 RS 一行</b>。</li>
+    </ul>
+    <div class="tip">记第 2 行首地址的方法：<b>0x80 + 0x40 = 0xC0</b>。会这一句，所有定位置的题都会。</div>
+  </section>
+
+  <!-- ========== 6 段程序 ========== -->
+  <section class="ch" id="code">
+    <div class="ch-head">
+      <div class="num cx">★</div>
+      <div><h2>6 段程序：简答 20 分 + 分析 30 分全靠它们</h2><div class="tag">不用理解原理，先按模板抄熟</div></div>
+    </div>
+    <div class="warn" style="margin-top:4px">
+      <b>答题技巧：</b>简答题按「要点」给分。就算初值算错，把 <code>TMOD=… / TH0=… / TL0=… / EA=1;ET0=1; / TR0=1;</code> 这五行写全、顺序对，也有 3 分以上。分析题同理，写清「改哪一句、改成什么」就有分。
+    </div>
+
+    <h4 class="kp">① 定时器初始化（方式 1，12MHz，50ms）—— 最高频</h4>
+    <pre>TMOD = 0x01;                          <span class="c">// ① 定方式</span>
+TH0  = (65536-50000)/256;             <span class="c">// ② 高 8 位 = 0x3C</span>
+TL0  = (65536-50000)%256;             <span class="c">//    低 8 位 = 0xB0</span>
+EA = 1;  ET0 = 1;                     <span class="c">// ③ 开总中断 + T0 中断</span>
+TR0 = 1;                              <span class="c">// ④ 启动（必须最后）</span>
+
+void t0_isr(void) <b>interrupt 1</b> {         <span class="c">// 方式 1 必须在中断里重装</span>
+    TH0 = (65536-50000)/256;
+    TL0 = (65536-50000)%256;
+    …… 处理 ……
+}</pre>
+
+    <h4 class="kp">② 方式 2（自动重装，12MHz，250μs）</h4>
+    <pre>TMOD = 0x02;
+TH0  = 256-250;      <span class="c">// = 6，TH0、TL0 装同一个值</span>
+TL0  = 256-250;
+EA = 1;  ET0 = 1;
+TR0 = 1;
+
+void t0_isr(void) interrupt 1 { …… 处理，<b>不用重装</b> …… }</pre>
+
+    <h4 class="kp">③ 外部中断 0（下降沿触发）</h4>
+    <pre>EA  = 1;      <span class="c">// 总开关</span>
+EX0 = 1;      <span class="c">// 允许外部中断 0（IE）</span>
+IT0 = 1;      <span class="c">// 下降沿触发（TCON）；写 0 是低电平触发</span>
+
+void int0_isr(void) <b>interrupt 0</b> { …… }</pre>
+
+    <h4 class="kp">④ 1602 写指令 + 写数据（只差 RS 一行）</h4>
+    <pre>void write_com(unsigned char com){
+    RS = <b>0</b>;  RW = 0;  P0 = com;  delay(1);   <span class="c">// RS=0 → 写指令</span>
+    E = 1;  delay(1);  E = <b>0</b>;               <span class="c">// 正脉冲，下降沿执行</span>
+}
+void write_data(unsigned char dat){
+    RS = <b>1</b>;  RW = 0;  P0 = dat;  delay(1);   <span class="c">// RS=1 → 写数据</span>
+    E = 1;  delay(1);  E = <b>0</b>;
+}</pre>
+
+    <h4 class="kp">⑤ 1602 初始化 + 在第二行显示字符串</h4>
+    <pre>void lcd_init(void){
+    write_com(0x38);  write_com(0x0C);
+    write_com(0x06);  write_com(0x01);
+}
+<span class="c">// 第二行第 1 列显示 HELLO</span>
+write_com(<b>0xC0</b>);                      <span class="c">// 0x80 + 0x40</span>
+write_data('H'); write_data('E'); write_data('L'); write_data('L'); write_data('O');</pre>
+
+    <h4 class="kp">⑥ 三位数码管动态扫描（共阴，P0 段码、P2 位选）</h4>
+    <pre>while(1){
+    P0 = tab[x/100%10];  P2 = 0xFB;  delay(2);  P0 = 0x00;   <span class="c">// 百位</span>
+    P0 = tab[x/10%10];   P2 = 0xFD;  delay(2);  P0 = 0x00;   <span class="c">// 十位</span>
+    P0 = tab[x%10];      P2 = 0xFE;  delay(2);  P0 = 0x00;   <span class="c">// 个位</span>
+}</pre>
+    <div class="tip">口诀：<b>送段码 → 开位选 → 延时 → 消隐 → 下一位</b>。位选低电平有效。</div>
+  </section>
+
+  <!-- ========== 判断 30 条 ========== -->
+  <section class="ch" id="tf">
+    <div class="ch-head">
+      <div class="num cx">✓</div>
+      <div><h2>判断题 30 条：考前一天扫两遍</h2><div class="tag">判断题 10 分全在这里，看到相同句式直接判</div></div>
+    </div>
+    <ul class="tf">
+      <li>复位后 P0~P3 输出低电平。<b class="f">×（FFH 高电平）</b></li>
+      <li>程序从 0000H 单元开始执行。<b class="t">✓</b></li>
+      <li>单片机是把 CPU、存储器、I/O 集成在一块芯片上的微型计算机。<b class="t">✓</b></li>
+      <li>微处理器本身已包含存储器和 I/O。<b class="f">×</b></li>
+      <li>P0~P3 四个口共 32 根口线。<b class="t">✓</b></li>
+      <li>程序存储器和数据存储器统一编址。<b class="f">×（哈佛，独立）</b></li>
+      <li>89C51 具有 64KB（2^16）寻址能力。<b class="t">✓</b></li>
+      <li>机器周期 = 12 个振荡周期。<b class="t">✓</b></li>
+      <li>P0 口内部有上拉电阻。<b class="f">×</b></li>
+      <li>P2 口内部有上拉电阻。<b class="t">✓</b></li>
+      <li>P3.0 的第二功能是 RxD。<b class="t">✓</b></li>
+      <li>P3.7 的第二功能是 WR。<b class="f">×（RD）</b></li>
+      <li>PC 可以用 MOV 指令直接修改。<b class="f">×</b></li>
+      <li>PC 无地址、不可直接寻址。<b class="t">✓</b></li>
+      <li><code>sbit LED = P1.0;</code> 合法。<b class="f">×</b></li>
+      <li>C51 中 Count 和 count 是同一个变量。<b class="f">×</b></li>
+      <li><code>int a[10]</code> 的最后一个元素是 a[10]。<b class="f">×（a[9]）</b></li>
+      <li>T0、T1 都是 16 位加法计数器。<b class="t">✓</b></li>
+      <li>方式 3 对 T0、T1 都有效。<b class="f">×（只 T0）</b></li>
+      <li>方式 2 溢出后必须软件重装初值。<b class="f">×（自动重装）</b></li>
+      <li>定时器初值越大，定时时间越长。<b class="f">×（越短）</b></li>
+      <li>GATE=0 时 TR0=1 就开始计数。<b class="t">✓</b></li>
+      <li>方式 3 下 TH0 借用 T1 的 TR1、TF1。<b class="t">✓</b></li>
+      <li>MCS-51 有 5 个中断源、2 个优先级。<b class="t">✓</b></li>
+      <li>同级中断可以互相打断。<b class="f">×</b></li>
+      <li>高优先级可打断低优先级。<b class="t">✓</b></li>
+      <li>串行口 TI、RI 由硬件自动清零。<b class="f">×（必须软件清）</b></li>
+      <li>interrupt 后面的数字表示优先级。<b class="f">×（中断号）</b></li>
+      <li>静态显示占 I/O 少、编程复杂。<b class="f">×（正好相反）</b></li>
+      <li>共阴与共阳段码互为取反，相加等于 FFH。<b class="t">✓</b></li>
+      <li>动态显示不需要消隐。<b class="f">×</b></li>
+      <li>8×8 点阵可一次点亮 64 只 LED 显示整图。<b class="f">×（逐行扫描）</b></li>
+      <li>跳动/移动靠修改字模数据实现。<b class="f">×（改取数地址）</b></li>
+      <li>移动显示总循环数 =（字形数+1）×16。<b class="t">✓</b></li>
+      <li>1602 写操作时 RW=0。<b class="t">✓</b></li>
+      <li>1602 送字符代码时 RS=0。<b class="f">×（RS=1）</b></li>
+      <li>第二行 DDRAM 起始地址 0x40，写命令 0xC0。<b class="t">✓</b></li>
+      <li>写指令与写数据函数只差 RS 一项。<b class="t">✓</b></li>
+    </ul>
+  </section>
+
+  <!-- ========== 7 天计划 ========== -->
+  <section class="ch" id="plan">
+    <div class="ch-head">
+      <div class="num cx">7</div>
+      <div><h2>7 天刷题计划（按题库顺序刷）</h2><div class="tag">每天 1.5~2 小时，加起来 12~15 小时</div></div>
+    </div>
+    <table>
+      <thead><tr><th>时间</th><th>刷哪个题库</th><th>题数</th><th>要求</th></tr></thead>
+      <tbody>
+        <tr><td class="k">D-7 ~ D-6</td><td>第1章 + 第2章</td><td class="c">20 + 37</td><td>两章各刷两遍，错题标出来</td></tr>
+        <tr><td class="k">D-5 ~ D-4</td><td>第6章 + 第7章</td><td class="c">37 + 28</td><td>重点在初值计算和 5 个入口地址</td></tr>
+        <tr><td class="k">D-3</td><td>第8章 + 第9章</td><td class="c">22 + 16</td><td>段码会推、两章公式背住</td></tr>
+        <tr><td class="k">D-2</td><td>第10章 + 程序语句必背</td><td class="c">20 + 12</td><td>6 段程序手抄两遍（必须手写，别只看）</td></tr>
+        <tr><td class="k">D-1</td><td>全部错题重练</td><td class="c">—</td><td>错的题重刷一遍，判断 30 条读两遍</td></tr>
+        <tr><td class="k">当天早上</td><td>判断 30 条 + 分数账本</td><td class="c">—</td><td>只看这两块，进考场前扫完</td></tr>
+      </tbody>
+    </table>
+
+    <h4 class="kp">刷题鸭里怎么设置</h4>
+    <ul>
+      <li>导入 <code>单片机技术_及格冲刺_192题.json</code>，会自动拆成 <b>8 个题库</b>，归在「单片机技术·及格冲刺」这门课下。</li>
+      <li>每章刷的时候：题型选「全部」，题量选「全部」，先顺刷一遍摸清哪些不会。</li>
+      <li>第二遍用<b>错题重练</b>——系统会按遗忘曲线把错过的题再推给你，这比重新刷一百题有用。</li>
+      <li>简答题别跳过：先自己写，再看参考答案对一遍。写不出来就抄一遍，抄比读记得牢。</li>
+      <li>考前那晚不要开新题，只刷错题。</li>
+    </ul>
+
+    <div class="warn">
+      <b>最容易掉分的三件事：</b>① 判断题空着（白送 1 分不要）；② 简答、分析题怕写错就留白（按点给分，写一句是一句）；③ 初值计算出错还硬写完整程序（先写四步结构，再填数，结构分照拿）。
+    </div>
+  </section>
+
+  <div class="foot">
+    单片机技术 · 60 分及格攻略　|　依据 2026-12-14 复习课件「主要考察」条目编写，只覆盖会考的，不铺全<br>
+    配套题库：单片机技术_及格冲刺_192题.json（单选 67 / 判断 62 / 填空 33 / 简答 30）—— 导入刷题鸭后按章拆成 8 个题库
+  </div>
+</div>
+
+<button class="up" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="回到顶部">↑</button>
+</body>
+</html>
