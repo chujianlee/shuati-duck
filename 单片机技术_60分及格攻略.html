@@ -114,7 +114,7 @@
     <h1>单片机技术 · 60 分及格攻略</h1>
     <div class="sub">按复习课件的「主要考察」出题 —— 目标只求过线：<b>客观题背句子，主观题背语句</b></div>
     <div class="meta">
-      <span class="pill">配套题库 192 题（8 个题库）</span>
+      <span class="pill">配套题库 308 题（8 个题库）</span>
       <span class="pill">选择 20 + 填空 20 + 判断 10 + 简答 20 + 分析 30</span>
       <span class="pill">总耗时约 12~15 小时</span>
     </div>
@@ -126,7 +126,7 @@
     <ol style="margin:0">
       <li><b>先把下面「分数账本」看懂</b>——知道 60 分从哪几个题里抠出来，就不会瞎复习。</li>
       <li><b>背「每章必背」+「6 段程序」</b>——这两块直接决定客观题 50 分和主观题 50 分。</li>
-      <li><b>刷配套 192 题</b>——每道题的解析都写了「必背」那句话，刷一遍等于把清单又过一遍。</li>
+      <li><b>刷配套 308 题</b>——每章题目前一半是「必拿分」，后一半是冲 80 分的广度题。只想及格就刷前一半，想拿 70~80 就全刷。</li>
     </ol>
     <div class="toc">
       <a href="#score">分数账本</a>
@@ -447,20 +447,20 @@ write_data('H'); write_data('E'); write_data('L'); write_data('L'); write_data('
       <div><h2>7 天刷题计划（按题库顺序刷）</h2><div class="tag">每天 1.5~2 小时，加起来 12~15 小时</div></div>
     </div>
     <table>
-      <thead><tr><th>时间</th><th>刷哪个题库</th><th>题数</th><th>要求</th></tr></thead>
+      <thead><tr><th>时间</th><th>刷哪个题库</th><th>必刷</th><th>选刷</th><th>要求</th></tr></thead>
       <tbody>
-        <tr><td class="k">D-7 ~ D-6</td><td>第1章 + 第2章</td><td class="c">20 + 37</td><td>两章各刷两遍，错题标出来</td></tr>
-        <tr><td class="k">D-5 ~ D-4</td><td>第6章 + 第7章</td><td class="c">37 + 28</td><td>重点在初值计算和 5 个入口地址</td></tr>
-        <tr><td class="k">D-3</td><td>第8章 + 第9章</td><td class="c">22 + 16</td><td>段码会推、两章公式背住</td></tr>
-        <tr><td class="k">D-2</td><td>第10章 + 程序语句必背</td><td class="c">20 + 12</td><td>6 段程序手抄两遍（必须手写，别只看）</td></tr>
-        <tr><td class="k">D-1</td><td>全部错题重练</td><td class="c">—</td><td>错的题重刷一遍，判断 30 条读两遍</td></tr>
-        <tr><td class="k">当天早上</td><td>判断 30 条 + 分数账本</td><td class="c">—</td><td>只看这两块，进考场前扫完</td></tr>
+        <tr><td class="k">D-7 ~ D-6</td><td>第1章 + 第2章</td><td class="c">20 + 37</td><td class="c">+12 / +25</td><td>必刷两遍；C51 语言（类型、存储种类、sbit/bit）全在选刷里，冲 80 必做</td></tr>
+        <tr><td class="k">D-5 ~ D-4</td><td>第6章 + 第7章</td><td class="c">37 + 28</td><td class="c">+20 / +25</td><td>必刷：初值计算 + 5 个入口地址；选刷：方式对比、中断细节点</td></tr>
+        <tr><td class="k">D-3</td><td>第8章 + 第9章</td><td class="c">22 + 16</td><td class="c">+12 / +8</td><td>段码会推、两章公式背住；选刷补的是接线方式和亮度对比</td></tr>
+        <tr><td class="k">D-2</td><td>第10章 + 程序语句必背</td><td class="c">20 + 12</td><td class="c">+8 / +6</td><td>6 段程序手抄两遍（必须手写，别只看）；选刷含流水灯、双位取码</td></tr>
+        <tr><td class="k">D-1</td><td>全部错题重练</td><td class="c">—</td><td class="c">—</td><td>错的题重刷一遍，判断 30 条读两遍</td></tr>
+        <tr><td class="k">当天早上</td><td>判断 30 条 + 分数账本</td><td class="c">—</td><td class="c">—</td><td>只看这两块，进考场前扫完</td></tr>
       </tbody>
     </table>
 
     <h4 class="kp">刷题鸭里怎么设置</h4>
     <ul>
-      <li>导入 <code>单片机技术_及格冲刺_192题.json</code>，会自动拆成 <b>8 个题库</b>，归在「单片机技术·及格冲刺」这门课下。</li>
+      <li>导入 <code>单片机技术_冲刺80分_308题.json</code>，会自动拆成 <b>8 个题库</b>，归在「单片机技术·冲刺80」这门课下。</li>
       <li>每章刷的时候：题型选「全部」，题量选「全部」，先顺刷一遍摸清哪些不会。</li>
       <li>第二遍用<b>错题重练</b>——系统会按遗忘曲线把错过的题再推给你，这比重新刷一百题有用。</li>
       <li>简答题别跳过：先自己写，再看参考答案对一遍。写不出来就抄一遍，抄比读记得牢。</li>
@@ -474,7 +474,7 @@ write_data('H'); write_data('E'); write_data('L'); write_data('L'); write_data('
 
   <div class="foot">
     单片机技术 · 60 分及格攻略　|　依据 2026-12-14 复习课件「主要考察」条目编写，只覆盖会考的，不铺全<br>
-    配套题库：单片机技术_及格冲刺_192题.json（单选 67 / 判断 62 / 填空 33 / 简答 30）—— 导入刷题鸭后按章拆成 8 个题库
+    配套题库：单片机技术_冲刺80分_308题.json（单选 116 / 判断 96 / 填空 54 / 简答 42）—— 导入刷题鸭后按章拆成 8 个题库
   </div>
 </div>
 
