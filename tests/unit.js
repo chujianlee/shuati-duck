@@ -2178,6 +2178,124 @@ group('全题库遗忘曲线（做对的题也排复习）');
   eq('没到期复习就不开练', R5('P.list').length, 0);
 }
 
+/* ==================== 1r. 错题本按分类 / 题库 / 题型筛选 ==================== */
+group('错题本筛选（分类 / 题库 / 题型）');
+{
+  const PAST = '2000-01-01', FUTURE = '2999-12-31';
+  // kind: 'wrong' 进错题本 / 'rev' 进复习队列
+  const mkQ = (id, type, kind, at) => ({
+    id, type, stem: '题-' + id,
+    options: type === 'single' ? ['A', 'B'] : [],
+    answer: type === 'single' ? 'A' : (type === 'judge' ? 'T' : ['答']),
+    tags: [], difficulty: 2,
+    st: { seen: 1, ok: 0, no: 1, last: 0 },
+    wrong: kind === 'wrong' ? { level: 0, nextAt: at, cnt: 1, last: 0 } : null,
+    rev: kind === 'rev' ? { level: 0, nextAt: at } : null
+  });
+  // 四个题库：单片机两章 / 教育学一章 / 一个没分类的散库
+  const fixture = () => ({
+    [LS_KEY]: JSON.stringify({
+      banks: [
+        { id: 'bm1', name: '第1章 概述', cat: '单片机技术·冲刺80', created: 0, questions: [
+          mkQ('m1', 'single', 'wrong', PAST), mkQ('m2', 'judge', 'rev', PAST)] },
+        { id: 'bm2', name: '第6章 定时器', cat: '单片机技术·冲刺80', created: 0, questions: [
+          mkQ('m3', 'single', 'wrong', PAST), mkQ('m4', 'judge', 'wrong', FUTURE)] },
+        { id: 'be1', name: '教育学 第一章', cat: '教育学', created: 0, questions: [
+          mkQ('e1', 'single', 'wrong', PAST), mkQ('e2', 'blank', 'rev', PAST)] },
+        { id: 'bn1', name: '散题', cat: '', created: 0, questions: [
+          mkQ('n1', 'judge', 'wrong', PAST)] }
+      ],
+      activeBank: 'bm1', ai: {}, log: {}, theme: 'light', sources: []
+    })
+  });
+
+  const R = boot({ storage: fixture() });
+  R('renderWrong()');
+  eq('不筛选：全部错题 5 道', R('$("#w-all").textContent'), 5);
+  eq('不筛选：到期错题 4 道', R('$("#w-due").textContent'), 4);
+  eq('不筛选：今日复习 2 道', R('$("#w-rev").textContent'), 2);
+  eq('范围角标 = 错题 + 待复习', R('$("#w-flt-n").textContent'), 7);
+  eq('侧边栏仍是全局待复习数（不受筛选影响）', R('$("#due-num").textContent'), 6);
+  ok('分类条列出两门课', /单片机技术·冲刺80/.test(R('$("#w-cat-bar").innerHTML')) &&
+    /教育学/.test(R('$("#w-cat-bar").innerHTML')));
+  ok('分类条带每类的题数', /单片机技术·冲刺80（4）/.test(R('$("#w-cat-bar").innerHTML')));
+  ok('没题的分类不占地方（示例题库不出现）', !/示例题库/.test(R('$("#w-cat-bar").innerHTML')));
+  ok('题型条五种题型齐全', R('$("#w-type-bar").innerHTML').indexOf('data-wtype="essay"') > 0);
+  ok('题库下拉列出全部题库', /全部题库（7）/.test(R('$("#w-bank-bar").innerHTML')));
+  ok('没筛选时提示「没设条件」', /没设条件/.test(R('$("#w-flt-now").innerHTML')));
+
+  // --- 按分类圈地 ---
+  R('WF.cat = "单片机技术·冲刺80"; saveWF(); renderWrong();');
+  eq('分类筛选：错题 3 道', R('$("#w-all").textContent'), 3);
+  eq('分类筛选：到期错题 2 道', R('$("#w-due").textContent'), 2);
+  eq('分类筛选：今日复习 1 道', R('$("#w-rev").textContent'), 1);
+  eq('取数只含该分类', R('wWrongQs')().map(q => q.id), ['m1', 'm3', 'm4']);
+  eq('待复习也只含该分类', R('wRevQs')().map(q => q.id), ['m2']);
+  eq('重练名单跟着筛（到期优先）', R('buildWrongList')(false).map(q => q.id), ['m1', 'm3']);
+  eq('重练全部也只在筛选内', R('buildWrongList')(true).map(q => q.id), ['m1', 'm3', 'm4']);
+  ok('页头写明当前范围', /单片机技术·冲刺80/.test(R('$("#w-flt-now").innerHTML')));
+  eq('侧边栏计数不被筛选改小', R('$("#due-num").textContent'), 6);
+  ok('筛选后出现「清除筛选」', R('$("#w-flt-foot").innerHTML').indexOf('w-flt-reset') > 0);
+  eq('筛选写进独立小槽', R('JSON.parse(localStorage.getItem("shuati_duck_v1_wf")).cat'), '单片机技术·冲刺80');
+
+  // --- 再按题库（章节）细分 ---
+  R('WF.bank = "bm2"; saveWF(); renderWrong();');
+  eq('章节筛选只留第 6 章', R('wWrongQs')().map(q => q.id), ['m3', 'm4']);
+  eq('章节筛选后到期只剩 1 道', R('$("#w-due").textContent'), 1);
+  eq('范围文案带上章节名', R('wfLabel')(), '📁 单片机技术·冲刺80 · 第6章 定时器 · 全部题型');
+  ok('题库下拉选中了第 6 章', R('$("#w-bank-sel").value') === 'bm2');
+
+  // --- 再按题型 ---
+  R('WF.bank = ""; WF.type = "judge"; saveWF(); renderWrong();');
+  eq('题型筛选只留判断题', R('wWrongQs')().map(q => q.id), ['m4']);
+  eq('题型+分类的复习题', R('wRevQs')().map(q => q.id), ['m2']);
+  eq('题型筛选后到期为 0（m4 是将来到期）', R('$("#w-due").textContent'), 0);
+  ok('到期空时提示换分类', /这个范围里今天没有到期的错题/.test(R('$("#w-due-list").innerHTML')));
+
+  // --- 「未分类」这个哨兵 ---
+  R('WF.cat = "__none__"; WF.type = ""; saveWF(); renderWrong();');
+  eq('未分类筛出散题', R('wWrongQs')().map(q => q.id), ['n1']);
+
+  // --- 筛空时的空态与打印 ---
+  R('WF.cat = "教育学"; WF.type = "essay"; renderWrong();');
+  ok('筛空时给出换分类的提示', /这个范围里还没有错题/.test(R('$("#w-list").innerHTML')));
+  R('WF.cat = "单片机技术·冲刺80"; WF.type = ""; renderWrong();');
+  eq('打印「全部错题」跟着筛选', R('printSheetQs')('wrong').map(q => q.id), ['m1', 'm3', 'm4']);
+  eq('打印「今日到期」= 到期错题 + 到期复习，都在筛选内',
+    R('printSheetQs')('due').map(q => q.id).sort(), ['m1', 'm2', 'm3']);
+  eq('打印「待复习」也跟着筛选', R('printSheetQs')('rev').map(q => q.id), ['m2']);
+
+  // --- 开练取的是筛选内的题 ---
+  R('startWrongPractice(false)');
+  eq('开始重练按筛选取题', R('P.list').map(q => q.id).sort(), ['m1', 'm3']);
+  R('startRevPractice()');
+  eq('开始复习按筛选取题', R('P.list').map(q => q.id), ['m2']);
+
+  // --- 清除筛选 ---
+  R('wfReset()');
+  eq('清除筛选后回到全部', R('wWrongQs')().length, 5);
+  eq('清除后小槽也空了', R('JSON.parse(localStorage.getItem("shuati_duck_v1_wf")).cat'), '');
+
+  // --- 重开还记得上次的筛选（切视图/刷新都不丢） ---
+  const st2 = fixture();
+  st2['shuati_duck_v1_wf'] = JSON.stringify({ cat: '教育学' });
+  const R2 = boot({ storage: st2 });
+  R2('renderWrong()');
+  eq('重开后恢复上次筛选', R2('WF.cat'), '教育学');
+  eq('恢复后计数就是筛过的', R2('$("#w-all").textContent'), 1);
+
+  // --- 存档里的筛选值坏掉/失效时不能让人看到「空错题本」 ---
+  const st3 = fixture();
+  st3['shuati_duck_v1_wf'] = JSON.stringify({ cat: '教育学', type: '不存在的题型' });
+  const R3 = boot({ storage: st3 });
+  eq('坏题型值被丢掉', R3('WF.type'), '');
+  const R4 = boot({ storage: fixture() });
+  R4('WF.cat = "已经删掉的课"; WF.bank = "gone"; renderWrong()');
+  eq('失效的分类自动作废', R4('WF.cat'), '');
+  eq('失效的题库自动作废', R4('WF.bank'), '');
+  eq('作废后仍显示全部错题', R4('$("#w-all").textContent'), 5);
+}
+
 /* ==================== 1s. 复习排程：考前计划与多端合并 ==================== */
 group('复习排程进考前计划与同步合并');
 {

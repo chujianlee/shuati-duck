@@ -357,6 +357,13 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
 .kbd-hint{font-size:11.5px;white-space:nowrap}
 @media (max-width:760px){.kbd-hint{display:none}}
 .cat-chip:hover{border-color:var(--brand-2);color:var(--brand)}
+/* ---------- 错题本筛选条（分类 / 题库 / 题型 三级） ---------- */
+.wfl{display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap;margin-top:10px}
+.wfl-lb{flex:none;font-size:11.5px;color:var(--muted);letter-spacing:.5px;line-height:24px;width:30px}
+.wfl .chip{font-size:12px;line-height:1.5}
+.wfl select{font-size:13px;padding:5px 8px;max-width:380px;flex:0 1 auto}
+#w-flt-now{font-size:12px;line-height:1.7}
+#w-flt-foot .btn{touch-action:manipulation}
 .preview-box{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-sm);
   padding:12px 14px;max-height:220px;overflow:auto;font-size:12.5px;white-space:pre-wrap;line-height:1.65}
 
@@ -806,6 +813,18 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
     <!-- ============ 错题本 ============ -->
     <section class="view" id="view-wrong">
       <div class="page-head"><h2>错题本</h2><p>错题和做对的题，都按艾宾浩斯遗忘曲线自动安排重练 · 间隔 1/2/4/7/15/30 天</p></div>
+      <div class="card" id="w-flt">
+        <div class="row">
+          <h3 style="margin:0">🗂 先圈范围 <span class="chip b" id="w-flt-n">0</span></h3>
+          <div class="grow"></div>
+          <span class="muted desk-only" style="font-size:12px">圈完再点下面「开始重练 / 打印」，就只练这一块</span>
+        </div>
+        <div id="w-flt-now" class="muted" style="margin-top:2px"></div>
+        <div class="wfl" id="w-cat-bar"></div>
+        <div class="wfl" id="w-bank-bar"></div>
+        <div class="wfl" id="w-type-bar"></div>
+        <div class="row" id="w-flt-foot" style="margin-top:12px;gap:8px;flex-wrap:wrap"></div>
+      </div>
       <div class="row" style="margin:-4px 0 12px;flex-wrap:wrap;gap:8px">
         <button class="btn sm" id="btn-print-sheet">🖨 打印复习单 / 存 PDF</button>
         <span class="muted desk-only" style="font-size:12px">把到期的题印成 A4 —— 不想盯屏幕时拿纸质刷，答案可印在文末</span>
@@ -1147,9 +1166,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.5';
-const APP_VER_DATE = '11-16';
+const APP_VER = '18.6';
+const APP_VER_DATE = '12-13';
 const APP_VER_LOG = [
+  { v: '18.6', d: '12-13', t: '错题本可按「分类 / 题库 / 题型」圈范围：只练某一门课、某一章，重练和打印都跟着筛' },
   { v: '18.5', d: '11-16', t: '每日存档：每天自动往「下载」文件夹存一份完整备份（不用授权），并把「自动备份到文件」做成常驻提示' },
   { v: '18.4', d: '11-16', t: '本机第二副本：清掉浏览器数据也能一键把题捞回来 + 申请持久化存储' },
   { v: '18.3', d: '11-11', t: '错题本可一键打印 A4 复习单 / 存 PDF（答案能印文末）；新设备首开的提示墙收成一行' },
@@ -5885,21 +5905,191 @@ function dueQs() { const t = today(); return wrongQs().filter(q => q.wrong.nextA
 function revQs() { return allQ().filter(q => q.rev); }
 function dueRevQs() { const t = today(); return revQs().filter(q => q.rev.nextAt <= t); }
 
+/* ---------- 错题本筛选：分类（科目）→ 题库（章节）→ 题型 ----------
+   为什么需要：题目身上不带「分类」字段，分类是题库的属性（bank.cat）。
+   所有课的错题都堆在同一个错题本里，期末前「今天只想刷单片机第 6 章」时挑不出来，
+   知识点会串味。这里补上三级筛选，让错题本可以按科目/章节/题型圈地，只练那一块。
+   筛选存在独立小槽，不进主存档：它只是「这台设备上我想看哪一块」的观看偏好，
+   不该跟着备份/同步跑到别的设备上去。 */
+const LS_WF = 'shuati_duck_v1_wf';
+const WF_NOCAT = '__none__';   // 「未分类」的哨兵值（'' 已经表示「全部分类」，不能复用）
+let WF = { cat: '', bank: '', type: '' };
+function loadWF() {
+  try {
+    const d = JSON.parse(storage.getItem(LS_WF) || 'null');
+    if (d && typeof d === 'object' && !Array.isArray(d)) {
+      WF = { cat: String(d.cat || ''), bank: String(d.bank || ''), type: String(d.type || '') };
+      if (WF.type && !TYPES[WF.type]) WF.type = '';
+    }
+  } catch (e) {}
+}
+function saveWF() {
+  try { storage.setItem(LS_WF, JSON.stringify(WF)); } catch (e) {}
+}
+loadWF();   // 开机就把上次的筛选读回来（切出去再进来不会丢）
+function wfOn() { return !!(WF.cat || WF.bank || WF.type); }
+function wfCatOf(b) { return (b && b.cat) ? b.cat : WF_NOCAT; }
+// 某题库里「错题 + 待复习」的题数（筛选条上的数字用它，比总数更贴题）
+function wfCntOfBank(b) {
+  return (b && b.questions ? b.questions : []).filter(q => q.wrong || q.rev).length;
+}
+function wfCntOfCat(cat) {
+  return S.banks.filter(b => wfCatOf(b) === cat)
+    .reduce((a, b) => a + wfCntOfBank(b), 0);
+}
+// 按当前筛选圈出来的题池；三种条件都没设时直接返回全部（省一次扫描）
+function wScopeQs() {
+  if (!wfOn()) return allQ();
+  const out = [];
+  S.banks.forEach(b => {
+    if (WF.cat && wfCatOf(b) !== WF.cat) return;
+    if (WF.bank && b.id !== WF.bank) return;
+    b.questions.forEach(q => { if (!WF.type || q.type === WF.type) out.push(q); });
+  });
+  return out;
+}
+// 筛过的四个取数函数：错题本的计数、清单、重练名单、打印全部走这一套
+function wWrongQs() { return wScopeQs().filter(q => q.wrong); }
+function wDueQs() { const t = today(); return wWrongQs().filter(q => q.wrong.nextAt <= t); }
+function wRevQs() { return wScopeQs().filter(q => q.rev); }
+function wDueRevQs() { const t = today(); return wRevQs().filter(q => q.rev.nextAt <= t); }
+// 给人看的一句「现在在看什么」
+function wfLabel() {
+  const parts = [];
+  parts.push(WF.cat ? (WF.cat === WF_NOCAT ? '📂 未分类' : '📁 ' + WF.cat) : '全部分类');
+  if (WF.bank) {
+    const b = S.banks.find(x => x.id === WF.bank);
+    if (b) parts.push(b.name);
+  }
+  parts.push(WF.type ? TYPES[WF.type] : '全部题型');
+  return parts.join(' · ');
+}
+function wfReset() {
+  WF = { cat: '', bank: '', type: '' };
+  saveWF();
+  renderWrong();
+}
+// 筛选条：分类 chips + 题库下拉 + 题型 chips + 底部两个动作
+function renderWF() {
+  // 题库/分类被删掉或改名后，存档里的旧筛选值会指向不存在的东西 —— 直接作废，
+  // 否则用户会看到「空错题本」却不知道为什么（还以为题丢了）。
+  if (WF.bank && !S.banks.some(b => b.id === WF.bank)) WF.bank = '';
+  if (WF.cat && WF.cat !== WF_NOCAT && !S.banks.some(b => wfCatOf(b) === WF.cat)) WF.cat = '';
+  // ---- 分类 ----
+  const catMap = new Map();
+  S.banks.forEach(b => {
+    const k = wfCatOf(b);
+    if (!catMap.has(k)) catMap.set(k, { key: k, name: b.cat || '未分类', n: 0, banks: 0 });
+    const r = catMap.get(k);
+    r.banks++; r.n += wfCntOfBank(b);
+  });
+  // 没有错题的分类不占地方（正在选中的那个除外，否则选完会「消失」）
+  const cats = Array.from(catMap.values()).filter(c => c.n > 0 || c.key === WF.cat);
+  const totW = Array.from(catMap.values()).reduce((a, c) => a + c.n, 0);
+  const catBox = $('#w-cat-bar');
+  if (catBox) {
+    catBox.innerHTML = '<span class="wfl-lb">分类</span>' +
+      '<span class="chip cat-chip' + (WF.cat ? '' : ' b') + '" data-wcat="">全部（' + totW + '）</span>' +
+      cats.map(c => '<span class="chip cat-chip' + (WF.cat === c.key ? ' b' : '') +
+        '" data-wcat="' + esc(c.key) + '" title="' + esc(c.name) + ' · ' + c.banks + ' 个题库">' +
+        (c.key === WF_NOCAT ? '📂 未分类' : '📁 ' + esc(c.name)) + '（' + c.n + '）</span>').join('');
+    $$('#w-cat-bar [data-wcat]').forEach(el => el.onclick = () => {
+      const v = el.dataset.wcat || '';
+      WF.cat = (WF.cat && WF.cat === v) ? '' : v;   // 再点一次同一个 = 取消
+      WF.bank = '';                                  // 换了分类，题库那层必须一并清掉
+      saveWF(); renderWrong();
+    });
+  }
+  // ---- 题库（章节）----
+  const banks = S.banks.filter(b => !WF.cat || wfCatOf(b) === WF.cat);
+  const bankBox = $('#w-bank-bar');
+  if (bankBox) {
+    if (banks.length > 1) {
+      bankBox.style.display = '';
+      const sum = banks.reduce((a, b) => a + wfCntOfBank(b), 0);
+      bankBox.innerHTML = '<span class="wfl-lb">题库</span><select id="w-bank-sel">' +
+        '<option value="">全部题库（' + sum + '）</option>' +
+        banks.map(b => '<option value="' + esc(b.id) + '">' +
+          (WF.cat ? '' : (b.cat || '未分类') + ' / ') + esc(b.name) + '（' + wfCntOfBank(b) + '）</option>').join('') +
+        '</select>';
+      const sel = $('#w-bank-sel');
+      if (sel) {
+        sel.value = WF.bank || '';
+        sel.onchange = () => { WF.bank = sel.value || ''; saveWF(); renderWrong(); };
+      }
+    } else {
+      bankBox.style.display = 'none';
+      bankBox.innerHTML = '';
+      if (WF.bank) WF.bank = '';    // 这个分类只剩一个库时，二级筛选没意义
+    }
+  }
+  // ---- 题型 ----
+  const typeBox = $('#w-type-bar');
+  if (typeBox) {
+    typeBox.innerHTML = '<span class="wfl-lb">题型</span>' +
+      '<span class="chip cat-chip' + (WF.type ? '' : ' b') + '" data-wtype="">全部</span>' +
+      Object.keys(TYPES).map(k => '<span class="chip cat-chip' + (WF.type === k ? ' b' : '') +
+        '" data-wtype="' + k + '">' + TYPES[k] + '</span>').join('');
+    $$('#w-type-bar [data-wtype]').forEach(el => el.onclick = () => {
+      const v = el.dataset.wtype || '';
+      WF.type = (WF.type && WF.type === v) ? '' : v;
+      saveWF(); renderWrong();
+    });
+  }
+  // ---- 顶部计数 + 当前范围一句话 ----
+  const nW = wWrongQs().length, nR = wRevQs().length;
+  const nEl = $('#w-flt-n'); if (nEl) nEl.textContent = nW + nR;
+  const nowEl = $('#w-flt-now');
+  if (nowEl) {
+    nowEl.innerHTML = wfOn()
+      ? '当前只看：<b>' + esc(wfLabel()) + '</b> —— 错题 ' + nW + ' 道、待复习 ' + nR + ' 道'
+      : '没设条件 = 全部题库 · 全部题型（想专项刷某门课，上面点一下分类就行）';
+  }
+  // ---- 底部动作 ----
+  const foot = $('#w-flt-foot');
+  if (foot) {
+    foot.innerHTML =
+      (wfOn() ? '<button class="btn sm" id="w-flt-reset">✕ 清除筛选</button>' : '') +
+      (nW ? '<button class="btn sm" id="w-flt-master">✅ 把这 ' + nW + ' 道错题标记已掌握</button>' : '');
+    const r = $('#w-flt-reset'); if (r) r.onclick = wfReset;
+    const m = $('#w-flt-master'); if (m) m.onclick = () => {
+      const qs = wWrongQs();
+      if (!qs.length) return toast('当前范围里没有错题');
+      modal('标记已掌握', '<p>把当前范围（' + esc(wfLabel()) + '）的 <b>' + qs.length +
+        '</b> 道错题移出错题本。</p><p class="muted" style="font-size:12.5px">题目本身还留在题库里，只是不再排复习。</p>',
+        () => { qs.forEach(q => (q.wrong = null)); save(); renderWrong(); toast('已移出 ' + qs.length + ' 道'); }, '确认');
+    };
+  }
+}
+
 function renderWrong() {
-  const due = dueQs(), all = wrongQs(), dueRev = dueRevQs();
-  $('#w-rev').textContent = dueRev.length;
-  $('#w-due').textContent = due.length;
-  $('#w-all').textContent = all.length;
-  $('#w-rev-list').innerHTML = dueRev.length
+  renderWF();
+  const due = wDueQs(), all = wWrongQs(), dueRev = wDueRevQs();
+  const on = wfOn();
+  const setTxt = (id, v) => { const el = $('#' + id); if (el) el.textContent = v; };
+  setTxt('w-rev', dueRev.length);
+  setTxt('w-due', due.length);
+  setTxt('w-all', all.length);
+  const tail = on ? '<div style="font-size:12px;margin-top:6px">当前筛选：' + esc(wfLabel()) + ' —— 想换范围点上面的「清除筛选」</div>' : '';
+  const boxRev = $('#w-rev-list');
+  if (boxRev) boxRev.innerHTML = dueRev.length
     ? dueRev.slice(0, 20).map((q, i) => qItemHTML(q, i, false, true)).join('')
-    : '<div class="empty" style="padding:26px"><div class="big">✨</div><div>今天没有到期要复习的题</div>' +
-      '<div style="font-size:12px;margin-top:6px">刷过的题答对后会自动排进来，明天开始就有</div></div>';
-  $('#w-due-list').innerHTML = due.length
+    : '<div class="empty" style="padding:26px"><div class="big">✨</div><div>' +
+      (on ? '这个范围里今天没有要复习的题' : '今天没有到期要复习的题') + '</div>' +
+      '<div style="font-size:12px;margin-top:6px">' +
+      (on ? '换个分类看看，或点「清除筛选」看全部' : '刷过的题答对后会自动排进来，明天开始就有') + '</div></div>' + tail;
+  const boxDue = $('#w-due-list');
+  if (boxDue) boxDue.innerHTML = due.length
     ? due.slice(0, 20).map((q, i) => qItemHTML(q, i, false, true)).join('')
-    : '<div class="empty" style="padding:26px"><div class="big">✨</div><div>今天没有到期要复习的错题</div></div>';
-  $('#w-list').innerHTML = all.length
+    : '<div class="empty" style="padding:26px"><div class="big">✨</div><div>' +
+      (on ? '这个范围里今天没有到期的错题' : '今天没有到期要复习的错题') + '</div>' +
+      (on ? '<div style="font-size:12px;margin-top:6px">换个分类，或看下面的「全部错题」</div>' : '') + '</div>' + tail;
+  const boxAll = $('#w-list');
+  if (boxAll) boxAll.innerHTML = all.length
     ? all.map((q, i) => qItemHTML(q, i, false, true)).join('')
-    : '<div class="empty"><div class="big">🎯</div><div>错题本是空的，说明你很稳</div></div>';
+    : '<div class="empty"><div class="big">🎯</div><div>' +
+      (on ? '这个范围里还没有错题' : '错题本是空的，说明你很稳') + '</div>' +
+      (on ? '<div style="font-size:12px;margin-top:6px">换个分类试试，或点「清除筛选」</div>' : '') + '</div>' + tail;
   bindQList($('#w-rev-list'), false);
   bindQList($('#w-due-list'), false);
   bindQList($('#w-list'), false);
@@ -5907,10 +6097,11 @@ function renderWrong() {
 }
 // 错题重练名单：all=true 取全部错题；否则先取「今日到期」，
 // 到期为空时回落到全部错题，避免「今天没到期」就完全没题可练。
+// 两者都在当前筛选范围内（圈了单片机就只练单片机）。
 function buildWrongList(all) {
-  if (all) return wrongQs();
-  const due = dueQs();
-  return due.length ? due : wrongQs();
+  if (all) return wWrongQs();
+  const due = wDueQs();
+  return due.length ? due : wWrongQs();
 }
 
 /* ==================== 打印复习单（A4 / 存 PDF） ====================
@@ -5918,12 +6109,13 @@ function buildWrongList(all) {
    好处是手机上也能用（安卓 Chrome / iOS 共享菜单都支持），而且不吃体积。
    屏幕上看不见（#print-root 平时 display:none），打印时把应用界面整体藏掉。 */
 // 打印范围：due 今日到期（错题 + 该复习的题）/ wrong 全部错题 / rev 全部待复习
+// 三个范围都尊重错题本上的筛选：圈了「单片机第 6 章」就只印这一章，纸质和屏幕对得上
 function printSheetQs(scope) {
-  if (scope === 'wrong') return wrongQs();
-  if (scope === 'rev') return revQs();
+  if (scope === 'wrong') return wWrongQs();
+  if (scope === 'rev') return wRevQs();
   const out = [], seen = {};
   // rev 与 wrong 本身互斥，正常不会重复；历史数据里万一两边都有，按 id 去一次重
-  dueQs().concat(dueRevQs()).forEach(q => { if (!seen[q.id]) { seen[q.id] = 1; out.push(q); } });
+  wDueQs().concat(wDueRevQs()).forEach(q => { if (!seen[q.id]) { seen[q.id] = 1; out.push(q); } });
   return out;
 }
 const PRINT_TAG = { single: '单选', multiple: '多选', judge: '判断', blank: '填空', essay: '简答' };
@@ -6005,10 +6197,12 @@ function doPrintSheet() {
   return true;
 }
 function openPrintSheet() {
-  const nDue = printSheetQs('due').length, nWrong = wrongQs().length, nRev = revQs().length;
+  const nDue = printSheetQs('due').length, nWrong = printSheetQs('wrong').length, nRev = printSheetQs('rev').length;
   modal('🖨 打印复习单',
     '<p class="muted" style="font-size:12.5px;margin:0 0 12px">生成后会弹浏览器的打印窗口 —— '
     + '在「目标打印机」里选 <b>另存为 PDF</b> 就是 PDF 文件；手机上用系统分享里的「打印」也能存。</p>'
+    + (wfOn() ? '<p class="muted" style="font-size:12.5px;margin:0 0 12px">当前筛选：<b>' + esc(wfLabel()) +
+        '</b> —— 下面三个范围都只含这一块；要印全部就先在错题本点「清除筛选」。</p>' : '')
     + '<label class="fld">范围</label>'
     + '<select id="ps-scope"><option value="due">今日到期的题（' + nDue + ' 题）</option>'
     + '<option value="wrong">全部错题（' + nWrong + ' 题）</option>'
@@ -6029,7 +6223,7 @@ try {
 
 function startWrongPractice(all) {
   const qs = shuffle(buildWrongList(all));
-  if (!qs.length) return toast('错题本是空的，先去刷点题');
+  if (!qs.length) return toast(wfOn() ? '「' + wfLabel() + '」里还没有错题 —— 换个分类，或点「清除筛选」' : '错题本是空的，先去刷点题', 'long');
   go('practice'); // 会重置到设置页并隐藏 p-run / p-done
   P = { list: qs, idx: 0, ok: 0, no: 0, answered: false, review: true, picked: null, selfDone: false, results: {} };
   $('#p-setup').style.display = 'none';
@@ -6042,8 +6236,8 @@ $('#btn-review').onclick = () => startWrongPractice(false);
 $('#btn-review-all').onclick = () => startWrongPractice(true);
 // 今日复习（做对的题）：只取今天到期的；答对继续升档，答错回错题本主线
 function startRevPractice() {
-  const qs = shuffle(dueRevQs());
-  if (!qs.length) return toast('今天没有到期要复习的题');
+  const qs = shuffle(wDueRevQs());
+  if (!qs.length) return toast(wfOn() ? '「' + wfLabel() + '」今天没有到期要复习的题' : '今天没有到期要复习的题');
   go('practice');
   P = { list: qs, idx: 0, ok: 0, no: 0, done: 0, answered: false, review: true, picked: null, selfDone: false, results: {} };
   $('#p-setup').style.display = 'none';
@@ -6055,7 +6249,10 @@ function startRevPractice() {
 }
 $('#btn-rev').onclick = () => startRevPractice();
 $('#btn-clear-wrong').onclick = () => modal('清空错题本',
-  '<p>会清除所有错题的复习计划（题目本身保留在题库里）。</p>', () => {
+  '<p>会清除<b>全部</b>错题的复习计划（题目本身保留在题库里）。</p>'
+  + (wfOn() ? '<p class="muted" style="font-size:12.5px">这一下清的是所有分类，不受上方筛选影响 —— '
+    + '只想清「' + esc(wfLabel()) + '」，用筛选条里的「✅ 把这 N 道错题标记已掌握」。</p>' : ''),
+  () => {
     allQ().forEach(q => (q.wrong = null)); save(); renderWrong(); toast('已清空');
   }, '确认清空');
 function updateDue() {
