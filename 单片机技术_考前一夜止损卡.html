@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>单片机技术 · 考前一夜止损卡</title>
+<!--
+  止损版一页卡（learning-diagnosis · ≤6 小时档）
+  只做三件事：A 记岔抄表 / B 推不出三连 / C 没还原指代，考前不建知识体系。
+  所有数值均从 单片机技术_冲刺80分_308题.json 的答案与公式核算，未凭记忆书写。
+-->
+<style>
+  :root{
+    --ink:#161a2b; --ink2:#3c4360; --ink3:#6b7391; --line:#e6e8f2;
+    --c1:#6366f1; --c2:#8b5cf6;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    font-family:"Noto Sans SC","Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    color:var(--ink); -webkit-font-smoothing:antialiased;
+    background:
+      radial-gradient(1200px 600px at 8% -10%, #eef0ff 0%, rgba(238,240,255,0) 60%),
+      radial-gradient(900px 500px at 100% 0%, #e8fbf7 0%, rgba(232,251,247,0) 55%),
+      #f6f7fb;
+    padding:26px 18px 44px;
+  }
+  .wrap{max-width:1080px;margin:0 auto;}
+  header{
+    position:relative;overflow:hidden;border-radius:20px;padding:22px 26px 20px;color:#fff;
+    background:linear-gradient(120deg,#4f46e5 0%,#7c3aed 46%,#0ea5e9 100%);
+    box-shadow:0 18px 40px -18px rgba(79,70,229,.55);
+  }
+  .kicker{font-size:11.5px;letter-spacing:.2em;opacity:.85;text-transform:uppercase;}
+  h1{font-size:26px;line-height:1.25;margin:7px 0 6px;font-weight:800;}
+  .sub{font-size:12.5px;opacity:.94;line-height:1.72;}
+  section{margin-top:18px;}
+  .sec-head{display:flex;align-items:center;gap:9px;margin:0 0 9px 3px;}
+  .num{min-width:24px;height:24px;padding:0 6px;border-radius:8px;display:grid;place-items:center;
+    font-size:11.5px;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--c1),var(--c2));}
+  .sec-head h2{font-size:15.5px;font-weight:800;}
+  .sec-head .hint{font-size:11.5px;color:var(--ink3);margin-left:auto;}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:15px 17px;
+    box-shadow:0 10px 26px -22px rgba(22,26,43,.35);}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:13px;}
+  table{width:100%;border-collapse:separate;border-spacing:0;font-size:12px;}
+  thead th{text-align:left;font-weight:800;color:#fff;padding:8px 10px;font-size:11.5px;
+    background:linear-gradient(120deg,#4f46e5,#7c3aed);}
+  thead th:first-child{border-radius:9px 0 0 0;} thead th:last-child{border-radius:0 9px 0 0;}
+  tbody td{padding:8px 10px;border-bottom:1px solid var(--line);color:var(--ink2);
+    vertical-align:top;line-height:1.62;}
+  tbody tr:nth-child(even) td{background:#fafbff;}
+  tbody tr:last-child td{border-bottom:none;}
+  td b{color:var(--ink);}
+  .k{font-weight:800;color:#4f46e5;white-space:nowrap;}
+  .em{font-family:ui-monospace,"Consolas","Courier New",monospace;font-weight:700;color:#161a2b;letter-spacing:.02em;}
+  .note{border-radius:13px;padding:11px 13px;font-size:12.2px;line-height:1.72;color:var(--ink2);
+    background:linear-gradient(120deg,#f5f3ff,#effcff);border:1px solid #e4e1fb;}
+  .note b{color:#4f46e5;}
+  .warn{background:linear-gradient(120deg,#fff7ed,#fff1f2);border-color:#fde2d0;}
+  .warn b{color:#c2410c;}
+  .ok{background:linear-gradient(120deg,#effcf6,#f0fdfa);border-color:#cdeee0;}
+  .ok b{color:#0f9f6e;}
+  .pill{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;
+    background:#eef0ff;color:#4f46e5;white-space:nowrap;}
+  .pill.g{background:#e9fbf3;color:#0f9f6e;}
+  .pill.r{background:#ffeef1;color:#c8243f;}
+  /* 三连：正算 / 反算 / 换参数 */
+  .tri{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:9px;background:#fff;}
+  .tri:last-child{margin-bottom:0;}
+  .tri-h{padding:8px 11px;font-size:12.5px;font-weight:800;color:#fff;
+    background:linear-gradient(120deg,#6d5ef0,#8b5cf6);display:flex;gap:8px;align-items:center;}
+  .tri-h .f{font-weight:600;font-size:11px;opacity:.9;font-family:ui-monospace,monospace;}
+  .tri-r{display:grid;grid-template-columns:60px 1fr;border-top:1px solid var(--line);}
+  .tri-lb{padding:8px 8px;font-size:11px;font-weight:800;color:#4f46e5;background:#f7f6ff;
+    display:grid;place-items:center;text-align:center;line-height:1.3;}
+  .tri-v{padding:8px 11px;font-size:12.2px;color:var(--ink2);line-height:1.66;}
+  .tri-v .ans{color:#0f9f6e;font-weight:800;}
+  .checklist{list-style:none;display:grid;gap:6px;font-size:12.2px;color:var(--ink2);}
+  .checklist li{position:relative;padding-left:22px;line-height:1.6;}
+  .checklist li:before{content:"";position:absolute;left:0;top:3px;width:13px;height:13px;
+    border-radius:4px;border:1.5px solid #c7cbdd;background:#fff;}
+  .tl{display:grid;gap:6px;}
+  .tlrow{display:grid;grid-template-columns:92px 1fr;gap:10px;padding:8px 10px;border-radius:10px;
+    background:#fafbff;border:1px solid var(--line);}
+  .tlrow .t{font-size:11.5px;font-weight:800;color:#4f46e5;}
+  .tlrow .w{font-size:12.2px;color:var(--ink2);line-height:1.62;}
+  .blank{display:grid;gap:9px;margin-top:4px;}
+  .blank i{display:block;border-bottom:1px dashed #c7cbdd;height:19px;}
+  footer{margin-top:20px;font-size:11.3px;color:var(--ink3);line-height:1.8;
+    border-top:1px dashed #d9dcea;padding-top:11px;}
+  footer b{color:var(--ink2);}
+  @media screen and (max-width:820px){
+    .grid2,.grid3{grid-template-columns:1fr;}
+    h1{font-size:21px;}
+    .tri-r{grid-template-columns:56px 1fr;}
+    table{font-size:11.5px;}
+  }
+  @media print{
+    @page{size:A4;margin:9mm;}
+    body{background:#fff;padding:0;}
+    .wrap{max-width:none;}
+    header{box-shadow:none;border-radius:0;padding:12px 14px;}
+    h1{font-size:17px;}
+    .kicker{font-size:9px;} .sub{font-size:9px;}
+    section{margin-top:8px;}
+    .sec-head{margin-bottom:6px;} .sec-head h2{font-size:12px;} .sec-head .hint{font-size:8.5px;}
+    .num{min-width:17px;height:17px;font-size:9px;border-radius:5px;}
+    .card,section{box-shadow:none;break-inside:auto;}
+    .note,.tlrow,.tri,.tri-r,tr{box-shadow:none;break-inside:avoid;}
+    .sec-head{break-after:avoid;}
+    .card{padding:7px 9px;border-radius:10px;}
+    table{font-size:8.2px;} tbody td,thead th{padding:3px 5px;line-height:1.5;}
+    .note,.checklist,.tlrow .w{font-size:8.2px;line-height:1.55;}
+    .tri-v{font-size:8.2px;padding:4px 7px;} .tri-h{font-size:8.6px;padding:4px 8px;}
+    .tri-lb{font-size:7.6px;padding:3px 4px;}
+    .tri-r{grid-template-columns:44px 1fr;}
+    footer{font-size:7.8px;margin-top:10px;padding-top:7px;}
+    .grid3{gap:5px;} .grid2{gap:7px;}
+    .blank i{height:15px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="kicker">止损版 · 距开考不足 12 小时 · 不建体系，只保分</div>
+    <h1>单片机技术 · 考前一夜止损卡</h1>
+    <div class="sub">
+      这不是让你今晚学会单片机的一张纸，是让你<b>别把已经会的东西弄丢</b>的一张纸。<br>
+      三种病分开治：<b>A 记岔</b>只抄表、<b>B 推不出</b>只手算、<b>C 没还原</b>只说指代 —— 用同一套动作救两种病，等于两种都没救。
+    </div>
+  </header>
+
+  <section>
+    <div class="sec-head"><span class="num">1</span><h2>诊断：你的错题是哪一种</h2><span class="hint">先分型，再决定今晚做哪一块</span></div>
+    <div class="card">
+      <div class="grid3">
+        <div class="note warn"><b>A 记岔（最多）</b><br>数值、地址、段码记混，"眼熟但拿不准"。<br><b>不是理解问题</b>：抄表、扫读、听写。</div>
+        <div class="note"><b>B 推不出</b><br>公式会写，换个晶振就代不进去。<br>缺联结模型，只背结论必失败。</div>
+        <div class="note ok"><b>C 没还原</b><br>术语读得懂，说不出它指哪个引脚。<br>补法：一词配一句"它是什么"。</div>
+      </div>
+      <div class="note" style="margin-top:10px"><b>今晚的边界：</b>只做本页四块（抄表 → 三连 → 指代 → 验证）；<b>不开新知识点、不二刷整章、不追 100%</b>。考前只做确认，不做发现。</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="num">2</span><h2>A 类：抄下来，明早扫</h2><span class="hint">只抄不背；抄的过程就是记忆</span></div>
+    <div class="card">
+      <table>
+        <thead><tr><th style="width:15%">类别</th><th style="width:53%">内容</th><th style="width:32%">最容易记混的点</th></tr></thead>
+        <tbody>
+          <tr><td><b>时序 / 复位</b></td>
+            <td>1 机器周期 = <b>6</b> 状态周期 = <b>12</b> 振荡周期 = 12/fosc：12MHz → <span class="em">1μs</span>、6MHz → <span class="em">2μs</span>、8MHz → <span class="em">1.5μs</span><br>
+              复位后 PC = <span class="em">0000H</span>、P0~P3 锁存器 = <span class="em">FFH</span>（输出<b>高</b>）、RST 高电平 ≥ <b>2ms</b></td>
+            <td>是 12 不是 6；晶振越<b>大</b>机器周期越<b>小</b>；2<b>ms</b> 不是 2μs</td></tr>
+          <tr><td><b>定时器方式</b></td>
+            <td>方式 0 = <b>13</b> 位（8192）／方式 1 = <b>16</b> 位（65536）／方式 2 = <b>8</b> 位自动重装（256）／方式 3 = 两个 8 位</td>
+            <td>13 位只有方式 0；方式 2 中断里<b>不用</b>重装</td></tr>
+          <tr><td><b>初值公式</b></td>
+            <td>初值 = <span class="em">2ⁿ − 定时时间 ÷ 机器周期</span>；方式 0 用 8192、方式 1 用 65536、方式 2 用 256</td>
+            <td>换方式时 <b>2ⁿ 必须跟着换</b></td></tr>
+          <tr><td><b>高频初值</b><br><span class="pill">12MHz · 方式 1</span></td>
+            <td>50ms → <span class="em">3CB0H</span>（15536）／20ms → <span class="em">B1E0H</span>／10ms → <span class="em">D8F0H</span>／5ms → <span class="em">EC78H</span>／1ms → <span class="em">FC18H</span></td>
+            <td>TH = 商（÷256），TL = 余数，别装反</td></tr>
+          <tr><td><b>中断入口</b></td>
+            <td>INT0 <span class="em">0003H</span>／T0 <span class="em">000BH</span>／INT1 <span class="em">0013H</span>／T1 <span class="em">001BH</span>／串口 <span class="em">0023H</span>；中断号 0~4；<b>入口 = 号 × 8 + 0003H</b></td>
+            <td>T0 是 <b>000B</b> 不是 0003；串口 0023 不是 0020</td></tr>
+          <tr><td><b>IE / TCON 位</b></td>
+            <td>IE：<span class="em">EX0 ET0 EX1 ET1 ES EA</span>；TCON：IT0／IT1（<b>0 = 电平，1 = 下降沿</b>）、TR0／TR1 起动</td>
+            <td>IT1 = 0 是<b>电平</b>，方向别写反；EA 是总开关</td></tr>
+          <tr><td><b>段码</b></td>
+            <td>共阴 0~9：<span class="em">3F 06 5B 4F 66 6D 7D 07 7F 6F</span><br>
+              共阳 = <b>FF − 共阴</b>：<span class="em">C0 F9 A4 B0 99 92 82 F8 80 90</span>；消隐 共阴 <span class="em">00H</span>／共阳 <span class="em">FFH</span>（两者相加恒为 FFH）</td>
+            <td>共阳是<b>按位取反</b>，不是倒着写；只背 0、1，其余用减法推</td></tr>
+          <tr><td><b>显示 / 点阵</b></td>
+            <td>动态扫描每位 <b>≥ 1ms</b>、频率 <b>&gt; 50Hz</b>；静态 N 位要 <b>N×8</b> 根线，32 根最多带 <b>4</b> 位<br>
+              8×8 = <b>64</b> 只，扫一遍送 <b>8</b> 次列数据；16×16 整屏 n = <b>（字数 + 1）× 16</b></td>
+            <td>50Hz 是<b>下限</b>；点阵是<b>字数+1</b> 再乘 16</td></tr>
+          <tr><td><b>1602 LCD</b></td>
+            <td>初始化 <span class="em">0x38 → 0x0C → 0x06 → 0x01</span>；第一行首 <span class="em">0x80</span>、第二行首 <span class="em">0xC0</span>（= 0x80 + 0x40）；E 的<b>下降沿</b>执行</td>
+            <td>四条命令<b>顺序</b>别乱；0xC0 不是 0x40</td></tr>
+          <tr><td><b>存储 / 寻址</b></td>
+            <td>片内 RAM 256B：低 128 用户用（00~1F 寄存器组、<b>20~2FH 位寻址区</b>、30~7FH 用户 RAM），高 128 = <b>SFR</b>；寻址 64KB / 地址线 16 位；位地址 = 字节地址 × 8 + 位号</td>
+            <td>位寻址区只有 <b>16 字节 = 128 位</b>；哈佛 = 程序与数据各 64KB 独立编址</td></tr>
+          <tr><td><b>P3 第二功能</b></td>
+            <td>P3.2 = <span class="em">INT0</span>、P3.3 = <span class="em">INT1</span>、P3.4 = <span class="em">T0</span>、P3.5 = <span class="em">T1</span></td>
+            <td>2/3 是外部中断，4/5 是定时器计数输入</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="num">3</span><h2>B 类：三个簇，各做一遍三连</h2><span class="hint">草稿纸手算，算对才走；三连走完这簇作废</span></div>
+    <div class="card">
+      <div class="tri">
+        <div class="tri-h">簇 ① 晶振 → 机器周期 <span class="f">Tcy = 12 / fosc</span></div>
+        <div class="tri-r"><div class="tri-lb">正算</div><div class="tri-v">晶振 12MHz，机器周期是多少？ → 12 ÷ 12MHz = <span class="ans">1μs</span>（6MHz → 2μs）</div></div>
+        <div class="tri-r"><div class="tri-lb">反算</div><div class="tri-v">测得一个机器周期是 2μs，晶振该多少？ → f = 12 ÷ 2μs = <span class="ans">6MHz</span></div></div>
+        <div class="tri-r"><div class="tri-lb">换参数</div><div class="tri-v">晶振换成 8MHz？ → 12 ÷ 8 = <span class="ans">1.5μs</span>（换成 11.0592MHz ≈ 1.085μs，这个晶振是为串口波特率）</div></div>
+      </div>
+      <div class="tri">
+        <div class="tri-h">簇 ② 定时初值 <span class="f">X = 2ⁿ − t / Tcy</span></div>
+        <div class="tri-r"><div class="tri-lb">正算</div><div class="tri-v">12MHz、T0 方式 1、定时 10ms → 65536 − 10000 = 55536 = <span class="ans">D8F0H</span>（TH0 = D8H，TL0 = F0H）</div></div>
+        <div class="tri-r"><div class="tri-lb">反算</div><div class="tri-v">程序里装的是 TH0=3CH、TL0=B0H，能定时多久？ → 65536 − 15536 = <span class="ans">50000μs = 50ms</span></div></div>
+        <div class="tri-r"><div class="tri-lb">换参数</div><div class="tri-v">改成方式 2、定时 250μs → 256 − 250 = <span class="ans">6</span>（TH1 = TL1 = 6；方式 2 中断里<b>不用</b>重装，硬件自动装回）</div></div>
+      </div>
+      <div class="tri">
+        <div class="tri-h">簇 ③ 方波：定的是半个周期 <span class="f">T = 2t，f = 1/T</span></div>
+        <div class="tri-r"><div class="tri-lb">正算</div><div class="tri-v">要 500Hz 方波（12MHz、方式 1）→ 周期 2000μs，每次定时 1000μs，初值 65536 − 1000 = <span class="ans">FC18H</span></div></div>
+        <div class="tri-r"><div class="tri-lb">反算</div><div class="tri-v">初值装 FC18H，输出什么频率？ → 定时 1000μs → 周期 2ms → <span class="ans">500Hz</span></div></div>
+        <div class="tri-r"><div class="tri-lb">换参数</div><div class="tri-v">要 200Hz？ → 周期 5ms → 每次 2500μs → 初值 65536 − 2500 = <span class="ans">F63CH</span></div></div>
+      </div>
+      <div class="note warn" style="margin-top:10px"><b>三簇共同的规律句（必须能自己说出来）：</b>
+        晶振 f ↑ → 机器周期 ↓；定时时间 t ↑ → 初值 ↓（初值是"离溢出还差多少个数"）；
+        方波频率 f ↑ → 每次定时 ↓，而且定的是<b>半个周期</b>。答不出的不是记住结论，是这三句没建起来。</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="num">4</span><h2>C 类：术语指着哪个东西</h2><span class="hint">每个词说一句话，说得出来才算还原</span></div>
+    <div class="card">
+      <table>
+        <thead><tr><th style="width:22%">术语</th><th style="width:44%">它具体是哪个东西</th><th style="width:34%">一句话自检</th></tr></thead>
+        <tbody>
+          <tr><td><b>TMOD / TCON</b></td><td>两个 SFR：TMOD = 89H，TCON = 88H。TMOD <b>高 4 位管 T1、低 4 位管 T0</b></td><td>T0 的方式位在哪半字节？→ 低 4 位的 M1M0</td></tr>
+          <tr><td><b>位寻址区</b></td><td>RAM 里 20H~2FH 共 16 字节 = 128 位，位地址 00H~7FH</td><td>P1.0 的位地址？→ 90H（= 90H 字节 + 0 位）</td></tr>
+          <tr><td><b>消隐</b></td><td>换下一位之前把段码清掉：共阴送 00H、共阳送 FFH</td><td>不清会怎样？→ 上一位的字"鬼影"留在这一位上</td></tr>
+          <tr><td><b>段选 / 位选</b></td><td>段选 = 显示什么字（8 根段线 a~g、dp）；位选 = 点亮哪一位（公共端）</td><td>为什么"先段后位"？→ 段码先备好，位选一开就立刻显示正确字形</td></tr>
+          <tr><td><b>行码 / 列码</b></td><td>点阵里行 = 选通哪一行，列 = 这一行 8 个点的亮灭</td><td>8 行轮流一遍等于什么？→ 扫完一屏</td></tr>
+          <tr><td><b>RS / RW / E</b></td><td>1602 三根控制线：RS 选指令或数据、RW 选读或写、E 下降沿执行</td><td>什么时候真正执行？→ E 由高变低的那一下</td></tr>
+          <tr><td><b>静态 / 动态</b></td><td>静态 = 每位数码管独占一组口线带锁存；动态 = 各位共用段线、靠位选轮流</td><td>3 位静态要几根线？→ 24 根；动态只要 8 + 3</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="num">5</span><h2>验证：三个你没见过的对象</h2><span class="hint">答不出就回到第 3 节，别往下翻答案</span></div>
+    <div class="card">
+      <div class="grid2">
+        <div>
+          <ul class="checklist">
+            <li>晶振 8MHz，一个机器周期是多少 μs？</li>
+            <li>12MHz、T0 方式 1、定时 20ms，TH0 / TL0 各装什么？</li>
+            <li>12MHz、方式 1，要输出 200Hz 方波，每次定时多久、初值多少？</li>
+          </ul>
+        </div>
+        <div>
+          <div class="note ok"><b>过关标准</b><br>能算出<b>结果</b>；能说出<b>规律本身</b>（不是背的数字）；能讲出<b>换哪个参数会失效</b>（如方式 2 定时不能超过 256μs）。</div>
+          <div class="note warn" style="margin-top:9px"><b>答案（先自己算再看）</b><br>
+            ① 12 ÷ 8 = <b>1.5μs</b><br>
+            ② 65536 − 20000 = 45536 = <b>B1E0H</b>（TH0 = B1H，TL0 = E0H）<br>
+            ③ 周期 5ms → 每次 2.5ms → 65536 − 2500 = <b>F63CH</b></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="num">6</span><h2>简答 42 题：只背骨架，不背原文</h2><span class="hint">卷面只认关键词与顺序</span></div>
+    <div class="card">
+      <table>
+        <thead><tr><th style="width:24%">看到这类题</th><th style="width:76%">按这个顺序写（缺一环扣一环的分）</th></tr></thead>
+        <tbody>
+          <tr><td><b>定时器初始化</b></td><td>① 定方式：<span class="em">TMOD</span> 赋值 → ② 算并装 <span class="em">TH/TL</span> 初值 → ③ 开中断 <span class="em">EA=1、ETx=1</span> → ④ 启动 <span class="em">TRx=1</span> → ⑤ 写 <span class="em">interrupt n</span> 函数（方式 2 说明"不用重装"）</td></tr>
+          <tr><td><b>外部中断初始化</b></td><td>① <span class="em">IT0/IT1</span> 定触发（0 电平 / 1 下降沿）→ ② <span class="em">EX0/EX1</span> 允许 → ③ <span class="em">EA</span> 总开 → ④ 写中断函数头，末尾不写 RETI（编译器自动生成）</td></tr>
+          <tr><td><b>静态 vs 动态显示</b></td><td>① 接线：静态每位独占口线带锁存／动态各位共用段线靠位选 → ② 优点 → ③ 缺点 → ④ 适用：静态位数少、动态位数多</td></tr>
+          <tr><td><b>点阵显示原理</b></td><td>① 行列<b>同时</b>选中才亮 → ② 逐行选通、送这一行的列数据 → ③ 延时 → ④ 8 行轮流一遍成一屏 → ⑤ 靠<b>视觉暂留</b>，所以要扫描</td></tr>
+          <tr><td><b>1602 读写时序</b></td><td>① <span class="em">RS</span> 选指令(0)/数据(1) → ② <span class="em">RW</span> 选写(0)/读(1) → ③ 数据送 <span class="em">P0</span> → ④ <span class="em">E</span> 由高变低时执行 → ⑤ 写指令/写数据只差 RS</td></tr>
+          <tr><td><b>中断标志怎么清</b></td><td>① 定时器 <span class="em">TF</span>：硬件自动清 → ② 边沿触发 <span class="em">IE</span>：硬件自动清 → ③ 电平触发：软件清不掉，必须撤除低电平 → ④ 串口 <span class="em">TI/RI</span>：<b>软件</b>清</td></tr>
+          <tr><td><b>分析题改程序</b></td><td>① 改方式 → 改 <span class="em">TMOD</span> 的 M1M0（<span class="em">2ⁿ 跟着换</span>，方式 1→2 要删重装语句）→ ② 改频率 → 只改 <span class="em">TH/TL</span> → ③ 改引脚 → 只改输出口 → ④ 改计数 → <span class="em">C/T</span> 置 1</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="num">7</span><h2>今晚到明早的动作表</h2><span class="hint">做完就停，不要加戏</span></div>
+    <div class="card">
+      <div class="tl">
+        <div class="tlrow"><div class="t">现在 · 20min</div><div class="w">抄第 2 节那张表（<b>只抄不背</b>），抄完合上纸听写 5 个：12MHz 机器周期、50ms 初值、T0 入口址、共阴"0"段码、位寻址区范围。</div></div>
+        <div class="tlrow"><div class="t">睡前 · 40min</div><div class="w">第 3 节三簇各走一遍正算／反算／换参数，<b>草稿纸手算</b>，不许在脑子里过；全对就停。</div></div>
+        <div class="tlrow"><div class="t">明早 · 20min</div><div class="w">只扫第 2 节 + 做第 5 节三题，<b>不开新知识点</b>。进考场前 5 分钟只看下面的 × 清单。</div></div>
+      </div>
+      <div style="margin-top:11px">
+        <div style="font-size:12px;font-weight:800;color:#c2410c;margin-bottom:6px">我的 × 清单（今晚真错的才写，会了的不写）</div>
+        <div class="blank"><i></i><i></i><i></i></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <b>来源：</b>数值全部取自 <b>单片机技术_冲刺80分_308题.json</b> 的答案与解析并按公式核算（Tcy = 12/fosc、初值 = 2ⁿ − t/Tcy、共阳 = FF − 共阴、入口 = 号 × 8 + 0003H），未凭记忆填写。<br>
+    <b>诊断依据：</b>learning-diagnosis 题库体检（客观题 69% / 272 条解析缺关系词 / 7 个参数变体簇）→ ≤6 小时止损档：A/B/C 分型 + 一簇三连 + 硬记表，考前不建完整体系。
+  </footer>
+
+</div>
+</body>
+</html>
