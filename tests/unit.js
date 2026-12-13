@@ -2,7 +2,7 @@
  * 刷题鸭 · 单元测试
  * 运行：node tests/unit.js
  */
-const { boot, group, ok, eq, report, LS_KEY } = require('./harness');
+const { boot, group, ok, eq, report, LS_KEY, ROOT } = require('./harness');
 
 /* ---------- 测试用工具 ---------- */
 
@@ -2155,7 +2155,7 @@ group('全题库遗忘曲线（做对的题也排复习）');
   eq('错题角标不变', R3('$("#w-due").textContent'), 1);
   ok('复习清单列出到期题', /今天到期/.test(R3('$("#w-rev-list").innerHTML')));
   eq('侧边栏合并计数（错题+复习）', R3('$("#due-num").textContent'), 2);
-  eq('合并计数的提示文案', R3('$("#due-tip").textContent'), '点错题本开始复习');
+  eq('合并计数的提示文案', R3('$("#due-tip").textContent'), '点这里直接开始');
 
   // --- startRevPractice ---
   const R4 = boot({ storage: storage });
@@ -2294,6 +2294,196 @@ group('错题本筛选（分类 / 题库 / 题型）');
   eq('失效的分类自动作废', R4('WF.cat'), '');
   eq('失效的题库自动作废', R4('WF.bank'), '');
   eq('作废后仍显示全部错题', R4('$("#w-all").textContent'), 5);
+}
+
+/* ==================== 1r. 便携性：题库一览 / 错题分组 / 一键复习今天（v18.7） ==================== */
+group('便携性：题库一览、错题分组、一键复习今天');
+{
+  const PAST = '2000-01-01', FUTURE = '2999-12-31';
+  const mkQ = (id, type, kind, at) => ({
+    id, type, stem: '题-' + id,
+    options: type === 'single' ? ['A', 'B'] : [],
+    answer: type === 'single' ? 'A' : (type === 'judge' ? 'T' : ['答']),
+    tags: [], difficulty: 2,
+    st: { seen: 1, ok: 0, no: 1, last: 0 },
+    wrong: kind === 'wrong' ? { level: 0, nextAt: at, cnt: 1, last: 0 } : null,
+    rev: kind === 'rev' ? { level: 0, nextAt: at } : null
+  });
+  // 与上一组同一套数据：单片机两章 / 教育学一章 / 一个没分类的散库
+  const fixture = () => ({
+    [LS_KEY]: JSON.stringify({
+      banks: [
+        { id: 'bm1', name: '第1章 概述', cat: '单片机技术·冲刺80', created: 0, questions: [
+          mkQ('m1', 'single', 'wrong', PAST), mkQ('m2', 'judge', 'rev', PAST)] },
+        { id: 'bm2', name: '第6章 定时器', cat: '单片机技术·冲刺80', created: 0, questions: [
+          mkQ('m3', 'single', 'wrong', PAST), mkQ('m4', 'judge', 'wrong', FUTURE)] },
+        { id: 'be1', name: '教育学 第一章', cat: '教育学', created: 0, questions: [
+          mkQ('e1', 'single', 'wrong', PAST), mkQ('e2', 'blank', 'rev', PAST)] },
+        { id: 'bn1', name: '散题', cat: '', created: 0, questions: [
+          mkQ('n1', 'judge', 'wrong', PAST)] }
+      ],
+      activeBank: 'bm1', ai: {}, log: {}, theme: 'light', sources: []
+    })
+  });
+
+  /* ---------- 题库一览：一行一份，就地删 ---------- */
+  const R = boot({ storage: fixture() });
+  R('renderBankMgr()');
+  const list = () => R('$("#bm-list").innerHTML');
+  ok('列出全部题库名', /第1章 概述/.test(list()) && /第6章 定时器/.test(list()) && /散题/.test(list()));
+  ok('按分类分组（分类当文件夹）', /📁 单片机技术·冲刺80/.test(list()) && /📁 教育学/.test(list()));
+  ok('分组头报「几个库 · 几题」', /2 个库 · 4 题/.test(list()));
+  ok('未分类单独成组', /📂 未分类/.test(list()));
+  eq('题库总数角标', R('$("#bm-n").textContent'), 4);
+  ok('当前题库那一行高亮', /class="bm-row cur" data-row="bm1"/.test(list()));
+  ok('每行都有改名和删除', /data-ren="bm1"/.test(list()) && /data-del="bm1"/.test(list()));
+  ok('每行有勾选框', /class="bm-pick" data-pick="bm1"/.test(list()));
+  ok('分组头能「删这类」', /data-delcat=/.test(list()));
+  // 行上顺带显示错题数，删库前能看见「这份里还压着几道错题」
+  ok('行尾显示题数与错题数', /2 题 · 错 1/.test(list()));
+
+  // 折叠：折起来只留组头
+  R('BM.fold["单片机技术·冲刺80"] = true; renderBankMgr();');
+  ok('折叠后正文收起来', /bm-bd hide/.test(list()));
+  ok('折叠后箭头变向右', /<span class="tw">▸/.test(list()));
+  R('BM.fold["单片机技术·冲刺80"] = false; renderBankMgr();');
+
+  /* ---------- 勾选 + 批量删 ---------- */
+  R('BM.pick.add("bn1"); syncBmBar();');
+  eq('勾一份后按钮可用', R('$("#bm-del").disabled'), false);
+  ok('按钮报出份数', /删除所选（1）/.test(R('$("#bm-del").textContent')));
+  R('$("#bm-all").onclick()');
+  eq('全选选中全部四份', R('BM.pick.size'), 4);
+  ok('全选后按钮变成取消全选', /取消全选/.test(R('$("#bm-all").textContent')));
+  R('$("#bm-all").onclick()');
+  eq('再点一次取消全选', R('BM.pick.size'), 0);
+  eq('没勾时按钮禁用', R('$("#bm-del").disabled'), true);
+
+  // 不许把题库删空
+  R('bmDelete(["bm1","bm2","be1","bn1"], false)');
+  eq('拒绝删到一个不剩', R('S.banks.length'), 4);
+  ok('拒绝时说清楚原因',
+    R('document._elements.filter(e => /至少要留一个题库/.test(e.textContent)).length') > 0);
+
+  /* ---------- 删单份 + 撤销 ---------- */
+  R('bmDelete(["bn1"], false)');
+  eq('删掉一份后剩三份', R('S.banks.length'), 3);
+  ok('删完给出撤销条', /已删除 <b>1<\/b> 个题库/.test(R('$("#bm-undo").innerHTML')));
+  eq('撤销记录里存了份数', R('BM.undo.n'), 1);
+  eq('撤销记录里存了题数', R('BM.undo.q'), 1);
+  ok('删掉的那份不在勾选里了', R('BM.pick.has("bn1")') === false);
+  R('$("#bm-undo-btn").onclick()');
+  eq('撤销后四份都回来', R('S.banks.length'), 4);
+  ok('撤销后题库名也在', /散题/.test(R('S.banks.map(b => b.name).join(",")')));
+  eq('撤销记录被清掉', R('BM.undo'), null);
+  ok('撤销条收起来了', R('$("#bm-undo").innerHTML') === '');
+
+  // 删掉当前题库 → 活动题库要落到存活的那份上，不能指向已删的
+  R('bmDelete(["bm1"], false)');
+  eq('删掉当前题库后换到一个存活的', R('S.banks.some(b => b.id === S.activeBank)'), true);
+  ok('新活动题库不是被删的那份', R('S.activeBank') !== 'bm1');
+
+  // 删整类：把「单片机」两章一起删
+  const R0 = boot({ storage: fixture() });
+  R0('bmDelete(S.banks.filter(b => b.cat === "单片机技术·冲刺80").map(b => b.id), false)');
+  eq('删整类后只剩两门', R0('S.banks.length'), 2);
+  ok('删整类后单片机不见了', !/单片机/.test(R0('S.banks.map(b => b.cat).join(",")')));
+
+  /* ---------- 错题按题库分组折叠 ---------- */
+  const R2 = boot({ storage: fixture() });
+  eq('分组按题数排序（多的在前）', R2('wrongGroupsArr().map(g => g.b.id)'), ['bm2', 'bm1', 'be1', 'bn1']);
+  eq('分组里只装错题', R2('wrongGroupsArr().map(g => g.qs.length)'), [2, 1, 1, 1]);
+  R2('renderWrong()');
+  const wl = () => R2('$("#w-list").innerHTML');
+  ok('错题本说明是分组视图', /按题库分组（共 4 组）/.test(wl()));
+  ok('每组头带题库名', /data-wg="bm1"/.test(wl()) && /第6章 定时器/.test(wl()));
+  ok('组头带分类前缀', /📁 单片机技术·冲刺80 · 第6章 定时器/.test(wl()));
+  ok('组头能「只刷这组」', /data-wg-go="bm2"/.test(wl()));
+  ok('组头能「清掉这组」', /data-wg-clear="bm2"/.test(wl()));
+  ok('默认收起（不把上百条错题铺一屏）', !/class="wg open"/.test(wl()));
+  // 只剩一组时没必要折，自动展开
+  R2('WGRP.open = {}; WF.bank = "bm2"; renderWrong();');
+  eq('筛到只剩一组', R2('wrongGroupsArr().length'), 1);
+  ok('只剩一组时自动展开', /class="wg open"/.test(wl()));
+  ok('展开后题目卡片在组里', /data-mastered="m3"/.test(wl()));
+  // 分组也要跟着筛选走
+  R2('WF.bank = ""; WF.cat = "教育学"; renderWrong();');
+  eq('筛选后只剩教育学那组', R2('wrongGroupsArr().map(g => g.b.id)'), ['be1']);
+  R2('WF.cat = ""; WF.type = "judge"; renderWrong();');
+  eq('题型筛选也管住分组', R2('wrongGroupsArr().map(g => g.b.id).sort()'), ['bm2', 'bn1']);
+
+  // 一组攒到几百道时不能一次全铺出来（手机上会卡）
+  const many = [];
+  for (let i = 0; i < 50; i++) many.push(mkQ('big' + i, 'single', 'wrong', PAST));
+  const R5 = boot({ storage: { [LS_KEY]: JSON.stringify({
+    banks: [{ id: 'bb', name: '一直刷的一章', cat: '单片机技术·冲刺80', created: 0, questions: many }],
+    activeBank: 'bb', ai: {}, log: {}, theme: 'light', sources: []
+  }) } });
+  R5('WGRP.open.bb = true; renderWrong();');
+  eq('先只铺前 40 张', R5('$("#w-list").innerHTML').split('data-mastered="big').length - 1, 40);
+  ok('剩下 10 道给个「点我展开」', /还有 10 道没铺开/.test(R5('$("#w-list").innerHTML')));
+  R5('WGRP.all.bb = true; renderWrong();');
+  eq('点开后 50 张都在', R5('$("#w-list").innerHTML').split('data-mastered="big').length - 1, 50);
+  ok('展开后不再提示还有', !/还有 .* 道没铺开/.test(R5('$("#w-list").innerHTML')));
+
+  /* ---------- 一键复习今天：错题 + 复习合成一队 ---------- */
+  const R3 = boot({ storage: fixture() });
+  R3('renderWrong()');
+  eq('今日待办 = 到期错题 + 到期复习', R3('todayQs()').map(q => q.id), ['m1', 'm3', 'e1', 'n1', 'm2', 'e2']);
+  eq('页头按钮报出数量', R3('$("#btn-today").textContent'), '⚡ 一键复习今天（6）');
+  R3('startTodayAll()');
+  eq('一键复习把六道都排上', R3('P.list').length, 6);
+  eq('走的是错题重练通道（不记新成绩）', R3('P.review'), true);
+  eq('开练后停在第 1 题（共 6 题）', R3('$("#p-idx").textContent'), '1 / 6');
+  // 同一题同时挂着 wrong 和 rev（历史数据脏了）时不能刷两遍
+  R3('S.banks[0].questions[1].wrong = { level: 0, nextAt: "2000-01-01", cnt: 1, last: 0 };');
+  eq('同一题不重复排队', R3('todayQs()').length, 6);
+
+  // 今天没事可做 → 不硬开一个空练习，而是指个路
+  const R4 = boot({ storage: { [LS_KEY]: JSON.stringify({
+    banks: [{ id: 'b1', name: '库', cat: '', created: 0, questions: [
+      mkQ('x1', 'single', 'wrong', FUTURE)] }], activeBank: 'b1', ai: {}, log: {}, theme: 'light', sources: []
+  }) } });
+  R4('renderWrong()');
+  eq('全都没到期时按钮是 0', R4('$("#btn-today").textContent'), '⚡ 一键复习今天（0）');
+  R4('startTodayAll()');
+  ok('没到期的题不会被硬塞进练习', R4('typeof P === "undefined" || !P.list || P.list.length === 0'));
+  ok('空手时说清「还有几道没到期」',
+    R4('document._elements.filter(e => /没到期的|没到期/.test(e.textContent)).length') > 0);
+  // 侧边栏那张卡点一下也走同一条路
+  ok('侧边栏待复习卡挂上了点击', R4('typeof $("#due-card").onclick === "function"'));
+}
+
+/* ==================== 1s0. 页面结构：关键容器别跑出自己那一页 ====================
+   为什么要有：v18.7 加「⚡ 一键复习今天」时手滑多写了一个 </div>，
+   <section id="view-wrong"> 被提前闭合，筛选卡、三块清单全跑到页外 ——
+   JS 逻辑一切正常（$('#w-list') 照样找得到），单测全绿，但页面是白板。
+   这种「结构错、逻辑对」的错，只能从源码结构上盯。 */
+group('页面结构：关键容器在正确的页里');
+{
+  const fs = require('fs'), path2 = require('path');
+  const html = fs.readFileSync(path2.join(ROOT, 'index.html'), 'utf8');
+  // 取某一个 view 的源码片段（到它后面的第一个 </section> 为止）
+  const secOf = id => {
+    const start = html.indexOf('<section class="view" id="view-' + id + '">');
+    if (start < 0) return '';
+    const end = html.indexOf('</section>', start);
+    return end < 0 ? '' : html.slice(start, end);
+  };
+  const w = secOf('wrong');
+  ok('错题本那一页找得到', w.length > 1500, String(w.length));
+  ok('筛选卡在错题本页里', w.indexOf('id="w-flt"') > 0);
+  ok('全部错题列表在错题本页里', w.indexOf('id="w-list"') > 0);
+  ok('一键复习按钮在错题本页里', w.indexOf('id="btn-today"') > 0);
+  ok('三块清单都在错题本页里', w.indexOf('id="w-rev-list"') > 0 && w.indexOf('id="w-due-list"') > 0);
+  const lib = secOf('library');
+  ok('题库一览在题库管理页里', lib.indexOf('id="bm-list"') > 0);
+  ok('题目列表在题库管理页里', lib.indexOf('id="q-list"') > 0);
+  ok('题库一览排在题目列表前面（先管库，再看题）',
+    lib.indexOf('id="bm-list"') > 0 && lib.indexOf('id="bm-list"') < lib.indexOf('id="q-list"'));
+  const nOpen = (html.match(/<section class="view/g) || []).length;
+  const nClose = (html.match(/<\/section>/g) || []).length;
+  eq('每页都是成对收尾（section 开合数一致）', nOpen, nClose);
 }
 
 /* ==================== 1s. 复习排程：考前计划与多端合并 ==================== */

@@ -76,7 +76,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Micr
 /* 手机上才显示的说明文字（配合 .lb-full / .lb-mini 复用同一套切换） */
 .mobile-only{display:none}
 .side-foot{padding:14px;border-top:1px solid var(--border)}
-.due-card{background:var(--grad);border-radius:var(--r-sm);padding:12px 14px;color:#fff}
+.due-card{background:var(--grad);border-radius:var(--r-sm);padding:12px 14px;color:#fff;cursor:pointer;transition:transform .12s,filter .12s}
+.due-card:hover{filter:brightness(1.07)}
+.due-card:active{transform:scale(.985)}
 .due-card small{opacity:.85;font-size:11px}
 .due-card b{font-size:22px;display:block;line-height:1.2}
 /* ---------- main ---------- */
@@ -364,6 +366,48 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
 .wfl select{font-size:13px;padding:5px 8px;max-width:380px;flex:0 1 auto}
 #w-flt-now{font-size:12px;line-height:1.7}
 #w-flt-foot .btn{touch-action:manipulation}
+/* ---------- 题库一览（就地改名/删除/批量删） ---------- */
+.bm-grp{border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:8px}
+.bm-gh{display:flex;align-items:center;gap:8px;padding:8px 11px;background:var(--surface-2);
+  cursor:pointer;font-size:12.5px;font-weight:650;user-select:none}
+.bm-gh .tw{flex:none;width:1em;color:var(--text-3)}
+.bm-gh .cnt{font-weight:400;color:var(--text-3);font-size:11.5px}
+.bm-gh .grow{flex:1}
+.bm-bd.hide{display:none}
+.bm-row{display:flex;align-items:center;gap:9px;padding:7px 11px;border-top:1px solid var(--border);font-size:13px}
+.bm-row:hover{background:var(--surface-2)}
+.bm-row.cur{background:var(--brand-soft)}
+.bm-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  cursor:pointer;font-weight:600}
+.bm-row .meta{flex:none;color:var(--text-3);font-size:11.5px;white-space:nowrap}
+.bm-pick{width:16px;height:16px;accent-color:var(--brand);flex:none;cursor:pointer;margin:0}
+.bm-row .iconbtn{font-size:14px;color:var(--text-2)}
+.bm-row .iconbtn:hover{color:var(--text);background:var(--surface-3)}
+.bm-row [data-del]:hover{color:#dc2626;border-color:#fca5a5}
+.bm-undo{display:flex;align-items:center;gap:10px;margin-top:10px;padding:9px 12px;border-radius:10px;
+  background:linear-gradient(120deg,#fff7ed,#fff1f2);border:1px solid #fde2d0;font-size:12.5px;color:#7c2d12}
+.bm-undo b{color:#c2410c}
+.bm-undo .grow{flex:1}
+/* ---------- 错题本：按题库分组折叠 ---------- */
+.wg{border:1px solid var(--border);border-radius:12px;margin-bottom:9px;overflow:hidden;background:var(--surface)}
+.wg-h{display:flex;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;font-size:13px;
+  font-weight:650;background:var(--surface-2);user-select:none}
+.wg-h:hover{background:var(--surface-3)}
+.wg-h .tw{flex:none;width:1em;color:var(--text-3)}
+.wg-h .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wg-h .acts{flex:none;display:flex;gap:6px}
+.wg-b{display:none;padding:10px 12px;flex-direction:column;gap:9px;border-top:1px solid var(--border)}
+.wg.open .wg-b{display:flex}
+.wg-more{padding:8px;text-align:center;font-size:12px;color:var(--brand);cursor:pointer;border-top:1px dashed var(--border)}
+@media (max-width:560px){
+  /* 手机上一行塞不下「题库全名 + 两个按钮」，按钮换到第二行右对齐，
+     否则组名全被截成「单片机技术·…」，等于没写 */
+  .wg-h{flex-wrap:wrap;gap:6px 8px;padding:8px 10px}
+  .wg-h .acts{flex:1 1 100%;justify-content:flex-end;margin-top:2px}
+  .wg-h .acts .btn{padding:4px 9px;font-size:12.5px;min-height:34px}
+  .bm-gh{flex-wrap:wrap;gap:6px 8px}
+  .bm-row .meta{display:none}
+}
 .preview-box{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-sm);
   padding:12px 14px;max-height:220px;overflow:auto;font-size:12.5px;white-space:pre-wrap;line-height:1.65}
 
@@ -569,10 +613,10 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
       <button data-view="settings"><span class="ico">⚙️</span><span class="lb-full">设置</span><span class="lb-mini">设置</span></button>
     </nav>
     <div class="side-foot">
-      <div class="due-card">
+      <div class="due-card" id="due-card" title="点一下直接开始复习今天到期的题">
         <small>今日待复习</small>
         <b id="due-num">0</b>
-        <small id="due-tip">点击错题本开始</small>
+        <small id="due-tip">点这里直接开始</small>
       </div>
     </div>
   </aside>
@@ -722,6 +766,17 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
           <button class="btn sm" id="f-clear" style="display:none">✕ 清除筛选</button>
         </div>
       </div>
+      <div class="card" id="bank-mgr">
+        <div class="row">
+          <h3 style="margin:0">📚 题库一览 <span class="chip b" id="bm-n">0</span></h3>
+          <div class="grow"></div>
+          <button class="btn sm" id="bm-all">全选</button>
+          <button class="btn sm danger" id="bm-del" disabled>🗑️ 删除所选</button>
+        </div>
+        <p class="muted" style="font-size:12px;margin-top:-4px">勾一行可批量删；行尾 🗑 直接删这一份 —— 删完 30 秒内能撤销，不用来回点下拉框</p>
+        <div id="bm-undo"></div>
+        <div id="bm-list" style="margin-top:10px"></div>
+      </div>
       <div class="card">
         <h3 style="display:flex;align-items:center;gap:10px">题目列表
           <span class="chip b" id="q-total">0</span>
@@ -812,7 +867,9 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
 
     <!-- ============ 错题本 ============ -->
     <section class="view" id="view-wrong">
-      <div class="page-head"><h2>错题本</h2><p>错题和做对的题，都按艾宾浩斯遗忘曲线自动安排重练 · 间隔 1/2/4/7/15/30 天</p></div>
+      <div class="page-head"><h2>错题本</h2><p>错题和做对的题，都按艾宾浩斯遗忘曲线自动安排重练 · 间隔 1/2/4/7/15/30 天</p>
+        <button class="btn primary" id="btn-today" style="margin-top:8px">⚡ 一键复习今天（0）</button>
+      </div>
       <div class="card" id="w-flt">
         <div class="row">
           <h3 style="margin:0">🗂 先圈范围 <span class="chip b" id="w-flt-n">0</span></h3>
@@ -1166,9 +1223,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.6';
+const APP_VER = '18.7';
 const APP_VER_DATE = '12-13';
 const APP_VER_LOG = [
+  { v: '18.7', d: '12-13', t: '便携性优化：题库一览就地删/批量删还能撤销、错题按题库折叠分组、一键复习今天（错题+复习合成一队）' },
   { v: '18.6', d: '12-13', t: '错题本可按「分类 / 题库 / 题型」圈范围：只练某一门课、某一章，重练和打印都跟着筛' },
   { v: '18.5', d: '11-16', t: '每日存档：每天自动往「下载」文件夹存一份完整备份（不用授权），并把「自动备份到文件」做成常驻提示' },
   { v: '18.4', d: '11-16', t: '本机第二副本：清掉浏览器数据也能一键把题捞回来 + 申请持久化存储' },
@@ -3498,6 +3556,7 @@ function renderBankSel() {
   renderCatBar();
   renderCatOverview();
   renderArchBanks();
+  renderBankMgr();
 }
 
 /* ---------- 可折叠分级下拉（题库选择） ----------
@@ -3888,8 +3947,161 @@ $('#bank-up').onclick = () => {
 $('#bank-down').onclick = () => {
   if (moveBank(S.activeBank, 1)) refreshBankUI(); else toast('已经在最后面');
 };
-$('#bank-rename').onclick = () => {
-  const b = bank();
+$('#bank-rename').onclick = () => { clearBmUndo(); renameBank(S.activeBank); };
+$('#bank-del').onclick = () => {
+  if (S.banks.length <= 1) return toast('至少保留一个题库');
+  bmDelete([S.activeBank]);
+};
+/* 题库一览的顶部动作：全选 / 删除所选 */
+try {
+  $('#bm-all').onclick = () => {
+    if (BM.pick.size && BM.pick.size === S.banks.length) BM.pick.clear();
+    else S.banks.forEach(b => BM.pick.add(b.id));
+    renderBankMgr();
+  };
+  $('#bm-del').onclick = () => bmDelete(Array.from(BM.pick));
+} catch (e) {}
+function refreshBankUI() { renderBankSel(); renderLibrary(); }
+
+/* ==================== 题库一览：就地改名 / 删除 / 批量删 ====================
+   老路径是「下拉选一份 → 点 🗑 → 确认」，删三份要点九下，还得记住自己刚选的是哪份。
+   这里做成文件列表：一行一份，勾着批量删，行尾垃圾桶删单份，删完 30 秒内能撤销。
+   撤销存的是删除前的 S.banks 引用数组（题目对象原封不动），还原即复位，不重建数据。 */
+const BM = { pick: new Set(), fold: {}, undo: null, undoAt: 0 };
+function clearBmUndo() {
+  BM.undo = null; BM.undoAt = 0; BM.pick.clear();
+  const el = $('#bm-undo'); if (el) el.innerHTML = '';
+}
+function renderBmUndo() {
+  const el = $('#bm-undo');
+  if (!el) return;
+  if (!BM.undo) { el.innerHTML = ''; return; }
+  el.innerHTML = '<div class="bm-undo">已删除 <b>' + BM.undo.n + '</b> 个题库（' + BM.undo.q + ' 题）' +
+    '<span class="grow"></span><button class="btn sm" id="bm-undo-btn">↩ 撤销</button>' +
+    '<button class="btn sm ghost" id="bm-undo-x" title="不再提示">✕</button></div>';
+  const u = $('#bm-undo-btn');
+  if (u) u.onclick = () => {
+    const rec = BM.undo;
+    if (!rec) return;
+    S.banks = rec.banks;
+    if (!S.banks.find(b => b.id === S.activeBank)) S.activeBank = rec.activeBank || S.banks[0].id;
+    clearBmUndo(); save(); refreshBankUI();
+    toast('已撤销，' + rec.n + ' 个题库都回来了');
+  };
+  const x = $('#bm-undo-x');
+  if (x) x.onclick = () => { clearBmUndo(); renderBmUndo(); };
+}
+// 批量/单个删除共用一个入口：ids 是题库 id 数组
+function bmDelete(ids, ask) {
+  ids = (ids || []).filter(id => S.banks.some(b => b.id === id));
+  if (!ids.length) return toast('先勾几份题库，或用行尾的 🗑');
+  if (S.banks.length - ids.length < 1) return toast('至少要留一个题库');
+  const rows = ids.map(id => S.banks.find(b => b.id === id)).filter(Boolean);
+  const nq = rows.reduce((a, b) => a + b.questions.length, 0);
+  const allNames = rows.map(b => b.name).join('、');
+  const names = allNames.length > 56 ? allNames.slice(0, 56) + '…' : allNames;
+  const doIt = () => {
+    const before = S.banks.slice();
+    const prevActive = S.activeBank;
+    const prevCat = filters.cat;
+    S.banks = S.banks.filter(b => ids.indexOf(b.id) < 0);
+    if (!S.banks.find(b => b.id === S.activeBank)) S.activeBank = S.banks[0].id;
+    if (prevCat && !S.banks.some(b => b.cat === prevCat)) filters.cat = '';
+    save();
+    BM.undo = { banks: before, activeBank: prevActive, n: rows.length, q: nq };
+    BM.undoAt = Date.now();
+    refreshBankUI(); renderBmUndo();
+    toast('已删除 ' + rows.length + ' 个题库（' + nq + ' 题），30 秒内可撤销', 'long');
+    // 30 秒后自动收掉撤销条（期间又删了一次则重新计时）
+    setTimeout(() => {
+      if (BM.undoAt && Date.now() - BM.undoAt >= 29000) { clearBmUndo(); renderBmUndo(); }
+    }, 30000);
+  };
+  if (ask === false) return doIt();
+  modal(rows.length > 1 ? '删除 ' + rows.length + ' 个题库' : '删除题库',
+    '<p>要删除 <b>' + esc(names) + '</b>，共 <b>' + nq + '</b> 道题。</p>' +
+    '<p class="muted" style="font-size:12.5px">删完 30 秒内能撤销；超时就只能靠备份文件了。</p>',
+    doIt, '删除');
+}
+function renderBankMgr() {
+  const box = $('#bm-list');
+  if (!box) return;
+  // 已删掉的题库不该留在勾选集合里
+  BM.pick.forEach(id => { if (!S.banks.some(b => b.id === id)) BM.pick.delete(id); });
+  const groups = Array.from(banksByCat().entries());
+  const ng = $('#bm-n'); if (ng) ng.textContent = S.banks.length;
+  box.innerHTML = groups.map(([cat, arr]) => {
+    const key = cat || '__none__';
+    const fold = !!BM.fold[key];
+    const nq = arr.reduce((a, b) => a + b.questions.length, 0);
+    const rows = arr.map(b => {
+      const wr = b.questions.filter(q => q.wrong).length;
+      return '<div class="bm-row' + (b.id === S.activeBank ? ' cur' : '') + '" data-row="' + esc(b.id) + '">' +
+        '<input type="checkbox" class="bm-pick" data-pick="' + esc(b.id) + '"' + (BM.pick.has(b.id) ? ' checked' : '') + ' />' +
+        '<span class="nm" data-open="' + esc(b.id) + '" title="点一下切到这个题库">' + esc(b.name) + '</span>' +
+        '<span class="meta">' + b.questions.length + ' 题' + (wr ? ' · 错 ' + wr : '') + '</span>' +
+        '<button class="iconbtn" data-ren="' + esc(b.id) + '" title="重命名">✎</button>' +
+        '<button class="iconbtn" data-del="' + esc(b.id) + '" title="删除这份题库">🗑️</button>' +
+        '</div>';
+    }).join('');
+    return '<div class="bm-grp">' +
+      '<div class="bm-gh" data-fold="' + esc(key) + '">' +
+        '<span class="tw">' + (fold ? '▸' : '▾') + '</span>' +
+        '<span>' + (cat ? '📁 ' + esc(cat) : '📂 未分类') + '</span>' +
+        '<span class="cnt">' + arr.length + ' 个库 · ' + nq + ' 题</span>' +
+        '<span class="grow"></span>' +
+        '<button class="btn sm danger" data-delcat="' + esc(key) + '" title="删掉这一类下的全部题库">删这类</button>' +
+      '</div>' +
+      '<div class="bm-bd' + (fold ? ' hide' : '') + '">' + rows + '</div>' +
+    '</div>';
+  }).join('') || '<div class="empty">还没有题库</div>';
+
+  // 折叠分组
+  $$('[data-fold]', box).forEach(el => el.onclick = () => {
+    const k = el.dataset.fold;
+    BM.fold[k] = !BM.fold[k];
+    renderBankMgr();
+  });
+  // 勾选
+  $$('[data-pick]', box).forEach(el => el.onchange = () => {
+    if (el.checked) BM.pick.add(el.dataset.pick); else BM.pick.delete(el.dataset.pick);
+    syncBmBar();
+  });
+  // 点名字 = 切当前题库（不用先去下拉框找）
+  $$('[data-open]', box).forEach(el => el.onclick = () => {
+    S.activeBank = el.dataset.open; filters.cat = ''; save(); refreshBankUI();
+  });
+  // 行尾 🗑：单份直接删
+  $$('[data-del]', box).forEach(el => el.onclick = e => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    bmDelete([el.dataset.del]);
+  });
+  // ✎ 改名（复用原重命名弹窗，但作用在指定那份上）
+  $$('[data-ren]', box).forEach(el => el.onclick = e => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    renameBank(el.dataset.ren);
+  });
+  // 删整类
+  $$('[data-delcat]', box).forEach(el => el.onclick = e => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    const k = el.dataset.delcat;
+    const ids = S.banks.filter(b => ((b.cat || '') || '__none__') === k).map(b => b.id);
+    bmDelete(ids);
+  });
+  syncBmBar();
+}
+function syncBmBar() {
+  const btn = $('#bm-del');
+  const n = BM.pick.size;
+  if (btn) {
+    btn.disabled = !n;
+    btn.textContent = n ? '🗑️ 删除所选（' + n + '）' : '🗑️ 删除所选';
+  }
+  const all = $('#bm-all');
+  if (all) all.textContent = (n && n === S.banks.length) ? '取消全选' : '全选';
+}
+function renameBank(id) {
+  const b = S.banks.find(x => x.id === id) || bank();
   modal('重命名题库', '<label class="fld">题库名称</label><input type="text" id="rb-name" value="' + esc(b.name) + '" />' +
     '<div style="margin-top:10px"><label class="fld">分类（可留空）</label>' +
     '<input type="text" id="rb-cat" value="' + esc(b.cat || '') + '" placeholder="如：第一章" /></div>', () => {
@@ -3899,16 +4111,7 @@ $('#bank-rename').onclick = () => {
     save(); refreshBankUI();
     toast('已改名为「' + n + '」' + (b.cat ? '，分类：' + b.cat : ''));
   });
-};
-$('#bank-del').onclick = () => {
-  if (S.banks.length <= 1) return toast('至少保留一个题库');
-  const b = bank();
-  modal('删除题库', '<p>确定删除「' + esc(b.name) + '」及其 ' + b.questions.length + ' 道题？此操作不可恢复。</p>', () => {
-    S.banks = S.banks.filter(x => x.id !== b.id);
-    S.activeBank = S.banks[0].id; filters.cat = ''; save(); refreshBankUI(); toast('已删除');
-  }, '删除');
-};
-function refreshBankUI() { renderBankSel(); renderLibrary(); }
+}
 
 // 导入页提示：有多少题被标记「这题有问题」——重新出题时会自动避开/重写它们。
 // 点链接跳到题库管理并打开「只看有问题」筛选，直接定位到这批题。
@@ -6062,6 +6265,80 @@ function renderWF() {
   }
 }
 
+/* ---------- 全部错题：按题库分组折叠（v18.7） ----------
+   一门课八章、再加别的科目，错题上百条平铺一屏，翻不动也删不动。
+   这里按「题库」分组：默认收起只看每组题数，点标题展开；组头两个按钮直接干活
+   （⚡只刷这组 / 🗑清掉这组），不用先去筛选再回来找。
+   注意：分组仍受上方筛选约束（WF），筛了「第6章」就只剩那一组。 */
+const WGRP = { open: {}, all: {} };
+// 一组最多先铺这么多张卡：一章错题攒到两百道时，一次性铺出来手机直接卡住。
+// 剩下的点「还有 N 道」再展开（只影响这一组，不重新折叠别的组）。
+const WGRP_CAP = 40;
+function wrongGroupsArr() {
+  const out = [];
+  S.banks.forEach(b => {
+    if (WF.cat && wfCatOf(b) !== WF.cat) return;
+    if (WF.bank && b.id !== WF.bank) return;
+    const qs = b.questions.filter(q => q.wrong && (!WF.type || q.type === WF.type));
+    if (qs.length) out.push({ b: b, qs: qs });
+  });
+  // 题多的排在前面：先看最该清的
+  return out.sort((x, y) => y.qs.length - x.qs.length);
+}
+function wrongGroupsHTML() {
+  const gs = wrongGroupsArr();
+  if (gs.length === 1) WGRP.open[gs[0].b.id] = true;   // 只剩一组就没什么可折的
+  return gs.map(g => {
+    const id = g.b.id, open = !!WGRP.open[id];
+    const shown = WGRP.all[id] ? g.qs : g.qs.slice(0, WGRP_CAP);
+    const more = g.qs.length - shown.length;
+    return '<div class="wg' + (open ? ' open' : '') + '" data-wg-wrap="' + esc(id) + '">' +
+      '<div class="wg-h" data-wg="' + esc(id) + '">' +
+        '<span class="tw">' + (open ? '▾' : '▸') + '</span>' +
+        '<span class="nm">' + (g.b.cat ? '📁 ' + esc(g.b.cat) + ' · ' : '') + esc(g.b.name) + '</span>' +
+        '<span class="chip err">' + g.qs.length + '</span>' +
+        '<span class="acts"><button class="btn sm" data-wg-go="' + esc(id) + '" title="直接开始练这组的错题">⚡ 只刷这组</button>' +
+        '<button class="btn sm danger" data-wg-clear="' + esc(id) + '" title="把这组移出错题本">🗑️ 清掉</button></span>' +
+      '</div>' +
+      '<div class="wg-b">' + shown.map((q, i) => qItemHTML(q, i, false, true)).join('') +
+        (more > 0 ? '<div class="wg-more" data-wg-more="' + esc(id) + '">还有 ' + more + ' 道没铺开，点这里都显示</div>' : '') +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+function bindWrongGroups(box) {
+  if (!box) return;
+  $$('[data-wg-more]', box).forEach(el => el.onclick = e => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    WGRP.all[el.dataset.wgMore] = true;
+    renderWrong();
+  });
+  $$('[data-wg]', box).forEach(el => el.onclick = () => {
+    const id = el.dataset.wg;
+    WGRP.open[id] = !WGRP.open[id];
+    renderWrong();
+  });
+  $$('[data-wg-go]', box).forEach(el => el.onclick = e => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    const b = S.banks.find(x => x.id === el.dataset.wgGo);
+    if (!b) return;
+    const qs = b.questions.filter(q => q.wrong && (!WF.type || q.type === WF.type));
+    if (!qs.length) return toast('这组没有错题了');
+    startList(qs, '⚡ 只刷「' + b.name + '」的 ' + qs.length + ' 道错题');
+  });
+  $$('[data-wg-clear]', box).forEach(el => el.onclick = e => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    const b = S.banks.find(x => x.id === el.dataset.wgClear);
+    if (!b) return;
+    const qs = b.questions.filter(q => q.wrong && (!WF.type || q.type === WF.type));
+    if (!qs.length) return toast('这组没有错题了');
+    modal('清掉这组错题', '<p>把「' + esc(b.name) + '」的 <b>' + qs.length + '</b> 道错题移出错题本？</p>' +
+      '<p class="muted" style="font-size:12.5px">题目本身还在题库里，只是不再排复习。</p>', () => {
+      qs.forEach(q => (q.wrong = null)); save(); renderWrong(); toast('已清掉 ' + qs.length + ' 道');
+    }, '清掉');
+  });
+}
+
 function renderWrong() {
   renderWF();
   const due = wDueQs(), all = wWrongQs(), dueRev = wDueRevQs();
@@ -6086,13 +6363,19 @@ function renderWrong() {
       (on ? '<div style="font-size:12px;margin-top:6px">换个分类，或看下面的「全部错题」</div>' : '') + '</div>' + tail;
   const boxAll = $('#w-list');
   if (boxAll) boxAll.innerHTML = all.length
-    ? all.map((q, i) => qItemHTML(q, i, false, true)).join('')
+    ? '<div class="muted" style="font-size:12.5px;margin-bottom:8px">' +
+      '按题库分组（共 ' + wrongGroupsArr().length + ' 组）—— 点组名展开，组头能直接「只刷这组」「清掉」</div>' +
+      wrongGroupsHTML()
     : '<div class="empty"><div class="big">🎯</div><div>' +
       (on ? '这个范围里还没有错题' : '错题本是空的，说明你很稳') + '</div>' +
       (on ? '<div style="font-size:12px;margin-top:6px">换个分类试试，或点「清除筛选」</div>' : '') + '</div>' + tail;
   bindQList($('#w-rev-list'), false);
   bindQList($('#w-due-list'), false);
   bindQList($('#w-list'), false);
+  bindWrongGroups($('#w-list'));
+  // 一键复习今天：把「今天到期的错题 + 今天该复习的题」合成一队，点一下直接开练
+  const bt = $('#btn-today');
+  if (bt) bt.textContent = '⚡ 一键复习今天（' + todayQs().length + '）';
   updateDue();
 }
 // 错题重练名单：all=true 取全部错题；否则先取「今日到期」，
@@ -6221,33 +6504,63 @@ try {
   });
 } catch (e) {}
 
-function startWrongPractice(all) {
-  const qs = shuffle(buildWrongList(all));
-  if (!qs.length) return toast(wfOn() ? '「' + wfLabel() + '」里还没有错题 —— 换个分类，或点「清除筛选」' : '错题本是空的，先去刷点题', 'long');
+// 统一开练入口：错题 / 复习 / 一键复习都走它，免得四处抄 P 的初始化
+function startList(qs, msg) {
+  qs = shuffle(qs || []);
+  if (!qs.length) return false;
   go('practice'); // 会重置到设置页并隐藏 p-run / p-done
-  P = { list: qs, idx: 0, ok: 0, no: 0, answered: false, review: true, picked: null, selfDone: false, results: {} };
-  $('#p-setup').style.display = 'none';
-  $('#p-run').style.display = '';
-  renderQ();
-  syncJump();
-  persistPractice();
-}
-$('#btn-review').onclick = () => startWrongPractice(false);
-$('#btn-review-all').onclick = () => startWrongPractice(true);
-// 今日复习（做对的题）：只取今天到期的；答对继续升档，答错回错题本主线
-function startRevPractice() {
-  const qs = shuffle(wDueRevQs());
-  if (!qs.length) return toast(wfOn() ? '「' + wfLabel() + '」今天没有到期要复习的题' : '今天没有到期要复习的题');
-  go('practice');
   P = { list: qs, idx: 0, ok: 0, no: 0, done: 0, answered: false, review: true, picked: null, selfDone: false, results: {} };
   $('#p-setup').style.display = 'none';
   $('#p-run').style.display = '';
   renderQ();
   syncJump();
   persistPractice();
-  toast('开始复习 ' + qs.length + ' 道', 'long');
+  if (msg) toast(msg, 'long');
+  return true;
+}
+function startWrongPractice(all) {
+  const qs = buildWrongList(all);
+  if (!qs.length) return toast(wfOn() ? '「' + wfLabel() + '」里还没有错题 —— 换个分类，或点「清除筛选」' : '错题本是空的，先去刷点题', 'long');
+  startList(qs);
+}
+$('#btn-review').onclick = () => startWrongPractice(false);
+$('#btn-review-all').onclick = () => startWrongPractice(true);
+// 今日复习（做对的题）：只取今天到期的；答对继续升档，答错回错题本主线
+function startRevPractice() {
+  const qs = wDueRevQs();
+  if (!qs.length) return toast(wfOn() ? '「' + wfLabel() + '」今天没有到期要复习的题' : '今天没有到期要复习的题');
+  startList(qs, '开始复习 ' + qs.length + ' 道');
 }
 $('#btn-rev').onclick = () => startRevPractice();
+
+/* ---------- 一键复习今天（v18.7） ----------
+   用户的原话：「复习错题错题比较多的时候，我一键点击就能复习到错题，而不是看（列表）。
+   以前是「今日错题」和「今日复习」两队分开，得点两次按钮、还得先翻卡片找按钮。
+   这里合成一队：到期的错题 + 到期的复习题，一次刷完。侧边栏那张「今日待复习」卡
+   点一下也走这条路 —— 想复习就直接开始，不想看列表就不用看。 */
+function todayQs() {
+  const out = [], seen = {};
+  wDueQs().concat(wDueRevQs()).forEach(q => { if (!seen[q.id]) { seen[q.id] = 1; out.push(q); } });
+  return out;
+}
+function startTodayAll() {
+  const qs = todayQs();
+  if (!qs.length) {
+    const left = wWrongQs().length;
+    return toast(left
+      ? '今天没有到期的（还有 ' + left + ' 道错题没到期）—— 想现在就练，点「重练全部错题」'
+      : '今天没有要复习的题，先去刷几道', 'long');
+  }
+  startList(qs, '⚡ 开始复习今天 ' + qs.length + ' 道（错题 + 复习）');
+}
+try {
+  $('#btn-today').onclick = () => startTodayAll();
+  const dueCard = $('#due-card');
+  if (dueCard) {
+    dueCard.style.cursor = 'pointer';
+    dueCard.onclick = () => startTodayAll();
+  }
+} catch (e) {}
 $('#btn-clear-wrong').onclick = () => modal('清空错题本',
   '<p>会清除<b>全部</b>错题的复习计划（题目本身保留在题库里）。</p>'
   + (wfOn() ? '<p class="muted" style="font-size:12.5px">这一下清的是所有分类，不受上方筛选影响 —— '
@@ -6259,7 +6572,7 @@ function updateDue() {
   // 侧边栏「今日待复习」= 到期错题 + 到期复习题，两类都点得进错题本
   const n = dueQs().length + dueRevQs().length;
   const el = $('#due-num'); if (el) el.textContent = n;
-  const tip = $('#due-tip'); if (tip) tip.textContent = n ? '点错题本开始复习' : '暂时没有复习任务';
+  const tip = $('#due-tip'); if (tip) tip.textContent = n ? '点这里直接开始' : '暂时没有复习任务';
 }
 
 /* ==================== 统计 ==================== */
