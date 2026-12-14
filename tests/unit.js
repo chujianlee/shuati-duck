@@ -3552,5 +3552,269 @@ group('自动备份到文件（数据不丢）');
     eq('浏览器不支持写文件时不挂（挂了也没用）', NoPicker('maybeShowAutoBakBar()'), false);
   }
 
+  /* ==================== 1v. 错因标签（v18.9） ==================== */
+  group('错因标签：标、筛、按病因圈题');
+  {
+    const mk = (id, at, cause) => ({
+      id, type: 'single', stem: '题-' + id, options: ['A', 'B'], answer: 'A',
+      tags: [], difficulty: 2, cause: cause || '',
+      st: { seen: 1, ok: 0, no: 1, last: 0 },
+      wrong: { level: 0, nextAt: at, cnt: 1, last: 0 }, rev: null
+    });
+    const seed = {
+      [LS_KEY]: JSON.stringify({
+        banks: [
+          { id: 'b1', name: '第1章', cat: '单片机', created: 0, questions: [
+            mk('a1', '2000-01-01', 'A'), mk('a2', '2000-01-01', 'B'),
+            mk('a3', '2999-12-31', 'A'), mk('a4', '2000-01-01', '')] },
+          { id: 'b2', name: '第2章', cat: '教育学', created: 0, questions: [
+            mk('c1', '2000-01-01', 'C')] }
+        ],
+        activeBank: 'b1', ai: {}, log: {}, theme: 'light', sources: []
+      })
+    };
+    const R = boot({ storage: seed });
+
+    eq('三档错因就三个', R('Object.keys(CAUSES).join("")'), 'ABC');
+    ok('每档都有一句人话解释', R('CAUSE_TIP.A').indexOf('没记住') >= 0 &&
+      R('CAUSE_TIP.B').indexOf('推不到') >= 0 && R('CAUSE_TIP.C').indexOf('算') >= 0);
+
+    // ① 存得住：normQ 是白名单重建，不加就「标了刷一次没了」
+    eq('normQ 保留合法错因', R('normQ({type:"single",stem:"x",options:["a","b"],answer:"A",cause:"B"}).cause'), 'B');
+    eq('非法错因归空', R('normQ({type:"single",stem:"x",answer:"A",cause:"Z"}).cause'), '');
+    eq('老存档没这字段也不崩', R('normQ({type:"single",stem:"x",answer:"A"}).cause'), '');
+
+    // ② 标得上 / 也取消得掉
+    eq('setCause 标上', R('setCause(S.banks[0].questions[3], "A")'), 'A');
+    eq('记录里真的写了', R('S.banks[0].questions[3].cause'), 'A');
+    eq('同一个再点一次 = 取消', R('setCause(S.banks[0].questions[3], "A")'), '');
+    eq('取消后是空串', R('S.banks[0].questions[3].cause'), '');
+    eq('非法值不写', R('setCause(S.banks[0].questions[3], "Z")'), '');
+    eq('null 题安全', R('setCause(null, "A")'), '');
+
+    // ③ 渲染：三个选项 + 当前选中的高亮
+    const chips = R('causeChipsHTML({id:"x",cause:"B"})');
+    ok('三个错因都画出来', /data-cause-k="A"/.test(chips) && /data-cause-k="B"/.test(chips) && /data-cause-k="C"/.test(chips));
+    ok('选中的那个高亮', /chip cat-chip b" data-cause="x" data-cause-k="B"/.test(chips));
+    ok('标过之后错题条目上能看到它', /🏷 推不出/.test(R('qItemHTML(S.banks[0].questions[1], 0, false, true)')));
+
+    // ④ 按错因筛（wScopeQs / wWrongQs / wDueQs 全都跟着走）
+    R('WF = { cat:"", bank:"", type:"", cause:"A" }; saveWF();');
+    eq('筛 A 只剩两道（跨库）', R('wWrongQs().map(q=>q.id).join(",")'), 'a1,a3');
+    R('WF.cause = "C"');
+    eq('筛 C 只剩教育学那道', R('wWrongQs().map(q=>q.id).join(",")'), 'c1');
+    R('WF.cause = "__none__"');
+    eq('筛「未标」只剩没标的', R('wWrongQs().map(q=>q.id).join(",")'), 'a4');
+    R('WF.cause = "A"; WF.cat = "教育学"');
+    eq('错因和分类能叠加（口径是「且」）', R('wWrongQs().length'), 0);
+    R('WF.cat = ""; WF.cause = "A"');
+    eq('到期的错题也按错因筛', R('wDueQs().map(q=>q.id).join(",")'), 'a1');
+    ok('筛选生效时一句话里带上错因', /🏷 记茬了/.test(R('wfLabel()')));
+    R('WF.cause = "__none__"');
+    ok('未标也能说清', /🏷 未标错因/.test(R('wfLabel()')));
+
+    // ⑤ 筛选值存在独立小槽，刷新后还在
+    R('WF.cause = "B"; saveWF();');
+    const R3 = boot({ storage: R('localStorage._d') });
+    eq('刷新后错因筛选还在', R3('WF.cause'), 'B');
+    eq('刷新后错因筛选真的生效', R3('wWrongQs().map(q=>q.id).join(",")'), 'a2');
+    eq('错的筛选值会作废', R3('localStorage.setItem("shuati_duck_v1_wf", JSON.stringify({cause:"Z"})); loadWF(); WF.cause'), '');
+
+    // ⑥ 清除筛选要连错因一起清
+    R('WF = { cat:"单片机", bank:"", type:"", cause:"A" };');
+    ok('清除前确实在筛', R('wfOn()'), true);
+    R('wfReset()');
+    eq('清除后错因没了', R('WF.cause'), '');
+    eq('清除后全部错题回来', R('wWrongQs().length'), 5);
+
+    // ⑦ 筛选条上的「错因」一行：计数不受错因本身影响
+    R('WF = { cat:"", bank:"", type:"", cause:"A" }; renderWF();');
+    const bar = R('$("#w-cause-bar").innerHTML');
+    ok('错因一排画出来了', /data-wcause="A"/.test(bar) && /data-wcause="C"/.test(bar));
+    ok('计数按分类/题库/题型算，不因选了 A 就把 B 显示成 0', /记茬了（2）/.test(bar) && /推不出（1）/.test(bar));
+    ok('「未标」也有入口', /未标（1）/.test(bar));
+    ok('选中的那个高亮', /chip cat-chip b" data-wcause="A"/.test(bar));
+
+    // ⑧ 存盘再读回：错因写在题目上，走 normQ 白名单，漏了就等于「标一次就没」
+    R('S.banks[0].questions[0].cause = "C"; save();');
+    const R2 = boot({ storage: R('localStorage._d') });
+    eq('存盘再读回，错因还在', R2('S.banks[0].questions[0].cause'), 'C');
+  }
+
+  /* ==================== 1w. 模考成绩历史（v18.9） ==================== */
+  group('模考成绩历史：连考几次能看出涨跌');
+  {
+    const R = boot({});
+    eq('一开始没有记录', R('(S.examLog || []).length'), 0);
+    eq('没记录时不画走势', R('examLogHTML()'), '');
+    eq('没记录时趋势为 null', R('examTrend([])'), null);
+
+    // ① 记一笔 + 上限
+    R('for (var i = 0; i < 40; i++) logExam({ date:"2026-12-" + (i + 1), acc: i, graded: 10, mins: 15 });');
+    eq('最多留 30 次（老的不留，白占存档）', R('S.examLog.length'), 30);
+    eq('留下的是最近的那些', R('S.examLog[S.examLog.length - 1].acc'), 39);
+    eq('第一条是第 11 次', R('S.examLog[0].acc'), 10);
+
+    // ② 趋势一句话
+    const tr = R('examTrend([{acc:50},{acc:60},{acc:70}])');
+    eq('次数', tr.n, 3);
+    eq('最近一次', tr.last, 70);
+    eq('平均', tr.avg, 60);
+    eq('最好', tr.best, 70);
+    eq('比上次涨了 10', tr.delta, 10);
+    eq('只有一次时没有涨跌', R('examTrend([{acc:80}]).delta'), 0);
+    eq('退步时是负数', R('examTrend([{acc:80},{acc:65}]).delta'), -15);
+
+    // ③ 画出来的走势：柱高跟分数对应，涨跌用颜色分级
+    R('S.examLog = [{acc:50},{acc:85},{acc:72},{acc:90}];');
+    const html = R('examLogHTML(6)');
+    ok('柱子都画了（有几条画几条）', (html.match(/class="exbar[ "]/g) || []).length === 4);
+    ok('报出考了几次', /考了 4 次/.test(html));
+    ok('报出比上次涨跌', /比上次 \+18%/.test(html));
+    ok('80% 以上标绿、60% 以下标红', /exbar hi/.test(html) && /exbar lo/.test(html));
+
+    // ④ 落盘 + 读回（load 白名单漏搬这行就白记了）
+    R('S.examLog = [{ date:"2026-12-14", acc:72, graded:20, ok:14, no:6, mins:30, name:"单片机" }]; save();');
+    const R2 = boot({ storage: R('localStorage._d') });
+    eq('刷新后成绩历史还在', R2('S.examLog.length'), 1);
+    eq('分数读回来是对的', R2('S.examLog[0].acc'), 72);
+    eq('科目也回来了', R2('S.examLog[0].name'), '单片机');
+
+    // ⑤ 交卷自动记一笔：正确率只算客观题
+    const R3 = boot({ storage: { [LS_KEY]: JSON.stringify({
+      banks: [{ id: 'b1', name: '题库', cat: '单片机', created: 0, questions: [] }],
+      activeBank: 'b1', ai: {}, log: {}, theme: 'light', sources: []
+    }) } });
+    R3(`
+      var q1 = { id:'x1', type:'single', stem:'X1', options:['1','2'], answer:'A', explanation:'', tags:[], difficulty:3, needAnswer:false, star:false, st:{seen:0,ok:0,no:0,last:0}, wrong:null };
+      var q2 = { id:'x2', type:'single', stem:'X2', options:['1','2'], answer:'A', explanation:'', tags:[], difficulty:3, needAnswer:false, star:false, st:{seen:0,ok:0,no:0,last:0}, wrong:null };
+      var q3 = { id:'x3', type:'essay', stem:'X3', answer:'答', explanation:'', tags:[], difficulty:3, needAnswer:false, star:false, st:{seen:0,ok:0,no:0,last:0}, wrong:null };
+      P = { list:[q1,q2,q3], idx:0, ok:0, no:0, done:0, answered:false, review:false, picked:null, selfDone:false,
+            results:{ 0:{picked:'A'}, 1:{picked:'B'}, 2:{picked:'我写的'} },
+            examMode:true, examMinutes:30, examSubject:'单片机', examEndsAt:Date.now()+999999 };
+      finishExam();
+    `);
+    eq('交卷记了一笔', R3('S.examLog.length'), 1);
+    eq('正确率只算客观题（1/2）', R3('S.examLog[0].acc'), 50);
+    eq('客观题题数', R3('S.examLog[0].graded'), 2);
+    eq('简答单独计', R3('S.examLog[0].essay'), 1);
+    eq('记下考的是哪块', R3('S.examLog[0].name'), '单片机');
+    eq('记下用了多少分钟', R3('S.examLog[0].mins'), 30);
+    ok('结算页直接给出走势', /最近几次模考/.test(R3('$("#p-done").innerHTML')));
+    ok('第一次考也能说「考了 1 次」', /考了 1 次/.test(R3('$("#p-done").innerHTML')));
+
+    // ⑥ 练习页那张卡：有记录才出现
+    eq('有记录 → 卡片显示出来', R3('$("#exam-log-card").style.display'), '');
+    ok('卡片里画了柱子', /class="exbar/.test(R3('$("#exam-log-body").innerHTML')));
+    const R4 = boot({});
+    eq('没记录 → 卡片收起来（不留空卡）', R4('$("#exam-log-card").style.display'), 'none');
+    R4('renderExamLog()');
+    eq('没记录时渲染也是收起', R4('$("#exam-log-card").style.display'), 'none');
+  }
+
+  /* ==================== 1x. 交卷后一键 AI 判所有简答（v18.9） ==================== */
+  group('交卷后一键 AI 判所有简答');
+  {
+    // 每道题按顺序返回不同结论：第 1 道 ok、第 2 道抛错、第 3 道 no
+    const mkBank = () => ({
+      [LS_KEY]: JSON.stringify({
+        banks: [{ id: 'b1', name: '题库', cat: '单片机', created: 0, questions: [] }],
+        activeBank: 'b1', ai: {}, log: {}, theme: 'light', sources: []
+      })
+    });
+    const mkSelf = (id, picked) => `({ q:{ id:'${id}', type:'essay', stem:'${id}题干', answer:'参考', explanation:'要点' },
+      picked:'${picked}' })`;
+
+    let n = 0;
+    const R = boot({
+      localKey: 'sk-TEST-0000',
+      storage: mkBank(),
+      fetchImpl: async () => {
+        n++;
+        if (n === 2) return mockErr(500, 'boom');     // 第二道失败
+        return mockOk(n === 1 ? '{"score":92,"verdict":"ok","hit":["要点"],"miss":[],"tip":"不错"}'
+                              : '{"score":20,"verdict":"no","hit":[],"miss":["要点"],"tip":"再看一遍"}');
+      }
+    });
+    R('AI_GAP_MS = 0');   // 沙箱里 setTimeout 是空桩，等待会永远挂住
+    R(`P = { list:[], idx:0, ok:0, no:0, done:0, answered:false, review:false, picked:null, selfDone:false,
+              results:{}, examMode:true, examMinutes:15, examEndsAt:0 };
+       P.selfs = [${mkSelf('e1', '我写的一')}, ${mkSelf('e2', '我写的二')}, ${mkSelf('e3', '我写的三')}];`);
+
+    const p = R('judgeAllEssays(P.selfs, null)');
+    ok('返回的是 Promise（不阻塞页面）', p && typeof p.then === 'function');
+    await p;
+    eq('三道都试着判了（一次请求一道）', n, 3);
+    eq('第一道结论填进去了', R('P.selfs[0].ai.verdict'), 'ok');
+    eq('第二道失败但记下了原因', R('String(P.selfs[1].aiErr || "").length > 0'), true);
+    eq('第二道没有假的结论', R('P.selfs[1].ai'), null);
+    eq('失败没挡住后面那道', R('P.selfs[2].ai.verdict'), 'no');
+
+    // ① 空着的简答不必花钱
+    const R2 = boot({ localKey: 'sk-TEST-0000', storage: mkBank(),
+      fetchImpl: async () => { n++; return mockOk('{"score":90,"verdict":"ok"}'); } });
+    R2('AI_GAP_MS = 0');
+    const before = n;
+    R2(`P = { list:[], idx:0, ok:0, no:0, done:0, selfDone:false, results:{} };
+        P.selfs = [${mkSelf('z1', '')}];`);
+    await R2('judgeAllEssays(P.selfs, null)');
+    eq('空作答不发请求（省一次钱）', n, before);
+    eq('空作答也没有结论', R2('!!P.selfs[0].ai'), false);
+
+    // ② 没配 Key：一句人话，不发请求、不报错
+    const R3 = boot({ storage: mkBank(), fetchImpl: async () => { n++; return mockOk('{"score":90,"verdict":"ok"}'); } });
+    R3(`P = { list:[], idx:0, ok:0, no:0, done:0, selfDone:false, results:{} };
+        P.selfs = [${mkSelf('k1', '写了')}];`);
+    await R3('judgeAllEssays(P.selfs, null)');
+    eq('没 Key 时一个请求都不发', n, before);
+    ok('没 Key 时提示去设置里填',
+      /API Key/.test(R3('document._elements.filter(e => e.className === "toast").map(e => e.textContent).join(" | ")')));
+
+    // ③ 按 AI 结论一键记账：确认框点「确定」才动账
+    const R4 = boot({ localKey: 'sk-TEST-0000', storage: mkBank(),
+      fetchImpl: async () => mockOk('{"score":92,"verdict":"ok","tip":"不错"}') });
+    R4('AI_GAP_MS = 0');
+    let m = 0;   // 这个实例自己的计数：别跟外面的 n 串味
+    const R5 = boot({ localKey: 'sk-TEST-0000', storage: mkBank(),
+      fetchImpl: async () => {
+        m++;
+        return mockOk(m % 2 ? '{"score":92,"verdict":"ok"}' : '{"score":20,"verdict":"no"}');
+      } });
+    R5('AI_GAP_MS = 0');
+    R5(`P = { list:[], idx:0, ok:0, no:0, done:0, answered:false, review:false, picked:null, selfDone:false,
+               results:{}, examMode:true, examMinutes:15, examEndsAt:0 };
+        var e1 = { id:'m1', type:'essay', stem:'M1', answer:'答', explanation:'', tags:[], difficulty:3, needAnswer:false, star:false, st:{seen:0,ok:0,no:0,last:0}, wrong:null };
+        var e2 = { id:'m2', type:'essay', stem:'M2', answer:'答', explanation:'', tags:[], difficulty:3, needAnswer:false, star:false, st:{seen:0,ok:0,no:0,last:0}, wrong:null };
+        P.selfs = [{ q:e1, picked:'我的答案一' }, { q:e2, picked:'我的答案二' }];`);
+    await R5('judgeAllEssays(P.selfs, null)');
+    eq('两道都判出来了', R5('P.selfs.filter(s => !!s.ai).length'), 2);
+    R5('rateAllByAI(P.selfs)');
+    ok('先弹确认框（别默默动遗忘曲线）', /按 AI 结论记账/.test(R5('$("#modal-root").innerHTML')));
+    eq('还没点确定 → 一道都没记', R5('P.selfs.filter(s => s.rated).length'), 0);
+    R5('$("#modal-root").querySelector("[data-ok]").onclick()');
+    eq('点确定后两道都记了', R5('P.selfs.filter(s => s.rated).length'), 2);
+    eq('判 ok 的按「答到了」记', R5('P.selfs[0].ratedOk'), true);
+    eq('判 no 的按「没答到」记', R5('P.selfs[1].ratedOk'), false);
+    eq('答到的那道排进复习队列', R5('P.selfs[0].q.rev !== null'), true);
+    eq('没答到的那道进错题本', R5('P.selfs[1].q.wrong !== null'), true);
+    eq('部分正确按「没答到」算（少要点就是没掌握）',
+      R5('verdictToOk({verdict:"partial"})'), false);
+
+    // ④ 简答卡里能看见 AI 结论，也保留原来自评按钮
+    const card = R4('examSelfHTML({ q:{ id:"c1", type:"essay", stem:"C1", answer:"参考", explanation:"" }, picked:"我写的", ai:{ score:88, verdict:"ok", hit:["要点"], miss:[], tip:"挺好" } }, 0)');
+    ok('卡片里带上 AI 判分结论', /AI 判分/.test(card) && /88 分/.test(card));
+    ok('AI 判过也还留着自评按钮（最终由人定）', /data-exself="1"/.test(card) && /data-exself="0"/.test(card));
+    const rated = R4('examSelfHTML({ q:{ id:"c2", type:"essay", stem:"C2", answer:"参考" }, picked:"我写的", rated:true, ratedOk:false }, 0)');
+    ok('已自评的题换成结论，不再给按钮', /已记：没答到/.test(rated) && !/data-exself/.test(rated));
+    ok('没判过的题不硬塞 AI 卡', !/AI 判分/.test(R4('examSelfHTML({ q:{ id:"c3", type:"essay", stem:"C3", answer:"参考" }, picked:"x" }, 0)')));
+
+    // ⑤ 汇总条：判完才出现，报清三档
+    R5('paintExamSelfSummary(P.selfs)');
+    const sum = R5('$("#ex-self-sum").innerHTML');
+    ok('汇总报掌握几道', /AI 判掌握 1/.test(sum));
+    ok('汇总报未掌握几道', /未掌握 1/.test(sum));
+    ok('都记过了就不再给「一键记账」', !/data-exai-all/.test(sum));
+  }
+
   report();
 })();

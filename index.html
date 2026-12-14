@@ -376,6 +376,21 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
 .wfl select{font-size:13px;padding:5px 8px;max-width:380px;flex:0 1 auto}
 #w-flt-now{font-size:12px;line-height:1.7}
 #w-flt-foot .btn{touch-action:manipulation}
+/* ---------- 错因标签（v18.9）----------
+   答错处 / 错题回顾 / 错题本三处共用这一行，做成一行小 chip：
+   点一下就标上，再点一下取消。移动端够得着（≥28px 行高）。 */
+.causes{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
+.causes .chip{font-size:11.5px;line-height:1.6;cursor:pointer;user-select:none}
+.causes .chip[data-cause]{opacity:.85}
+.causes .chip[data-cause]:hover{border-color:var(--brand-2);color:var(--brand);opacity:1}
+/* ---------- 模考成绩柱状（v18.9）----------
+   不引图表库：八根柱子而已，用 flex + 高度就够。
+   80% 以上绿、60% 以下红，中间品牌色 —— 一眼看出「这几次是涨是跌」。 */
+.exbars{display:flex;align-items:flex-end;gap:6px;height:56px;margin-top:10px}
+.exbar{flex:1 1 0;max-width:34px;min-width:8px;border-radius:6px 6px 2px 2px;
+  background:var(--brand-soft);border:1px solid var(--brand);cursor:default}
+.exbar.hi{background:var(--ok-soft);border-color:var(--ok)}
+.exbar.lo{background:var(--err-soft);border-color:var(--err)}
 /* ---------- 题库一览（就地改名/删除/批量删） ---------- */
 .bm-grp{border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:8px}
 .bm-gh{display:flex;align-items:center;gap:8px;padding:8px 11px;background:var(--surface-2);
@@ -854,6 +869,14 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
           <h3>📅 考前计划</h3>
           <div id="exam-plan"></div>
         </div>
+        <div class="card" id="exam-log-card" style="display:none">
+          <div class="row">
+            <h3 style="margin:0">📈 模考成绩</h3>
+            <div class="grow"></div>
+            <button class="btn sm ghost" id="exam-log-clear">清空记录</button>
+          </div>
+          <div id="exam-log-body" style="margin-top:8px"></div>
+        </div>
         <div class="card">
           <h3>今日概览</h3>
           <div class="grid4" id="p-overview"></div>
@@ -899,6 +922,7 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
         <div class="wfl" id="w-cat-bar"></div>
         <div class="wfl" id="w-bank-bar"></div>
         <div class="wfl" id="w-type-bar"></div>
+        <div class="wfl" id="w-cause-bar"></div>
         <div class="row" id="w-flt-foot" style="margin-top:12px;gap:8px;flex-wrap:wrap"></div>
       </div>
       <div class="row" style="margin:-4px 0 12px;flex-wrap:wrap;gap:8px">
@@ -1242,9 +1266,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.8';
+const APP_VER = '18.9';
 const APP_VER_DATE = '12-14';
 const APP_VER_LOG = [
+  { v: '18.9', d: '12-14', t: '交卷后可「让 AI 一次判完所有简答」；错题可标错因（记茬/推不出/没还原）并按病因筛；模考成绩留历史看走势' },
   { v: '18.8', d: '12-14', t: '模考可考简答题（交卷后逐题自评，不花钱）；题库一览搬到首屏可搜索、默认折叠；交卷后自动滚到成绩' },
   { v: '18.7', d: '12-13', t: '便携性优化：题库一览就地删/批量删还能撤销、错题按题库折叠分组、一键复习今天（错题+复习合成一队）' },
   { v: '18.6', d: '12-13', t: '错题本可按「分类 / 题库 / 题型」圈范围：只练某一门课、某一章，重练和打印都跟着筛' },
@@ -1451,6 +1476,18 @@ const TYPE_BADGE = {
   essay:    { cls: 'essay',    txt: '📝 简答题', hint: '写完可让 AI 判分' }
 };
 const INTERVALS = [1, 2, 4, 7, 15, 30]; // 艾宾浩斯间隔（天）
+/* 错因标签（v18.9）：错题本按章节只能圈出「哪一章弱」，说不出「弱在哪」。
+   三种病的治法完全不同，标出来才能按病因复习：
+   A 记茬了 —— 知识点本身没记住/记混了 → 回去背、做口诀卡
+   B 推不出 —— 记住了概念，但推不到答案那一步 → 练思路、看解析的前两步
+   C 没还原 —— 知道原理，算/写的时候错了 → 限时手算、检查步骤
+   只三档，不再细分：标签一多就没人愿意标，标不动的功能等于没有。 */
+const CAUSES = { A: '记茬了', B: '推不出', C: '没还原' };
+const CAUSE_TIP = {
+  A: '记茬了：知识点本身没记住，或者记混了',
+  B: '推不出：概念记住了，但推不到答案那一步',
+  C: '没还原：知道原理，算/写的时候出错了'
+};
 const PRESETS = {
   qwen: { endpoint: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions', model: 'qwen-plus' },
   deepseek: { endpoint: 'https://api.deepseek.com/chat/completions', model: 'deepseek-chat' },
@@ -1489,6 +1526,7 @@ const AI_ENDPOINT_PRESET = 'https://api.deepseek.com/chat/completions';
 const AI_MODEL_PRESET = 'deepseek-chat';                           // 推理模型可填 deepseek-reasoner
 const AI_PROXY = 'http://127.0.0.1:8787/v1/chat/completions';     // 本地代理兜底地址
 
+const EXAM_LOG_CAP = 30;   // 模考成绩历史留最近 30 次（再多也没人翻，还白占存档）
 let S = {
   banks: [],
   activeBank: null,
@@ -1512,11 +1550,14 @@ let S = {
   /* 断点续刷：刷到一半被切断（手机上最容易被锁屏/切微信打断）时留下的一张「书签」。
      只存题目 id 名单 + 进度 + 作答结果，不存题目副本 —— 题目可能被编辑或删除，
      按 id 现查才是准的，也不会把题库在存档里抄第二份撑大 localStorage。 */
-  practice: null
+  practice: null,
+  /* 模考成绩历史（v18.9）：每交一次卷追加一条，最多留 30 次。
+     考前最想知道「我有没有在涨」，只存最近一次总分是看不出来的。
+     { at, date, name, total, graded, ok, no, acc, mins, essay, essayDone } */
+  examLog: []
 };
 
 /* ---------- 数据保险箱（纯函数为主，便于单测） ---------- */
-
 // localStorage 是按「协议+域名+端口」隔离的：双击打开（file://）和预览窗口
 // （http://127.0.0.1:xxxx）是两套互不相通的存档，这是「数据突然没了」的头号原因。
 function dataOrigin() {
@@ -1823,6 +1864,9 @@ function load() {
     // 断点续刷的书签（漏搬这行的话，刚刷一半的进度刷新后就凭空消失了）
     S.practice = (d.practice && typeof d.practice === 'object' && Array.isArray(d.practice.ids))
       ? d.practice : null;
+    // 模考成绩历史（漏搬这行 = 考完看一眼，刷新就归零，永远攒不出「趋势」）
+    S.examLog = Array.isArray(d.examLog)
+      ? d.examLog.filter(x => x && typeof x === 'object').slice(-EXAM_LOG_CAP) : [];
   }
   // 本地没存过 Key 时，用代码里预置的值兜底（方便提前配好，开箱即用）
   if (!S.ai.key && aiKeyPreset()) S.ai.key = aiKeyPreset();
@@ -2667,7 +2711,13 @@ function normQ(q) {
     bad: !!q.bad,   // 「这题有问题」：重新出题时会把这些题干喂给 AI 避开/重写
     st: Object.assign({ seen: 0, ok: 0, no: 0, last: null }, q.st || {}),
     wrong: q.wrong || null,  // { level, nextAt, cnt } 错题本的遗忘曲线（只管答错的）
-    rev: q.rev || null       // { level, nextAt } 全题库遗忘曲线：做对的题也按 1/2/4/7/15/30 天排复习
+    rev: q.rev || null,      // { level, nextAt } 全题库遗忘曲线：做对的题也按 1/2/4/7/15/30 天排复习
+    /* 错因标签（v18.9）：A 记茬 / B 推不出 / C 没还原，空串 = 没标。
+       为什么要它：错题本按章节筛只能告诉你「哪一章弱」，说不出「弱在哪」——
+       是公式没记住、还是记住了但推不到答案、还是知道原理却算错了。
+       三种病的治法完全不同（背 / 练思路 / 限时算），标出来复习时能按病因圈题。
+       normQ 是白名单式重建，这里不带上就等于「标了刷一次就没了」。 */
+    cause: (q.cause === 'A' || q.cause === 'B' || q.cause === 'C') ? q.cause : ''
   };
 }
 /* 章节标签 _cat 必须活着走出 normQ。
@@ -4276,7 +4326,9 @@ function qItemHTML(q, i, pendingMode, wrongMode) {
         (q.bad ? '<span class="chip err">👎 有问题</span>' : '') +
         (q.st.seen ? '<span class="chip ' + (acc >= 70 ? 'ok' : 'err') + '">正确率 ' + acc + '%</span>' : '<span class="chip">未练</span>') +
         (q.wrong ? '<span class="chip err">错 ' + q.wrong.cnt + ' 次</span>' : '') +
+        (q.cause ? '<span class="chip warn" title="' + esc(CAUSE_TIP[q.cause] || '') + '">🏷 ' + CAUSES[q.cause] + '</span>' : '') +
       '</div>' +
+      (wrongMode ? causeChipsHTML(q) : '') +
     '</div>' +
     '<div class="acts">' +
       (selecting ? '' :
@@ -4317,6 +4369,7 @@ function refreshAfterEdit(pendingMode) {
 }
 function bindQList(box, pendingMode) {
   const pool = () => pendingMode ? pending : allQ();
+  bindCauseChips(box);   // 错因标签三处共用；错题本那列每条都有一行
   $$('[data-edit]', box).forEach(b => b.onclick = () => editQ(pool().find(q => q.id === b.dataset.edit), pendingMode));
   $$('[data-delq]', box).forEach(b => b.onclick = () => {
     const id = b.dataset.delq;
@@ -5244,7 +5297,10 @@ function resumePractice() {
   if (r) {
     const q = P.list[idx];
     if (r.essay) showEssayReview(q);
-    else $('#fb-slot').innerHTML = objFeedbackHTML(q, { ok: r.ok, detail: r.detail || '' });
+    else {
+      $('#fb-slot').innerHTML = objFeedbackHTML(q, { ok: r.ok, detail: r.detail || '' });
+      bindCauseChips($('#fb-slot'));
+    }
   }
   syncJump();
 }
@@ -5448,6 +5504,7 @@ function submit() {
   P.results[P.idx] = { picked: P.picked, ok: res.ok, detail: res.detail || '' };
   renderQ(); // 锁定选项 / 回填已填答案 / 更新按钮文案
   $('#fb-slot').innerHTML = objFeedbackHTML(q, res);
+  bindCauseChips($('#fb-slot'));
   $('#p-ok').textContent = '✓ ' + P.ok;
   $('#p-no').textContent = '✗ ' + P.no;
   syncJump();
@@ -5480,6 +5537,7 @@ function peekAnswer() {
     P.results[P.idx] = { picked: P.picked, ok: false, detail: res.detail, peek: true };
     renderQ();
     $('#fb-slot').innerHTML = objFeedbackHTML(q, res, '🙈 直接看答案（记未掌握）');
+    bindCauseChips($('#fb-slot'));
   }
   $('#p-ok').textContent = '✓ ' + P.ok;
   $('#p-no').textContent = '✗ ' + P.no;
@@ -5487,6 +5545,52 @@ function peekAnswer() {
   persistPractice();
   toast('📌 已记入错题本，之后会自动安排重练');
   return true;
+}
+
+/* ---------- 错因标签（v18.9）----------
+   标在题目上（q.cause = 'A'|'B'|'C'|''），复习时能按病因圈题：记茬了就回去背、
+   推不出就看前两步思路、没还原就限时手算。按章节筛只能知道「哪章弱」，说不出「弱在哪」。
+   三个入口：练习答错处、交卷后的错题回顾、错题本每条 —— 都是「刚知道自己错了」的那一刻。 */
+function causeChipsInner(q) {
+  return '<span class="muted" style="font-size:11.5px">为什么错？</span>' +
+    Object.keys(CAUSES).map(k =>
+      '<span class="chip cat-chip' + (q.cause === k ? ' b' : '') + '" data-cause="' + esc(q.id) +
+      '" data-cause-k="' + k + '" title="' + esc(CAUSE_TIP[k]) + '">' + CAUSES[k] + '</span>').join('');
+}
+function causeChipsHTML(q) {
+  if (!q) return '';
+  return '<div class="causes">' + causeChipsInner(q) + '</div>';
+}
+// 纯数据动作：点同一个再点一次 = 取消（标错了好改）
+function setCause(q, k) {
+  if (!q || !CAUSES[k]) return '';
+  q.cause = (q.cause === k) ? '' : k;
+  save();
+  return q.cause;
+}
+/* 就地重绘这一行，不整页刷：错题本一屏几十条，重绘会把人滚回顶部。
+   但如果正按错因筛着，改掉错因后这题本就该从列表里消失 —— 那种情况整页重绘才对。 */
+function bindCauseChips(box) {
+  $$('[data-cause]', box || document).forEach(el => el.onclick = e => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    const id = el.dataset.cause;
+    const q = allQ().find(x => x.id === id) || (P.list || []).find(x => x.id === id);
+    if (!q) return;
+    const now = setCause(q, el.dataset.causeK);
+    toast(now ? '🏷 记下了：' + CAUSES[now] : '已取消错因');
+    if (WF.cause) { renderWrong(); return; }       // 筛选在生效：位置可能要变
+    // 先判「是不是在错题本里」再动 DOM：innerHTML 一换，el 就脱离文档了，
+    // 这时候再 closest('#w-list') 永远是 null，计数会偷偷不更新。
+    let inWrongList = false;
+    try { inWrongList = typeof el.closest === 'function' && !!el.closest('#w-list'); } catch (e2) {}
+    const wrap = el.parentNode;
+    if (wrap && wrap.classList && wrap.classList.contains('causes')) {
+      wrap.innerHTML = causeChipsInner(q);
+      bindCauseChips(wrap);
+    }
+    // 在错题本里改错因 → 顶部「错因」那行的计数跟着变（否则显示 记茬了（0）很打脸）
+    if (inWrongList) renderWF();
+  });
 }
 
 // 客观题反馈（答对/答错 + 正确答案 + 解析），回看已答题目时复用
@@ -5498,7 +5602,9 @@ function objFeedbackHTML(q, res, head) {
       '　正确答案：<span class="ans">' + nl2br(rightTxt) + '</span>' +
       (res.detail ? '<div style="margin-top:4px;font-size:12.5px">' + esc(res.detail) + '</div>' : '') +
     '</div>' +
-    (q.explanation ? '<div class="expl"><b>解析：</b>' + nl2br(q.explanation) + '</div>' : '');
+    (q.explanation ? '<div class="expl"><b>解析：</b>' + nl2br(q.explanation) + '</div>' : '') +
+    // 答错的地方顺便问一句「为什么错」—— 那会儿人最清楚，过了就只剩一个红叉
+    (res.ok ? '' : causeChipsHTML(q));
 }
 
 /* 简答题「是否已经自评（记账）」。不能只看 r.essay —— AI 判过分、或者只提交了
@@ -5847,7 +5953,10 @@ function gotoQ(i) {
   if (r && !P.examMode) {
     const q = P.list[i];
     if (r.essay) showEssayReview(q);
-    else $('#fb-slot').innerHTML = objFeedbackHTML(q, { ok: r.ok, detail: r.detail || '' });
+    else {
+      $('#fb-slot').innerHTML = objFeedbackHTML(q, { ok: r.ok, detail: r.detail || '' });
+      bindCauseChips($('#fb-slot'));
+    }
   }
   syncJump();
   persistPractice();
@@ -5968,11 +6077,15 @@ function startExam() {
      对着参考答案逐题自评「答到了 / 没答到」—— 对完答案才记账，既不花钱也不用等。
      客观题仍然交卷即判分；成绩只算客观题，简答单独计数，不拉低正确率。 */
   if (!qs.length) return toast('这个条件下没有可考的题');
-  if (essayN) toast('这次含 ' + essayN + ' 道简答：交卷后逐题自评（不花钱、不用等 AI）', 'long');
+  if (essayN) toast('这次含 ' + essayN + ' 道简答：交卷后可逐题自评，也能「让 AI 一次判完」', 'long');
+  // 记下这次考的是哪块（成绩历史里要标出来，不然「上次 72%」是哪门的都分不清）
+  const bankSel = $('#p-bank').value;
+  const examSubject = !bankSel || bankSel === '__all' ? '全部题库'
+    : ((S.banks.find(b => b.id === bankSel) || {}).name || '全部题库');
   go('practice'); // 重置到设置页态，再打开运行态
   clearPractice();  // 模考不进续刷：开考先清掉任何旧书签
   P = { list: qs, idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null,
-        selfDone: false, results: {}, examMode: true, examMinutes: minutes,
+        selfDone: false, results: {}, examMode: true, examMinutes: minutes, examSubject: examSubject,
         examEndsAt: Date.now() + minutes * 60000 };
   $('#p-setup').style.display = 'none';
   $('#p-done').style.display = 'none';
@@ -6044,6 +6157,14 @@ function finishExam() {
   const total = list.length;
   const graded = total - selfs.length;   // 只有客观题参与正确率
   const acc = graded ? Math.round(P.ok / graded * 100) : 0;
+  /* 记一笔成绩（v18.9）：只看最近一次看不出「在涨还是在退」，
+     攒着才有意义。落盘要显式 save()——record() 是在这之前逐题调的。 */
+  logExam({
+    at: Date.now(), date: today(), name: P.examSubject || '全部题库',
+    total: total, graded: graded, ok: P.ok, no: P.no, acc: acc,
+    mins: P.examMinutes, essay: selfs.length
+  });
+  save();
   const rows = list.map((q, i) => {
     if (q.type === 'essay') return '';      // 简答还没判分，放到下面自评区，别混进错题回顾
     const r = P.results[i];
@@ -6051,7 +6172,9 @@ function finishExam() {
     if (good) return '';
     return '<div class="exq"><div class="st">' + nl2br(q.stem) + '</div>' +
       '<div class="an"><span class="chip err">你的答案 ' + esc(pickedText(q, r ? r.picked : null)) + '</span>' +
-      '<span class="chip ok">正确答案 ' + esc(answerText(q)) + '</span></div></div>';
+      '<span class="chip ok">正确答案 ' + esc(answerText(q)) + '</span></div>' +
+      // 刚交完卷最清楚自己为什么错，顺手标一下错因（复习时能按病因圈题）
+      causeChipsHTML(q) + '</div>';
   }).join('');
   $('#p-done').style.display = '';
   $('#p-done').innerHTML = '<div class="card" style="padding:26px">' +
@@ -6073,6 +6196,14 @@ function finishExam() {
       // 别让人先翻过十几条错题回顾才看到「还有事没做」
       ? '<div style="margin-top:18px;border-top:1px solid var(--border);padding-top:14px">' +
         '<div style="font-size:13px;font-weight:700;margin-bottom:4px">📝 简答对答案（' + selfs.length + ' 道）</div>' +
+        // 一键判分（v18.9）：以前考完十道简答要回普通练习一题一题点，来回十次。
+        // 放在这块最前面 —— 想省事的人一眼就看到，不想花钱的往下滚就是自评按钮。
+        '<div class="row" style="margin:6px 0 4px;flex-wrap:wrap;gap:8px">' +
+          '<button class="btn sm" id="btn-judge-all">📝 让 AI 把这 ' +
+            selfs.filter(s => String(s.picked || '').trim()).length + ' 道一次判完</button>' +
+          '<span class="muted" style="font-size:11.5px;line-height:1.6">用自己的 Key，会花点钱、要等几十秒；判完仍由你点一下确认</span>' +
+        '</div>' +
+        '<div id="ex-self-sum" class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>' +
         '<div class="muted" style="font-size:11.5px;margin-bottom:10px">' +
         '对着参考答案看自己写的：点「答到了」进复习队列，点「没答到」进错题本。</div>' +
         selfs.map((s, k) => examSelfHTML(s, k)).join('') + '</div>'
@@ -6081,34 +6212,144 @@ function finishExam() {
       ? '<div style="margin-top:18px;border-top:1px solid var(--border);padding-top:14px">' +
         '<div style="font-size:13px;font-weight:700;margin-bottom:10px">错题回顾（已自动进错题本，按遗忘曲线安排重练）</div>' + rows + '</div>'
       : (selfs.length ? '' : '<div class="empty" style="padding:18px"><div class="big">🎉</div><div>全对，稳！</div></div>')) +
+    // 成绩走势（v18.9）：这次的分和最近几次放一起，才看得出有没有在涨
+    (examLogHTML(6)
+      ? '<div style="margin-top:18px;border-top:1px solid var(--border);padding-top:14px">' +
+        '<div style="font-size:13px;font-weight:700;margin-bottom:6px">📈 最近几次模考</div>' +
+        examLogHTML(6) + '</div>'
+      : '') +
     '<div class="row end" style="margin-top:18px">' +
     '<button class="btn" id="btn-ok-done">好的</button>' +
     '<button class="btn primary" id="btn-again">再考一次</button></div></div>';
+  bindCauseChips($('#p-done'));   // 错题回顾里那行「为什么错？」
   const okBtn = $('#btn-ok-done');
   if (okBtn) okBtn.onclick = () => ($('#p-done').style.display = 'none');
   const agBtn = $('#btn-again');
   if (agBtn) agBtn.onclick = () => { $('#p-done').style.display = 'none'; startExam(); };
   scrollToDone();
   /* 简答自评：点了才记账（record 会自己安排复习 / 进错题本）。
-     只重绘这一块的两个按钮，不整页重绘 —— 评到第六题时不该把前五题的结论刷掉。 */
-  $$('#p-done [data-exself]').forEach(b => b.onclick = () => {
-    const k = +b.dataset.k, s = selfs[k];
-    if (!rateExamEssay(selfs, k, b.dataset.exself === '1')) return;
-    const isOk = b.dataset.exself === '1';
-    const row = document.querySelector('#p-done [data-self-row="' + k + '"]');
-    const acts = row && row.querySelector('[data-acts]');
-    if (acts) {
-      acts.innerHTML = '<span class="chip ' + (isOk ? 'ok' : 'err') + '">' +
-        (isOk ? '😎 已记：答到了，进复习队列' : '😵 已记：没答到，进错题本了') + '</span>';
-    }
-    const leftN = selfs.filter(x => !x.rated).length;
-    const lb = $('#ex-self-left');
-    if (lb) lb.textContent = leftN ? '📝 简答 ' + leftN + ' 道待自评' : '✅ 简答都评完了';
-    if (!leftN) toast('简答都评完了，成绩已记账', 'long');
-  });
+     只重绘这一题那块，不整页重绘 —— 评到第六题时不该把前五题的结论刷掉。 */
+  bindExamSelfBtns(selfs);
+  paintExamSelfSummary(selfs);
+  const jb = $('#btn-judge-all');
+  if (jb) jb.onclick = () => judgeAllEssays(selfs, jb);
   P.list = [];
   renderPracticeOverview();
   renderExamPlan();
+  renderExamLog();
+}
+
+/* ---------- 简答一键 AI 判分（v18.9）----------
+   背景：AI 判分入口原来只在普通练习里，一题一次。考完十道简答要来回十次，
+   实际没人会去判，等于这个能力在模考场景下不存在。
+   做法：串行跑完，逐题把结论画进结算页那块卡片；不再另开弹窗。
+   三条底线不变（见 judgeEssay 上方）：只做参考不替人记账、失败不挡路、判过不重复花钱。
+   串行不并发：并发几路反而容易被限流，进度条也没法说话。 */
+// 两道之间的间隔（毫秒）。写成可改变量只为一个原因：单测里要把等待去掉，
+// 否则测试的 setTimeout 是空桩，Promise 永远不 resolve，整组测试卡死。
+let AI_GAP_MS = 120;
+async function judgeAllEssays(selfs, btn) {
+  const all = selfs || [];
+  const todo = all.filter(s => !s.ai && String(s.picked || '').trim());
+  if (!todo.length) {
+    if (all.some(s => s.ai)) {
+      return toast('这几道都判过了 —— 不重复花钱；想改结论直接点下面的「答到了 / 没答到」', 'long');
+    }
+    return toast(all.length
+      ? '这些简答都是空着的，没什么可判 —— 直接对着答案自评吧'
+      : '这里没有简答可判', 'long');
+  }
+  if (!S.ai.endpoint || !S.ai.key) {
+    return toast('还没配 API Key：设置 → 🤖 AI 接口，填一次就能用（不配也能自己评）', 'long');
+  }
+  const n = todo.length;
+  let done = 0, fail = 0;
+  if (btn) { btn.disabled = true; btn.textContent = '🤖 判分中 0/' + n; }
+  for (let i = 0; i < todo.length; i++) {
+    const s = todo[i];
+    if (btn && btn.isConnected) btn.textContent = '🤖 判分中 ' + (i + 1) + '/' + n;
+    s.ai = null; s.aiErr = '';
+    try {
+      s.ai = await judgeEssay(s.q, s.picked);
+      done++;
+      delete s.aiErr;
+    } catch (e) {
+      fail++;
+      s.aiErr = String((e && e.message) || e);
+    }
+    paintSelfRow(selfs, selfs.indexOf(s));   // 判一道亮一道，不必等最后一道
+    paintExamSelfSummary(selfs);
+    if (i < todo.length - 1 && AI_GAP_MS > 0) await new Promise(r => setTimeout(r, AI_GAP_MS));  // 稍微喘一下
+  }
+  if (btn) {
+    // 全判成了就把按钮按住：否则「再判一遍」看着像能重判，点了却什么都不做
+    if (fail) { btn.disabled = false; btn.textContent = '🔁 重判失败的 ' + fail + ' 道'; }
+    else { btn.disabled = true; btn.textContent = '🤖 都判完了'; }
+  }
+  toast(fail
+    ? '🤖 判完 ' + done + ' 道，' + fail + ' 道没成（可再点一次重判，或自己评）'
+    : '🤖 ' + done + ' 道都判完了：点「答到了 / 没答到」确认才记账', 'long');
+}
+
+/* 只重绘一道简答卡（AI 结论会一起重画）。整块换掉再重新绑：
+   比手工改 DOM 稳 —— 已自评的题要变成结论 chip，AI 卡也要留着。 */
+function paintSelfRow(selfs, k) {
+  const row = document.querySelector('#p-done [data-self-row="' + k + '"]');
+  if (!row) return;
+  row.outerHTML = examSelfHTML(selfs[k], k);
+  bindExamSelfBtns(selfs);
+}
+function bindExamSelfBtns(selfs) {
+  $$('#p-done [data-exself]').forEach(b => b.onclick = () => {
+    const k = +b.dataset.k;
+    if (!rateExamEssay(selfs, k, b.dataset.exself === '1')) return;
+    paintSelfRow(selfs, k);
+    paintExamSelfSummary(selfs);
+    if (!selfs.filter(x => !x.rated).length) toast('简答都评完了，成绩已记账', 'long');
+  });
+}
+/* 简答汇总条：AI 判完才出现 —— 掌握/部分/未掌握各几道 + 一个「按结论记账」。
+   为什么要汇总：判完十道后自评按钮还是十个，人只想确认「AI 说的跟我看的一致」，
+   不想再一题一题点两下。 */
+function paintExamSelfSummary(selfs) {
+  const left = selfs.filter(x => !x.rated).length;
+  const lb = $('#ex-self-left');
+  if (lb) lb.textContent = left ? '📝 简答 ' + left + ' 道待自评' : '✅ 简答都评完了';
+  const sum = $('#ex-self-sum');
+  if (!sum) return;
+  const ai = selfs.filter(s => s.ai);
+  const pend = selfs.filter(s => !s.rated && s.ai);
+  if (!ai.length) { sum.innerHTML = ''; return; }
+  const okN = ai.filter(s => verdictToOk(s.ai)).length;
+  const partN = ai.filter(s => s.ai.verdict === 'partial').length;
+  const noN = ai.length - okN - partN;
+  sum.innerHTML =
+    '<span class="chip ok">AI 判掌握 ' + okN + '</span>' +
+    (partN ? '<span class="chip warn">部分正确 ' + partN + '</span>' : '') +
+    (noN ? '<span class="chip err">未掌握 ' + noN + '</span>' : '') +
+    (pend.length ? '<button class="btn sm primary" data-exai-all="1">✅ 按 AI 结论记账（' + pend.length + ' 道）</button>' : '') +
+    '<span class="muted" style="font-size:11.5px">AI 只是参考，记账前每道题还能自己改</span>';
+  const ab = $('#ex-self-sum [data-exai-all]');
+  if (ab) ab.onclick = () => rateAllByAI(selfs);
+}
+/* 一次把 AI 结论记进账（要过一次确认：它会动遗忘曲线和错题本）。
+   部分正确按「没答到」算 —— 跟 verdictToOk 一个口径：少要点就是没掌握。 */
+function rateAllByAI(selfs) {
+  const pend = (selfs || []).filter(s => !s.rated && s.ai);
+  if (!pend.length) return toast('还没有可用的 AI 结论');
+  const okN = pend.filter(s => verdictToOk(s.ai)).length;
+  modal('按 AI 结论记账',
+    '<p>AI 判了 <b>' + pend.length + '</b> 道简答：<b>掌握 ' + okN + '</b> 道、<b>未掌握 ' +
+      (pend.length - okN) + '</b> 道（含部分正确）。</p>' +
+    '<p class="muted" style="font-size:12.5px">掌握 → 进复习队列；未掌握 → 进错题本。' +
+    'AI 也会看走眼，记错了到错题本点「✅ 已掌握」清掉就行。</p>',
+    () => {
+      let n = 0;
+      pend.forEach(s => { if (rateExamEssay(selfs, selfs.indexOf(s), verdictToOk(s.ai))) n++; });
+      selfs.forEach((s, k) => paintSelfRow(selfs, k));
+      paintExamSelfSummary(selfs);
+      toast('已按 AI 结论记 ' + n + ' 道', 'long');
+    }, '按 AI 结论记账');
 }
 
 /* 简答自评的记账动作，和 DOM 分开写：单测可以直接调这一层。
@@ -6117,25 +6358,32 @@ function rateExamEssay(selfs, k, isOk) {
   const s = selfs && selfs[k];
   if (!s || s.rated) return false;
   s.rated = true;
+  s.ratedOk = !!isOk;   // 重绘时靠它把这两个键换成结论 chip
   record(s.q, !!isOk);
   return true;
 }
 
-/* 简答自评块：题干 + 我写的 + 参考答案 + 评分要点 + 两个键。
-   刻意不做 AI 判分：交卷这一下不该让三十道题排队等模型（还花钱）。
-   想 AI 判就去普通练习，那里有逐题判分。 */
+/* 简答自评块：题干 + 我写的 + 参考答案 + 评分要点 + AI 结论（判过才有）+ 两个键。
+   默认不做 AI 判分（交卷这一下不该让三十道题排队等模型、还花钱）；
+   想省事就点上方的「让 AI 一次判完」，判完这张卡里会多一块 AI 分析。
+   已自评的题不再给按钮，换成结论 chip —— 重绘时靠 s.ratedOk 复现。 */
 function examSelfHTML(s, k) {
   const q = s.q;
   const mine = String(s.picked || '').trim();
+  const acts = s.rated
+    ? '<span class="chip ' + (s.ratedOk ? 'ok' : 'err') + '">' +
+        (s.ratedOk ? '😎 已记：答到了，进复习队列' : '😵 已记：没答到，进错题本了') + '</span>'
+    : '<button class="btn sm" data-exself="1" data-k="' + k + '">😎 答到了</button>' +
+      '<button class="btn sm danger" data-exself="0" data-k="' + k + '">😵 没答到</button>';
   return '<div class="exself" data-self-row="' + k + '">' +
     '<div class="st"><b>' + (k + 1) + '.</b> ' + nl2br(q.stem) + '</div>' +
     '<div class="mine">' + (mine ? nl2br(mine) : '（这题空着没写）') + '</div>' +
     '<div class="expl"><b>参考答案：</b>' + nl2br(q.answer || '（题库里还没填答案，按评分要点自己估）') + '</div>' +
     (q.explanation ? '<div class="expl"><b>评分要点：</b>' + nl2br(q.explanation) + '</div>' : '') +
-    '<div class="row" style="margin-top:8px" data-acts>' +
-      '<button class="btn sm" data-exself="1" data-k="' + k + '">😎 答到了</button>' +
-      '<button class="btn sm danger" data-exself="0" data-k="' + k + '">😵 没答到</button>' +
-    '</div></div>';
+    '<div data-exai>' + (s.ai ? essayAIHTML(s.ai) : '') + '</div>' +
+    (s.aiErr ? '<div class="muted" style="margin-top:8px;font-size:12px">⚠ 这道没判成：' +
+      esc(s.aiErr) + '　（自己评也一样）</div>' : '') +
+    '<div class="row" style="margin-top:8px" data-acts>' + acts + '</div></div>';
 }
 
 /* ---------- 考前计划 ----------
@@ -6223,6 +6471,71 @@ $('#btn-clear-exam').onclick = () => {
   S.examName = ''; S.examDate = '';
   save(); fillExam(); renderExamPlan(); toast('已清除考试倒计时');
 };
+/* ---------- 模考成绩历史（v18.9）----------
+   以前交完卷只给一个「这次 68%」，考完就没了。考前真正想知道的是
+   「这七次有没有在涨、上次是不是退步了」—— 只留最后一次看不出来。
+   存在 S.examLog（顶层字段，已在 load() 白名单里搬），最多留 30 次。 */
+function logExam(rec) {
+  if (!rec || typeof rec !== 'object') return S.examLog || [];
+  S.examLog = (Array.isArray(S.examLog) ? S.examLog : []).concat([rec]).slice(-EXAM_LOG_CAP);
+  return S.examLog;
+}
+// 趋势一句话：次数 / 平均 / 最好 / 最近 / 比上次涨跌
+function examTrend(rows) {
+  rows = Array.isArray(rows) ? rows : (S.examLog || []);
+  if (!rows.length) return null;
+  const accs = rows.map(r => Number(r && r.acc) || 0);
+  const last = accs[accs.length - 1];
+  const prev = accs.length > 1 ? accs[accs.length - 2] : null;
+  return {
+    n: rows.length,
+    last: last,
+    prev: prev,
+    delta: prev === null ? 0 : last - prev,
+    avg: Math.round(accs.reduce((a, b) => a + b, 0) / accs.length),
+    best: accs.reduce((a, b) => Math.max(a, b), 0)
+  };
+}
+function examLogHTML(limit) {
+  const all = S.examLog || [];
+  if (!all.length) return '';
+  const rows = all.slice(-(limit || 8));
+  const tr = examTrend(all);
+  const d = tr.delta;
+  const dTone = d > 0 ? 'ok' : d < 0 ? 'err' : '';
+  const bars = rows.map(r => {
+    const acc = Number(r.acc) || 0;
+    const h = Math.max(10, Math.min(52, Math.round(acc * 0.52)));
+    const cls = acc >= 80 ? ' hi' : acc < 60 ? ' lo' : '';
+    const tip = (r.date || '') + '　' + acc + '%　' + (r.graded || 0) + ' 题　' + (r.mins || 0) + ' 分钟' +
+      (r.essay ? '　简答 ' + r.essay + ' 道' : '') + (r.name ? '　' + r.name : '');
+    return '<span class="exbar' + cls + '" style="height:' + h + 'px" title="' + esc(tip) + '"></span>';
+  }).join('');
+  return '<div class="row" style="flex-wrap:wrap;gap:6px">' +
+      '<span class="chip b">考了 ' + tr.n + ' 次</span>' +
+      '<span class="chip">平均 ' + tr.avg + '%</span>' +
+      '<span class="chip ok">最好 ' + tr.best + '%</span>' +
+      (tr.prev === null ? '' : '<span class="chip ' + dTone + '">比上次 ' + (d > 0 ? '+' : '') + d + '%</span>') +
+    '</div>' +
+    '<div class="exbars">' + bars + '</div>' +
+    '<div class="muted" style="font-size:11px;margin-top:4px">' +
+      '左→右按时间排，鼠标/长按柱子看那次的分 · 正确率只算客观题' +
+    '</div>';
+}
+function renderExamLog() {
+  const card = $('#exam-log-card'), body = $('#exam-log-body');
+  if (!card || !body) return;
+  const rows = S.examLog || [];
+  if (!rows.length) { card.style.display = 'none'; return; }
+  card.style.display = '';
+  body.innerHTML = examLogHTML(8);
+  const c = $('#exam-log-clear');
+  if (c) c.onclick = () => modal('清空模考记录',
+    '<p>把 ' + rows.length + ' 次模考成绩记录清掉？</p>' +
+    '<p class="muted" style="font-size:12.5px">只删这张成绩单，题库和做题记录都不动。</p>',
+    () => { S.examLog = []; save(); renderExamLog(); toast('已清空模考记录'); }, '清空');
+}
+
 function renderPracticeOverview() {
   const qs = allQ();
   const seen = qs.filter(q => q.st.seen).length;
@@ -6237,6 +6550,7 @@ function renderPracticeOverview() {
     ['今日复习', dueRevQs().length], ['今日错题', dueQs().length]
   ].map(([k, v]) => '<div class="stat"><div class="lb">' + k + '</div><div class="vl">' + v + '</div></div>').join('');
   renderResumeCard();
+  renderExamLog();
 }
 
 /* ==================== 错题本 ==================== */
@@ -6261,13 +6575,18 @@ function dueRevQs() { const t = today(); return revQs().filter(q => q.rev.nextAt
    不该跟着备份/同步跑到别的设备上去。 */
 const LS_WF = 'shuati_duck_v1_wf';
 const WF_NOCAT = '__none__';   // 「未分类」的哨兵值（'' 已经表示「全部分类」，不能复用）
-let WF = { cat: '', bank: '', type: '' };
+const WF_NOCAUSE = '__none__'; // 「还没标错因」的哨兵值（'' 表示「不分错因」）
+let WF = { cat: '', bank: '', type: '', cause: '' };
 function loadWF() {
   try {
     const d = JSON.parse(storage.getItem(LS_WF) || 'null');
     if (d && typeof d === 'object' && !Array.isArray(d)) {
-      WF = { cat: String(d.cat || ''), bank: String(d.bank || ''), type: String(d.type || '') };
+      WF = {
+        cat: String(d.cat || ''), bank: String(d.bank || ''), type: String(d.type || ''),
+        cause: String(d.cause || '')
+      };
       if (WF.type && !TYPES[WF.type]) WF.type = '';
+      if (WF.cause && WF.cause !== WF_NOCAUSE && !CAUSES[WF.cause]) WF.cause = '';
     }
   } catch (e) {}
 }
@@ -6275,7 +6594,7 @@ function saveWF() {
   try { storage.setItem(LS_WF, JSON.stringify(WF)); } catch (e) {}
 }
 loadWF();   // 开机就把上次的筛选读回来（切出去再进来不会丢）
-function wfOn() { return !!(WF.cat || WF.bank || WF.type); }
+function wfOn() { return !!(WF.cat || WF.bank || WF.type || WF.cause); }
 function wfCatOf(b) { return (b && b.cat) ? b.cat : WF_NOCAT; }
 // 某题库里「错题 + 待复习」的题数（筛选条上的数字用它，比总数更贴题）
 function wfCntOfBank(b) {
@@ -6285,6 +6604,12 @@ function wfCntOfCat(cat) {
   return S.banks.filter(b => wfCatOf(b) === cat)
     .reduce((a, b) => a + wfCntOfBank(b), 0);
 }
+// 某道题在当前「错因」筛选下算不算数（三种错因 + 「未标」）
+function qInCause(q) {
+  if (!WF.cause) return true;
+  const c = (q && q.cause) || '';
+  return WF.cause === WF_NOCAUSE ? !c : c === WF.cause;
+}
 // 按当前筛选圈出来的题池；三种条件都没设时直接返回全部（省一次扫描）
 function wScopeQs() {
   if (!wfOn()) return allQ();
@@ -6292,7 +6617,11 @@ function wScopeQs() {
   S.banks.forEach(b => {
     if (WF.cat && wfCatOf(b) !== WF.cat) return;
     if (WF.bank && b.id !== WF.bank) return;
-    b.questions.forEach(q => { if (!WF.type || q.type === WF.type) out.push(q); });
+    b.questions.forEach(q => {
+      if (WF.type && q.type !== WF.type) return;
+      if (!qInCause(q)) return;
+      out.push(q);
+    });
   });
   return out;
 }
@@ -6310,10 +6639,11 @@ function wfLabel() {
     if (b) parts.push(b.name);
   }
   parts.push(WF.type ? TYPES[WF.type] : '全部题型');
+  if (WF.cause) parts.push(WF.cause === WF_NOCAUSE ? '🏷 未标错因' : '🏷 ' + (CAUSES[WF.cause] || ''));
   return parts.join(' · ');
 }
 function wfReset() {
-  WF = { cat: '', bank: '', type: '' };
+  WF = { cat: '', bank: '', type: '', cause: '' };
   saveWF();
   renderWrong();
 }
@@ -6384,6 +6714,42 @@ function renderWF() {
       saveWF(); renderWrong();
     });
   }
+  // ---- 错因（v18.9）----
+  // 计数只看「分类/题库/题型」圈出来的错题，不受错因本身影响 ——
+  // 否则选了「记茬了」之后其它选项全变 0，就看不出「还剩多少道没标」。
+  const causeBox = $('#w-cause-bar');
+  if (causeBox) {
+    const base = {};
+    S.banks.forEach(b => {
+      if (WF.cat && wfCatOf(b) !== WF.cat) return;
+      if (WF.bank && b.id !== WF.bank) return;
+      b.questions.forEach(q => {
+        if (!q.wrong || (WF.type && q.type !== WF.type)) return;
+        const k = q.cause || WF_NOCAUSE;
+        base[k] = (base[k] || 0) + 1;
+      });
+    });
+    const totCause = Object.keys(base).reduce((s, k) => s + base[k], 0);
+    if (!totCause) {
+      causeBox.style.display = 'none';
+      causeBox.innerHTML = '';
+    } else {
+      causeBox.style.display = '';
+      causeBox.innerHTML = '<span class="wfl-lb">错因</span>' +
+        '<span class="chip cat-chip' + (WF.cause ? '' : ' b') + '" data-wcause="">全部</span>' +
+        Object.keys(CAUSES).map(k => '<span class="chip cat-chip' + (WF.cause === k ? ' b' : '') +
+          '" data-wcause="' + k + '" title="' + esc(CAUSE_TIP[k]) + '">' + CAUSES[k] +
+          '（' + (base[k] || 0) + '）</span>').join('') +
+        (base[WF_NOCAUSE] ? '<span class="chip cat-chip' + (WF.cause === WF_NOCAUSE ? ' b' : '') +
+          '" data-wcause="' + WF_NOCAUSE + '" title="还没标错因的错题：标一遍以后就能按病因复习">' +
+          '未标（' + base[WF_NOCAUSE] + '）</span>' : '');
+      $$('#w-cause-bar [data-wcause]').forEach(el => el.onclick = () => {
+        const v = el.dataset.wcause || '';
+        WF.cause = (WF.cause && WF.cause === v) ? '' : v;   // 再点一次同一个 = 取消
+        saveWF(); renderWrong();
+      });
+    }
+  }
   // ---- 顶部计数 + 当前范围一句话 ----
   const nW = wWrongQs().length, nR = wRevQs().length;
   const nEl = $('#w-flt-n'); if (nEl) nEl.textContent = nW + nR;
@@ -6424,7 +6790,8 @@ function wrongGroupsArr() {
   S.banks.forEach(b => {
     if (WF.cat && wfCatOf(b) !== WF.cat) return;
     if (WF.bank && b.id !== WF.bank) return;
-    const qs = b.questions.filter(q => q.wrong && (!WF.type || q.type === WF.type));
+    // 分组也吃「错因」筛选：筛了「推不出」，分组里就不该还压着别的病因的题
+    const qs = b.questions.filter(q => q.wrong && (!WF.type || q.type === WF.type) && qInCause(q));
     if (qs.length) out.push({ b: b, qs: qs });
   });
   // 题多的排在前面：先看最该清的
@@ -6467,7 +6834,7 @@ function bindWrongGroups(box) {
     if (e && e.stopPropagation) e.stopPropagation();
     const b = S.banks.find(x => x.id === el.dataset.wgGo);
     if (!b) return;
-    const qs = b.questions.filter(q => q.wrong && (!WF.type || q.type === WF.type));
+    const qs = b.questions.filter(q => q.wrong && (!WF.type || q.type === WF.type) && qInCause(q));
     if (!qs.length) return toast('这组没有错题了');
     startList(qs, '⚡ 只刷「' + b.name + '」的 ' + qs.length + ' 道错题');
   });
@@ -6475,7 +6842,7 @@ function bindWrongGroups(box) {
     if (e && e.stopPropagation) e.stopPropagation();
     const b = S.banks.find(x => x.id === el.dataset.wgClear);
     if (!b) return;
-    const qs = b.questions.filter(q => q.wrong && (!WF.type || q.type === WF.type));
+    const qs = b.questions.filter(q => q.wrong && (!WF.type || q.type === WF.type) && qInCause(q));
     if (!qs.length) return toast('这组没有错题了');
     modal('清掉这组错题', '<p>把「' + esc(b.name) + '」的 <b>' + qs.length + '</b> 道错题移出错题本？</p>' +
       '<p class="muted" style="font-size:12.5px">题目本身还在题库里，只是不再排复习。</p>', () => {
