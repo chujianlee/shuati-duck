@@ -386,9 +386,14 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
 /* ---------- 模考成绩柱状（v18.9）----------
    不引图表库：八根柱子而已，用 flex + 高度就够。
    80% 以上绿、60% 以下红，中间品牌色 —— 一眼看出「这几次是涨是跌」。 */
-.exbars{display:flex;align-items:flex-end;gap:6px;height:56px;margin-top:10px}
-.exbar{flex:1 1 0;max-width:34px;min-width:8px;border-radius:6px 6px 2px 2px;
-  background:var(--brand-soft);border:1px solid var(--brand);cursor:default}
+.exbars{display:flex;align-items:flex-end;gap:6px;height:72px;margin-top:10px}
+/* 每根柱子带一个分数标签：手机上没法悬停看 title，分数得直接印出来。
+   .exbar-w 是「标签 + 柱」的竖向容器，柱子高度仍由行内 style 给。 */
+.exbar-w{flex:1 1 0;max-width:38px;min-width:10px;display:flex;flex-direction:column;
+  justify-content:flex-end;align-items:center;gap:3px;cursor:default}
+.exbar-n{font-size:10.5px;line-height:1;color:var(--text-3);font-weight:600}
+.exbar{width:100%;border-radius:6px 6px 2px 2px;
+  background:var(--brand-soft);border:1px solid var(--brand)}
 .exbar.hi{background:var(--ok-soft);border-color:var(--ok)}
 .exbar.lo{background:var(--err-soft);border-color:var(--err)}
 /* ---------- 题库一览（就地改名/删除/批量删） ---------- */
@@ -1266,9 +1271,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.9';
+const APP_VER = '18.10';
 const APP_VER_DATE = '12-14';
 const APP_VER_LOG = [
+  { v: '18.10', d: '12-14', t: '成绩走势柱子上直接印分数（手机不用悬停）；简答自评「还要练」也能顺手标错因；线上从 v18.3 一路更新到这一版' },
   { v: '18.9', d: '12-14', t: '交卷后可「让 AI 一次判完所有简答」；错题可标错因（记茬/推不出/没还原）并按病因筛；模考成绩留历史看走势' },
   { v: '18.8', d: '12-14', t: '模考可考简答题（交卷后逐题自评，不花钱）；题库一览搬到首屏可搜索、默认折叠；交卷后自动滚到成绩' },
   { v: '18.7', d: '12-13', t: '便携性优化：题库一览就地删/批量删还能撤销、错题按题库折叠分组、一键复习今天（错题+复习合成一队）' },
@@ -2789,13 +2795,17 @@ $$('#nav button').forEach(b => b.onclick = () => go(b.dataset.view));
 /* 结算页显示在设置卡片下面：matter 是被 #p-setup 重新撑高后，
    用户还停在顶部，只能看到「练习设置」——成绩和自评按钮在屏幕外。
    显示完直接滚过去，别让人自己找。 */
+/* 交卷后把成绩卡滚到眼前。
+   **别用「先滚过去、320ms 后再 scrollBy(-64)」那套**：平滑滚动是按距离耗时的，
+   简答多、错题回顾长的时候 320ms 还在半路上，那一记 scrollBy 会把动画掐死在中途，
+   成绩卡就停在屏幕中间（实测 top=362px，用户还得自己往下翻）。
+   让开顶部提示条用 scroll-margin-top 一次到位：滚动目标本身就是「离顶 64px」。 */
 function scrollToDone() {
   try {
     const el = $('#p-done');
     if (!el || !el.scrollIntoView) return;
+    el.style.scrollMarginTop = '64px';
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    // 顶部提示条 / toast 会盖住成绩卡的头两行，往回退一点留出位置
-    if (window.scrollBy) setTimeout(() => { try { window.scrollBy(0, -64); } catch (e) {} }, 320);
   } catch (e) {}
 }
 function go(v) {
@@ -5663,7 +5673,9 @@ function showEssayReview(q, headTxt) {
     (done
       // 回看已自评过的题：显示结论，不再给记账按钮，避免重复计数
       ? '<div class="row" style="margin-top:12px"><span class="chip ' + (r && r.ok ? 'ok' : 'err') + '">' +
-          esc(headTxt || (r && r.ok ? '已自评：😎 会了' : '已自评：😵 还要练')) + '</span></div>'
+          esc(headTxt || (r && r.ok ? '已自评：😎 会了' : '已自评：😵 还要练')) + '</span></div>' +
+        // 自评「还要练」也是「刚知道自己没会」，跟客观题答错一样顺手标个错因
+        (!headTxt && r && r.ok === false ? causeChipsHTML(q) : '')
       : selfBtnsHTML(ai ? (verdictToOk(ai) ? '1' : '0') : ''));
   // AI 判分入口：写过答案才给（空白答案没什么可评的），已经判过就给「重判」
   if (hasAns) {
@@ -5677,6 +5689,7 @@ function showEssayReview(q, headTxt) {
   if (!done) bindSelfBtns(q);
   const jb = $('#fb-slot [data-judge]');
   if (jb) jb.onclick = () => runEssayJudge(jb);
+  bindCauseChips($('#fb-slot'));   // 「还要练」之后那行错因标签
 }
 
 /* 点「AI 判分」：判完只更新反馈区，不碰记账 —— 用户自己点按钮才算数。
@@ -6226,7 +6239,6 @@ function finishExam() {
   if (okBtn) okBtn.onclick = () => ($('#p-done').style.display = 'none');
   const agBtn = $('#btn-again');
   if (agBtn) agBtn.onclick = () => { $('#p-done').style.display = 'none'; startExam(); };
-  scrollToDone();
   /* 简答自评：点了才记账（record 会自己安排复习 / 进错题本）。
      只重绘这一题那块，不整页重绘 —— 评到第六题时不该把前五题的结论刷掉。 */
   bindExamSelfBtns(selfs);
@@ -6237,6 +6249,10 @@ function finishExam() {
   renderPracticeOverview();
   renderExamPlan();
   renderExamLog();
+  /* 滚动**必须放在所有渲染之后**：上面 renderPracticeOverview 会把「模考成绩」卡
+    显示出来（练习设置 → 考前计划 → 成绩卡 都在成绩卡上方），成绩卡会被顶下去
+     两三百像素，先滚再画就等于滚了个寂寞（实测停在 top=280px）。 */
+  scrollToDone();
 }
 
 /* ---------- 简答一键 AI 判分（v18.9）----------
@@ -6298,6 +6314,7 @@ function paintSelfRow(selfs, k) {
   if (!row) return;
   row.outerHTML = examSelfHTML(selfs[k], k);
   bindExamSelfBtns(selfs);
+  bindCauseChips($('#p-done'));   // 新画出来的那行错因标签要能点
 }
 function bindExamSelfBtns(selfs) {
   $$('#p-done [data-exself]').forEach(b => b.onclick = () => {
@@ -6383,7 +6400,9 @@ function examSelfHTML(s, k) {
     '<div data-exai>' + (s.ai ? essayAIHTML(s.ai) : '') + '</div>' +
     (s.aiErr ? '<div class="muted" style="margin-top:8px;font-size:12px">⚠ 这道没判成：' +
       esc(s.aiErr) + '　（自己评也一样）</div>' : '') +
-    '<div class="row" style="margin-top:8px" data-acts>' + acts + '</div></div>';
+    '<div class="row" style="margin-top:8px" data-acts>' + acts + '</div>' +
+    // 记成「没答到」的，顺手问一句为什么错（跟客观题答错处一致）
+    (s.rated && !s.ratedOk ? causeChipsHTML(q) : '') + '</div>';
 }
 
 /* ---------- 考前计划 ----------
@@ -6505,11 +6524,15 @@ function examLogHTML(limit) {
   const dTone = d > 0 ? 'ok' : d < 0 ? 'err' : '';
   const bars = rows.map(r => {
     const acc = Number(r.acc) || 0;
-    const h = Math.max(10, Math.min(52, Math.round(acc * 0.52)));
+    // 最低 16px：考了个 0% 也还能看见一根柱子和上面的数字，不至于像「没记录」
+    const h = Math.max(16, Math.min(52, Math.round(acc * 0.52)));
     const cls = acc >= 80 ? ' hi' : acc < 60 ? ' lo' : '';
     const tip = (r.date || '') + '　' + acc + '%　' + (r.graded || 0) + ' 题　' + (r.mins || 0) + ' 分钟' +
       (r.essay ? '　简答 ' + r.essay + ' 道' : '') + (r.name ? '　' + r.name : '');
-    return '<span class="exbar' + cls + '" style="height:' + h + 'px" title="' + esc(tip) + '"></span>';
+    // 分数直接印在柱子上：手机上没法悬停，不印等于看不到（原来只有 title）
+    return '<span class="exbar-w" title="' + esc(tip) + '">' +
+      '<span class="exbar-n">' + acc + '</span>' +
+      '<span class="exbar' + cls + '" style="height:' + h + 'px"></span></span>';
   }).join('');
   return '<div class="row" style="flex-wrap:wrap;gap:6px">' +
       '<span class="chip b">考了 ' + tr.n + ' 次</span>' +
@@ -6519,7 +6542,7 @@ function examLogHTML(limit) {
     '</div>' +
     '<div class="exbars">' + bars + '</div>' +
     '<div class="muted" style="font-size:11px;margin-top:4px">' +
-      '左→右按时间排，鼠标/长按柱子看那次的分 · 正确率只算客观题' +
+      '左→右按时间排 · 柱子上的数字是那次的正确率（只算客观题，简答单独计数）' +
     '</div>';
 }
 function renderExamLog() {

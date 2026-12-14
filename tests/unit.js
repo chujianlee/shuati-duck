@@ -3264,9 +3264,16 @@ group('自动备份到文件（数据不丢）');
     ok('APP_VER 是数字版本号', /^\d+\.\d+$/.test(R('APP_VER')), R('APP_VER'));
     // 忘了把最新版本写进变更记录，用户点开就看不到自己这版改了什么 —— 用测试盯着
     eq('变更记录第一条就是当前版本', R('APP_VER_LOG[0].v'), R('APP_VER'));
+    /* 倒序要按「点分段的数字」比，不能用 parseFloat：
+       18.10 会被 parseFloat 读成 18.1，比 18.9 还小，明明顺序对却报错。
+       版本号过了 18.9 之后必然出现两位小数段，这一段迟早要改。 */
     ok('变更记录按版本号倒序', R(`
-      (function(){ const vs = APP_VER_LOG.map(x => parseFloat(x.v));
-        return vs.every((v,i) => i === 0 || vs[i-1] > v); })()`), true);
+      (function(){
+        const key = v => String(v).split('.').map(Number);
+        const cmp = (a, b) => { for (let i = 0; i < 2; i++) { if (a[i] !== b[i]) return a[i] - b[i]; } return 0; };
+        const vs = APP_VER_LOG.map(x => key(x.v));
+        return vs.every((v, i) => i === 0 || cmp(vs[i - 1], v) > 0);
+      })()`), true);
     ok('renderVer 把版本号写进页面', R(`(function(){ renderVer();
       return ($('#ver-num').textContent === APP_VER) && ($('#ver-date').textContent === APP_VER_DATE); })()`), true);
 
@@ -3672,6 +3679,11 @@ group('自动备份到文件（数据不丢）');
     ok('报出考了几次', /考了 4 次/.test(html));
     ok('报出比上次涨跌', /比上次 \+18%/.test(html));
     ok('80% 以上标绿、60% 以下标红', /exbar hi/.test(html) && /exbar lo/.test(html));
+    // 分数要印在柱子上：手机上没法悬停看 title，只给 title 等于看不到
+    ok('柱子上直接印出分数', /class="exbar-n">50</.test(html) && /class="exbar-n">90</.test(html));
+    ok('柱子上带那次的信息（悬停可看）', /title="[^"]*50%/.test(html));
+    ok('0 分也画得出来（不是一根看不见的线）', /height:16px/.test(R('examLogHTML(1)')) ||
+      /height:16px/.test((R('S.examLog = [{acc:0}]; examLogHTML(1)'))));
 
     // ④ 落盘 + 读回（load 白名单漏搬这行就白记了）
     R('S.examLog = [{ date:"2026-12-14", acc:72, graded:20, ok:14, no:6, mins:30, name:"单片机" }]; save();');
@@ -3806,6 +3818,9 @@ group('自动备份到文件（数据不丢）');
     ok('AI 判过也还留着自评按钮（最终由人定）', /data-exself="1"/.test(card) && /data-exself="0"/.test(card));
     const rated = R4('examSelfHTML({ q:{ id:"c2", type:"essay", stem:"C2", answer:"参考" }, picked:"我写的", rated:true, ratedOk:false }, 0)');
     ok('已自评的题换成结论，不再给按钮', /已记：没答到/.test(rated) && !/data-exself/.test(rated));
+    ok('记成「没答到」后能顺手标错因', /data-cause-k="A"/.test(rated) && /为什么错/.test(rated));
+    ok('记成「答到了」就不用问为什么错',
+      !/data-cause-k/.test(R4('examSelfHTML({ q:{ id:"c9", type:"essay", stem:"C9", answer:"参考" }, picked:"x", rated:true, ratedOk:true }, 0)')));
     ok('没判过的题不硬塞 AI 卡', !/AI 判分/.test(R4('examSelfHTML({ q:{ id:"c3", type:"essay", stem:"C3", answer:"参考" }, picked:"x" }, 0)')));
 
     // ⑤ 汇总条：判完才出现，报清三档
