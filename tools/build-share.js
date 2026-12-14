@@ -23,6 +23,7 @@ const MUST = [
   '直接打开.bat',
   '卸载快捷方式.bat',
   '先看这个（三步上手）.txt',
+  '新手必读（使用SOP）.html',
   '使用说明.txt',
 ];
 
@@ -45,6 +46,15 @@ for (const f of MUST) {
   const kb = fs.statSync(to).size / 1024;
   total += kb;
   console.log('  + ' + f + '  ' + Math.round(kb) + ' KB');
+}
+
+/* SOP 里写着版本号（「版本 v18.11」这种），每次出包按当前版本刷一遍：
+   否则发出去的说明书自己说的是旧版本，用户会以为没更新。 */
+const sopPath = path.join(OUT, '新手必读（使用SOP）.html');
+if (fs.existsSync(sopPath)) {
+  const before = fs.readFileSync(sopPath, 'utf8');
+  const after = before.replace(/v\d+\.\d+/g, 'v' + ver);
+  if (after !== before) { fs.writeFileSync(sopPath, after); console.log('  ~ SOP 里的版本号已刷成 v' + ver); }
 }
 
 // 额外的题库文件（可选）：放进「题库」子文件夹

@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>刷题鸭 · 新手必读（使用 SOP）</title>
+<style>
+  :root{
+    --ink:#1b2030; --ink2:#4a5266; --ink3:#7c8497;
+    --line:#e3e7ef; --soft:#f4f6fb; --card:#fff;
+    --brand:#4a6cf7; --brand2:#8b5cf6; --ok:#12a37a; --warn:#b7791f; --err:#d64545;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:#eef1f7; color:var(--ink);
+    font:15.5px/1.78 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    padding:26px 14px 60px;
+  }
+  .page{max-width:840px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px 28px;margin-bottom:16px;
+        box-shadow:0 2px 10px rgba(24,32,64,.05)}
+
+  /* 顶部 */
+  .hero{
+    border-radius:20px; padding:30px 30px 26px; color:#fff; margin-bottom:16px;
+    background:linear-gradient(135deg,#4a6cf7 0%,#6f5cf6 48%,#b65cf0 100%);
+    box-shadow:0 12px 32px rgba(74,108,247,.28);
+  }
+  .hero h1{margin:0 0 6px;font-size:27px;letter-spacing:.3px}
+  .hero .sub{margin:0;font-size:14.5px;opacity:.94}
+  .hero .tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .hero .tag{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);
+             border-radius:99px;padding:3px 11px;font-size:12.5px}
+
+  h2{font-size:19px;margin:0 0 4px}
+  h3{font-size:15.5px;margin:18px 0 6px}
+  p{margin:8px 0}
+  .lead{color:var(--ink2);font-size:14px;margin:0}
+  .muted{color:var(--ink3)}
+  .small{font-size:13px}
+
+  /* 步骤 */
+  .step{display:flex;gap:16px}
+  .num{
+    flex:0 0 34px; height:34px; width:34px; border-radius:11px; display:flex;
+    align-items:center; justify-content:center; font-weight:800; font-size:16px; color:#fff;
+    background:linear-gradient(135deg,var(--brand),var(--brand2)); margin-top:2px;
+  }
+  .step-body{flex:1;min-width:0}
+  .step-body h3{margin:0 0 2px;font-size:17px}
+  .step-body .why{color:var(--ink3);font-size:12.5px;margin:0 0 10px}
+
+  /* 检查点 */
+  .ck{
+    margin:12px 0 0; padding:11px 14px; border-radius:11px; font-size:13.5px;
+    background:#f0fbf6; border:1px solid #bfe9d8; color:#0d6b52;
+  }
+  .ck b{color:#0a5742}
+  .ck::before{content:"✅ 看到这个就算成了　";font-weight:700}
+
+  /* 选择卡（两条路） */
+  .paths{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 0}
+  .path{border:1px solid var(--line);border-radius:12px;padding:13px 15px;background:var(--soft)}
+  .path .t{font-weight:700;font-size:14.5px;margin-bottom:2px}
+  .path .d{font-size:13px;color:var(--ink2)}
+  .path .b{display:inline-block;margin-top:8px;font-size:12px;color:var(--brand);font-weight:700}
+
+  ul,ol{margin:8px 0 8px;padding-left:22px}
+  li{margin:4px 0}
+  li::marker{color:var(--brand)}
+  code{
+    background:#f1f3fa;border:1px solid #e3e7f3;border-radius:5px;padding:1px 6px;
+    font-family:ui-monospace,Consolas,"Courier New",monospace;font-size:13px;color:#3d4661;
+  }
+  .kbd{white-space:nowrap}
+
+  table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13.5px}
+  th,td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
+  th{background:var(--soft);font-size:13px;color:var(--ink2);white-space:nowrap}
+  td:first-child{font-weight:600;white-space:nowrap}
+
+  .warnbox{border-left:4px solid var(--warn);background:#fff9ec;border-radius:0 11px 11px 0;
+           padding:11px 15px;font-size:13.5px;margin-top:12px}
+  .warnbox b{color:#8a5b12}
+  .dangerbox{border-left:4px solid var(--err);background:#fdf2f2;border-radius:0 11px 11px 0;
+             padding:11px 15px;font-size:13.5px;margin-top:12px}
+  .dangerbox b{color:#a72d2d}
+
+  .rule{display:flex;gap:12px;align-items:flex-start;margin:10px 0}
+  .rule .i{flex:0 0 26px;height:26px;width:26px;border-radius:8px;background:#eef1fb;color:var(--brand);
+           display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;margin-top:2px}
+  .rule .x{flex:1;font-size:14px}
+
+  .foot{text-align:center;color:var(--ink3);font-size:12.5px;margin-top:22px;line-height:1.9}
+  .badge{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:99px;
+         padding:2px 10px;font-size:12px;color:var(--ink2);margin:0 3px}
+
+  @media (max-width:640px){
+    body{padding:14px 10px 40px;font-size:15px}
+    .card{padding:20px 17px;border-radius:14px}
+    .hero{padding:24px 20px;border-radius:16px}
+    .hero h1{font-size:23px}
+    .paths{grid-template-columns:1fr}
+    table{font-size:12.8px}
+    th,td{padding:8px 7px}
+  }
+  @media print{
+    body{background:#fff;padding:0;font-size:11.5pt}
+    .card,.hero{box-shadow:none;border-radius:0;border:none;padding:0 0 10px;margin:0 0 12px}
+    .hero{background:none;color:#000;border-bottom:3px solid #000;padding-bottom:8px}
+    .hero .tag{background:none;border-color:#999;color:#000}
+    .step,.ck,.path,table{break-inside:avoid}
+    .card+.card{break-before:auto}
+    a{color:#000;text-decoration:none}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="hero">
+    <h1>🦆 刷题鸭 · 新手必读</h1>
+    <p class="sub">从「收到一个文件夹」到「刷完第一套题」，照着做就行。全部本地运行，不联网也能刷。</p>
+    <div class="tags">
+      <span class="tag">单文件 · 免安装</span>
+      <span class="tag">题库在你自己的浏览器里</span>
+      <span class="tag">手机 / 电脑都能用</span>
+      <span class="tag">版本 v18.11</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>先搞清楚三件事</h2>
+    <p class="lead">这三点想通，后面就不会慌。</p>
+    <div class="rule"><div class="i">1</div><div class="x">
+      <b>你拿到的是「空软件」，本来就该这样。</b>打开只有 <b>8 道示例题</b>——那是给你试手感用的，不是别人的题漏进来了。
+    </div></div>
+    <div class="rule"><div class="i">2</div><div class="x">
+      <b>题不在这个文件夹里，而在你电脑的浏览器里。</b>所以换文件夹、换 html 文件，题都还在；换浏览器、换电脑，就是一套新的空存档。
+    </div></div>
+    <div class="rule"><div class="i">3</div><div class="x">
+      <b>没有账号、不用注册、不上传云端。</b>不想联网就把网断了，功能照用（只有「让 AI 出题 / 让 AI 判简答」需要联网和你自己的 Key）。
+    </div></div>
+  </div>
+
+  <div class="card">
+    <div class="step">
+      <div class="num">1</div>
+      <div class="step-body">
+        <h3>解压出来，别在压缩包里直接点</h3>
+        <p class="why">在压缩包里双击，程序会跑到临时目录，题库也跟着存到临时目录——关掉就找不回来了。</p>
+        <p>右键压缩包 → <b>全部解压缩</b> → 放到一个固定的地方，比如 <code>D:\刷题鸭</code>。文件夹里所有文件要<b>待在一起</b>，别单独把 html 拖出来。</p>
+        <div class="warnbox">
+          <b>Windows 弹「已保护你的电脑 / 已阻止」？</b>因为文件是从微信、QQ 传过来的，被打了「网络来源」标记，不是病毒。
+          点「更多信息 → 仍要运行」即可；或者先右键压缩包 → 属性 → 勾「解除锁定」→ 确定，再解压。
+        </div>
+        <div class="ck">解压后能看到 <b>刷题鸭.html</b>、<b>安装到桌面.bat</b>、<b>使用说明.txt</b> 等文件，且都在同一个文件夹里</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="step">
+      <div class="num">2</div>
+      <div class="step-body">
+        <h3>装到桌面（只需一次）</h3>
+        <div class="paths">
+          <div class="path">
+            <div class="t">推荐：建个快捷方式</div>
+            <div class="d">双击 <b>安装到桌面.bat</b>，会在桌面和开始菜单建一个带鸭子图标的「刷题鸭」。</div>
+            <div class="b">以后就双击那个图标</div>
+          </div>
+          <div class="path">
+            <div class="t">不想装：直接用</div>
+            <div class="d">双击 <b>直接打开.bat</b>（独立窗口）；或直接双击 <b>刷题鸭.html</b>（会带地址栏）。</div>
+            <div class="b">临时用、或没有权限装</div>
+          </div>
+        </div>
+        <p class="small muted" style="margin-top:10px">要 Chrome 或 Edge 之一（Win10/11 基本都自带 Edge）。装到别的盘、挪了文件夹位置，重新双击一次「安装到桌面.bat」就好。</p>
+        <div class="ck">双击桌面「🦆 刷题鸭」，出来一个<b>没有地址栏、没有标签页</b>的独立窗口，关窗口就等于退出</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="step">
+      <div class="num">3</div>
+      <div class="step-body">
+        <h3>把题装进去（三条路，选你手上有的）</h3>
+        <p>打开左侧 <b>📥 导入 &amp; 出题</b>，按你手上的东西选一条：</p>
+
+        <h3 style="margin-top:14px">A. 有题库文件（.json / .csv）—— 最快，不用联网</h3>
+        <p>把文件<b>直接拖进</b>页面里的虚线框，或点「📄 选择文件」。导入后会问放到哪个题库，选「按分类自动归档」最省事。</p>
+
+        <h3>B. 只有课件 / 讲义（PDF、PPTX、DOCX、TXT、Markdown）—— 让 AI 出题</h3>
+        <ol>
+          <li>先去 <b>⚙️ 设置 → AI 接口</b>，填一个你自己的 API Key（DeepSeek、通义千问、OpenAI 等都能用，各平台自己申请）。<b>只填一次。</b></li>
+          <li>回来把 PDF/PPT 拖进去，软件先抽文字，再让 AI 按章节出题，出完自动进题库。</li>
+          <li><b>没有 Key 也能用</b>：走「生成提示词」→ 复制到任意 AI 对话框 → 把 AI 回的 JSON 粘回来。</li>
+        </ol>
+
+        <h3>C. 一整个文件夹</h3>
+        <p>点「📁 选择整个文件夹」，它会按里面的<b>一级子文件夹</b>分门别类，一章一个题库。</p>
+
+        <div class="ck">切到 <b>📚 题库管理</b>，能看到你的题库名 + 题数；切到 <b>✏️ 开始练习</b>，题库范围里能选到它</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="step">
+      <div class="num">4</div>
+      <div class="step-body">
+        <h3>刷第一套题</h3>
+        <p>左侧 <b>✏️ 开始练习</b>，四个选项定范围，然后点「开始刷题 →」：</p>
+        <table>
+          <tr><th>题库范围</th><td>全部题库 / 某一门课（整类）/ 某一个题库</td></tr>
+          <tr><th>题目顺序</th><td>随机乱序、按顺序、<b>只做没做过的</b>、<b>只做易错题</b>、只做到复习期的</td></tr>
+          <tr><th>题型</th><td>全部 / 单选 / 多选 / 判断 / 填空 / 简答（可只练一种）</td></tr>
+          <tr><th>题量</th><td>0 = 全部；填 20 就是这次只刷 20 道</td></tr>
+        </table>
+        <p style="margin-top:12px">刷的时候：</p>
+        <ul>
+          <li><b>选择题</b>：点一下选项就自动交，对错和解析立刻出来。</li>
+          <li><b>填空、简答</b>：写完点「提交答案」；简答可以对着参考答案自评，也可以让 AI 判分。</li>
+          <li><b>不会做</b>：点「🙈 不会，直接看答案」，它会按答错记进错题本，之后照样安排重练。</li>
+          <li><b>键盘</b>：<span class="kbd">A–F</span> 选项、<span class="kbd">Enter</span> 提交 / 下一题、<span class="kbd">← →</span> 翻题、<span class="kbd">H</span> 看答案。</li>
+        </ul>
+        <div class="ck">答完能看到解析；答错的题自动进了 <b>🔁 错题本</b>，答对的题进了复习计划</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="step">
+      <div class="num">5</div>
+      <div class="step-body">
+        <h3>想按考试来：模考模式</h3>
+        <p>在「开始练习」页勾上 <b>🎯 模考模式</b>，选时长（15/30/45/60 分钟），开始。</p>
+        <ul>
+          <li>定时 + 乱序 + 中途<b>不给对错、不给解析</b>，时间到自动交卷。</li>
+          <li><b>手动交卷</b>时会先问你一句：「还有 N 道没答」，可以点「继续答题」回去补。</li>
+          <li>交卷后出成绩卡：正确率、用时、<b>最近几次的走势</b>（这次比上次涨了还是退了）。</li>
+          <li>模考也能考<b>简答</b>：交卷后逐题自评「答到了 / 没答到」，或点「让 AI 把这 N 道一次判完」。</li>
+        </ul>
+        <p class="small muted">成绩只算客观题，简答单独计数，不会把正确率拉低。</p>
+        <div class="ck">交卷后自动滚到成绩卡，并能看到「📈 最近几次模考」的柱子</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="step">
+      <div class="num">6</div>
+      <div class="step-body">
+        <h3>每天回来复习（这才是提分的地方）</h3>
+        <p>左侧 <b>🔁 错题本</b>：错的题、做对但会忘的题，都按 <b>1 / 2 / 4 / 7 / 15 / 30 天</b> 自动排好。</p>
+        <ul>
+          <li>最上面 <b>⚡ 一键复习今天</b>：到期的全给你凑成一队，直接开刷。</li>
+          <li>错题可以标错因：<b>A 记茬了 / B 推不出 / C 没还原</b>，之后能按「为什么错」筛，比按章节准。</li>
+          <li><b>🖨 打印复习单</b>：把到期的题印成 A4 或存 PDF，不想盯屏幕时拿纸刷，答案印在文末。</li>
+          <li>连续复习 6 轮就出队，不在你眼前一直晃。</li>
+        </ul>
+        <div class="ck">「一键复习今天」后面的数字 = 今天该练几道；点进去能直接开始</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>数据别丢：记住 3 条</h2>
+    <table>
+      <tr><th>① 换浏览器 / 换电脑前</th><td><b>⚙️ 设置 → 💾 数据管理 → ⬇ 导出备份文件</b>，拿到一个 .json。<br>到新地方：<b>⬆ 导入备份</b>。</td></tr>
+      <tr><th>② 平时不用管</th><td>软件每天第一次动数据时，会自动往<b>「下载」文件夹</b>存一份带日期的完整备份；清掉浏览器数据后重开，还会弹蓝色条「本机还留着上次的存档」，点一下就回来。</td></tr>
+      <tr><th>③ 把题发给别人</th><td>也是导出这个 .json 发过去，对方「⬆ 导入备份」。<b>别只发文件夹</b>——文件夹里没有你的题。</td></tr>
+    </table>
+    <div class="dangerbox"><b>唯一会丢数据的情况：</b>手动清了浏览器数据 / 用了「无痕窗口」/ 换了另一台电脑却没导出备份。别的操作（重装、换文件夹、更新版本）都碰不到题。</div>
+  </div>
+
+  <div class="card">
+    <h2>卡住了怎么办</h2>
+    <table>
+      <tr><th>双击图标没反应</th><td>多半没装 Chrome/Edge。装一个再试；或双击「直接打开.bat」，它会告诉你缺什么。</td></tr>
+      <tr><th>界面一片空白</th><td>按 <span class="kbd">Ctrl + R</span> 刷新。还不行，看是不是杀毒软件拦了本地文件。</td></tr>
+      <tr><th>挪了文件夹后图标打不开</th><td>快捷方式记的是绝对路径。在新位置重新双击「安装到桌面.bat」。</td></tr>
+      <tr><th>题忽然不见了</th><td>先别装题库。回到你<b>平时打开软件的那个入口</b>（同一个浏览器、同一个文件位置），多半只是这次从别的地方打开了。真找不到，就「⬆ 导入备份」最近那份 .json。</td></tr>
+      <tr><th>提示存储快满了</th><td><b>设置 → 数据管理 → 🧹 一键瘦身</b>（清掉导入资料的原文，题库和进度不受影响），再导出备份一次。</td></tr>
+      <tr><th>想换个电脑用</th><td>导出 .json → 拷过去 → 在新电脑装好（第 1、2 步）→ 导入备份。</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>更新 / 卸载</h2>
+    <p><b>更新</b>：只要替换文件夹里的 <code>刷题鸭.html</code> 这一个文件，其他都别动。然后把软件窗口<b>整个关掉重开</b>（开着的窗口还是旧程序）。题和进度都在浏览器里，碰不到。</p>
+    <p><b>确认版本</b>：<b>⚙️ 设置</b>页标题下面有个小按钮，写着版本号和日期，例如 <code>v18.11 · 12-14</code>，点它能看更新记录。</p>
+    <p><b>卸载</b>：双击 <b>卸载快捷方式.bat</b>，再删掉这个文件夹。要连题一起清，进「设置 → 数据管理」自己删。</p>
+    <p class="small muted">手机 / Mac / Linux：.bat、.ps1 用不上，直接双击 <b>刷题鸭.html</b> 用浏览器打开就能刷（会带地址栏）。</p>
+  </div>
+
+  <div class="foot">
+    刷题鸭 v18.11 · 12-14　|　<span class="badge">本地运行</span><span class="badge">不上传题库</span><span class="badge">题库文件里不含任何密钥</span><br>
+    更细的功能清单看同目录 <b>使用说明.txt</b>；三步速览看 <b>先看这个（三步上手）.txt</b>。
+  </div>
+
+</div>
+</body>
+</html>
