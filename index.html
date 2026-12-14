@@ -1298,9 +1298,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.13';
+const APP_VER = '18.14';
 const APP_VER_DATE = '12-14';
 const APP_VER_LOG = [
+  { v: '18.14', d: '12-14', t: '修「PDF 导入失败」：pdf.js 从 4.0.379 降到 3.11.174（4.x 起 UMD 版 pdf.min.js 已删除成 404），并让 worker 跟主库同源加载' },
   { v: '18.13', d: '12-14', t: '修「拖拽导入」：拖单个文件（题库 JSON / 讲义）以前读不进来，现在文件直接用系统文件、文件夹才递归，拖 JSON 直接进题库' },
   { v: '18.12', d: '12-14', t: '模考错题回顾重做：答案带选项原文（不再只看字母）、「只看错题/答对/全部」分页、每题可展开全部选项和解析、还能一键「再练同考点」；修了答对也被列进错题回顾的真 bug' },
   { v: '18.11', d: '12-14', t: '交卷前先数一遍空题（误点「交卷」不再整场作废）；快捷键支持 A–F 且提示跟着题型走；模考时长只在勾选「模考模式」时可用' },
@@ -3027,25 +3028,34 @@ async function addSource(f, path, group) {
 
 /* CDN 双源：2026-10 实测 HP 的电脑宽带直连 jsdelivr 不通（curl 000），
    unpkg 反而可达——只配一个源等于「导入 PDF/PPT 在某些网络下整体报废」。
-   顺序：unpkg 在前（实测可达），jsdelivr 兜底（手机流量等其它网络可能更快）。 */
+   顺序：unpkg 在前（实测可达），jsdelivr 兜底（手机流量等其它网络可能更快）。
+   ⚠️ 版本钉在 3.11.174（v18.14）：pdf.js 从 4.x 起把 UMD 版 build/pdf.min.js
+   换成了 ESM 版 build/pdf.min.mjs，4.0.379 里 pdf.min.js 是 404。
+   loadScript 只认 <script> 全局变量（window.pdfjsLib），ESM 版不挂全局 → 加载必失败。
+   3.11.174 是最后一个稳定的 UMD 版，window.pdfjsLib 用法完全兼容。 */
+const PDFJS_VER = '3.11.174';
 const CDN = {
   pdfjs: [
-    'https://unpkg.com/pdfjs-dist@4.0.379/build/pdf.min.js',
-    'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.0.379/build/pdf.min.js'
+    'https://unpkg.com/pdfjs-dist@' + PDFJS_VER + '/build/pdf.min.js',
+    'https://cdn.jsdelivr.net/npm/pdfjs-dist@' + PDFJS_VER + '/build/pdf.min.js'
   ],
   pdfWorker: [
-    'https://unpkg.com/pdfjs-dist@4.0.379/build/pdf.worker.min.js',
-    'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.0.379/build/pdf.worker.min.js'
+    'https://unpkg.com/pdfjs-dist@' + PDFJS_VER + '/build/pdf.worker.min.js',
+    'https://cdn.jsdelivr.net/npm/pdfjs-dist@' + PDFJS_VER + '/build/pdf.worker.min.js'
   ],
   jszip: [
     'https://unpkg.com/jszip@3.10.1/dist/jszip.min.js',
     'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'
   ]
 };
-// 逐个源试，哪个先加载成功用哪个（loadScript 失败会 reject，串起来逐个退）
+// 逐个源试，哪个先加载成功用哪个（loadScript 失败会 reject，串起来逐个退）。
+// 返回**成功加载的那个 src**，调用方好据此把 worker 也指到同一个源（v18.14：
+// 主库从 unpkg 成功、worker 却写死也走 unpkg，若 unpkg 的 worker 恰好慢/挂，就退不动）。
 function loadScriptAny(srcs) {
-  return (Array.isArray(srcs) ? srcs : [srcs]).reduce(
-    (p, src) => p.catch(() => loadScript(src)), Promise.reject());
+  const arr = Array.isArray(srcs) ? srcs : [srcs];
+  return arr.reduce(
+    (p, src) => p.catch(() => loadScript(src).then(() => src)),
+    Promise.reject());
 }
 // JSZip 既用于解析 PPTX/DOCX，也用于生成 Word 导出文件
 async function ensureJSZip() {
@@ -3057,8 +3067,10 @@ async function ensureJSZip() {
 
 async function extractPdf(file) {
   if (!window.pdfjsLib) {
-    await loadScriptAny(CDN.pdfjs);
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc = CDN.pdfWorker[0];
+    const okSrc = await loadScriptAny(CDN.pdfjs);   // 拿到成功那个源
+    // worker 指到同一个源（主库走 unpkg，worker 就别硬走 jsdelivr）
+    const workerSrc = CDN.pdfWorker[CDN.pdfjs.indexOf(okSrc)] || CDN.pdfWorker[0];
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
   }
   const buf = await file.arrayBuffer();
   const doc = await window.pdfjsLib.getDocument({ data: buf }).promise;
