@@ -765,7 +765,7 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
           <button class="btn sm danger" id="bm-del" disabled>🗑️ 删除所选</button>
         </div>
         <p class="muted" style="font-size:12px;margin-top:-4px">
-          一行一个题库：点名字直接切过去 · 行尾 🗑 删这一份 · 勾几行批量删 · 分类头能「删这类」<br>
+          一行一个题库：点名字直接切过去 · 行尾 🗑️ 删这一份 · 勾几行批量删 · 分类头能「删这类」<br>
           删完 30 秒内能撤销，不用来回点下拉框
         </p>
         <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">
@@ -783,7 +783,7 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
           <button class="btn sm" id="bank-new">＋ 新建</button>
           <button class="btn sm" id="bank-rename">✎ 重命名</button>
           <button class="btn sm" id="btn-merge" title="勾选多个题库合并成一个，可自己起名">⇄ 合并</button>
-          <button class="btn sm danger" id="bank-del">🗑 删除</button>
+          <button class="btn sm danger" id="bank-del">🗑️ 删除</button>
           <span class="grp-sep"></span>
           <button class="btn sm" id="bank-up" title="上移">↑</button>
           <button class="btn sm" id="bank-down" title="下移">↓</button>
@@ -865,7 +865,7 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
             <select id="p-exam-min" style="width:auto" title="模考时长">
               <option value="15">15 分钟</option><option value="30" selected>30 分钟</option>
               <option value="45">45 分钟</option><option value="60">60 分钟</option></select>
-            <span class="muted" style="font-size:12px">定时 · 乱序 · 交卷才判分，中途不看答案</span>
+            <span class="muted" style="font-size:12px">定时 · 乱序 · 交卷才判分，中途不给讲评；简答交卷后自评（也能让 AI 一次判完）</span>
             <div class="grow"></div>
             <button class="btn primary" id="btn-start">开始刷题 →</button>
           </div>
@@ -893,7 +893,7 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
           <span class="chip b" id="p-idx">1 / 10</span>
           <span class="chip ok" id="p-ok">✓ 0</span>
           <span class="chip err" id="p-no">✗ 0</span>
-          <span class="chip b" id="p-exam-timer" style="display:none">⏱ 30:00</span>
+          <span class="chip b" id="p-exam-timer" style="display:none">⏱️ 30:00</span>
           <button class="btn sm star" id="btn-star" title="收藏本题">☆ 收藏</button>
           <button class="btn sm" id="btn-prev" title="上一题（←）">← 上一题</button>
           <select id="p-jump" style="width:auto;min-width:104px" title="跳到某一题"></select>
@@ -931,7 +931,7 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
         <div class="row" id="w-flt-foot" style="margin-top:12px;gap:8px;flex-wrap:wrap"></div>
       </div>
       <div class="row" style="margin:-4px 0 12px;flex-wrap:wrap;gap:8px">
-        <button class="btn sm" id="btn-print-sheet">🖨 打印复习单 / 存 PDF</button>
+        <button class="btn sm" id="btn-print-sheet">🖨️ 打印复习单 / 存 PDF</button>
         <span class="muted desk-only" style="font-size:12px">把到期的题印成 A4 —— 不想盯屏幕时拿纸质刷，答案可印在文末</span>
       </div>
       <div class="card">
@@ -1144,7 +1144,7 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
         <h3>☁️ 多设备同步</h3>
         <div class="row">
           <button class="btn primary" id="btn-sync-now">🔄 立即同步</button>
-          <button class="btn" id="btn-sync-setup">⚙ 连接设置</button>
+          <button class="btn" id="btn-sync-setup">⚙️ 连接设置</button>
           <button class="btn" id="btn-sync-auto">自动同步：关</button>
         </div>
         <div id="sync-status" class="muted" style="font-size:11.5px;margin-top:10px"></div>
@@ -1236,11 +1236,13 @@ function toast(msg, type) {
   try { while (root.children && root.children.length > 2) root.firstChild.remove(); } catch (e) {}
   setTimeout(() => el.remove(), type === 'long' ? 5000 : 2400);
 }
-function modal(title, bodyHTML, onOk, okText) {
+// cancelText 可选：模考交卷确认里「取消」其实是「继续答题」，说清楚比说「取消」有用
+function modal(title, bodyHTML, onOk, okText, cancelText) {
   const root = $('#modal-root');
   root.innerHTML = '<div class="mask"><div class="modal"><div class="hd"><h4>' + esc(title) +
     '</h4><button class="iconbtn" data-close>✕</button></div><div class="bd">' + bodyHTML +
-    '</div><div class="ft"><button class="btn" data-close>取消</button><button class="btn primary" data-ok>' +
+    '</div><div class="ft"><button class="btn" data-close>' + esc(cancelText || '取消') +
+    '</button><button class="btn primary" data-ok>' +
     esc(okText || '确定') + '</button></div></div></div>';
   const close = () => (root.innerHTML = '');
   $$('[data-close]', root).forEach(b => b.onclick = close);
@@ -1271,9 +1273,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.10';
+const APP_VER = '18.11';
 const APP_VER_DATE = '12-14';
 const APP_VER_LOG = [
+  { v: '18.11', d: '12-14', t: '交卷前先数一遍空题（误点「交卷」不再整场作废）；快捷键支持 A–F 且提示跟着题型走；模考时长只在勾选「模考模式」时可用' },
   { v: '18.10', d: '12-14', t: '成绩走势柱子上直接印分数（手机不用悬停）；简答自评「还要练」也能顺手标错因；线上从 v18.3 一路更新到这一版' },
   { v: '18.9', d: '12-14', t: '交卷后可「让 AI 一次判完所有简答」；错题可标错因（记茬/推不出/没还原）并按病因筛；模考成绩留历史看走势' },
   { v: '18.8', d: '12-14', t: '模考可考简答题（交卷后逐题自评，不花钱）；题库一览搬到首屏可搜索、默认折叠；交卷后自动滚到成绩' },
@@ -1397,7 +1400,7 @@ function showStorageBanner() {
   storageBannerShown = true;
   const bar = document.createElement('div');
   bar.id = 'storage-warn';
-  bar.innerHTML = '<span>⚠ 当前在受限预览里打开，<b>数据无法保存</b>（刷新就没了）。'
+  bar.innerHTML = '<span>⚠️ 当前在受限预览里打开，<b>数据无法保存</b>（刷新就没了）。'
     + '请退出预览，直接双击 index.html 用浏览器打开，即可正常保存。</span>'
     + '<button id="storage-warn-x">知道了</button>';
   document.body.appendChild(bar);
@@ -1412,7 +1415,7 @@ function showOriginWarn(prevOrigin, curOrigin) {
   originBarShown = true;
   const bar = document.createElement('div');
   bar.id = 'origin-warn';
-  bar.innerHTML = '<span>⚠ 这次是在 <b>' + esc(readableOrigin(curOrigin)) + '</b> 打开的，'
+  bar.innerHTML = '<span>⚠️ 这次是在 <b>' + esc(readableOrigin(curOrigin)) + '</b> 打开的，'
     + '而上次的题存在 <b>' + esc(readableOrigin(prevOrigin)) + '</b> —— 这两个位置的存档互不相通，'
     + '所以看不到之前的题（题没丢，只是不在这儿）。</span>'
     + '<button id="origin-recover">🛟 找回数据</button>'
@@ -1741,7 +1744,7 @@ function showQuotaBar() {
   try {
     const bar = document.createElement('div');
     bar.id = 'quota-warn';
-    bar.innerHTML = '<span>⚠ <b>本机存储已写满</b>，之后的保存都会失败 —— 不处理的话，'
+    bar.innerHTML = '<span>⚠️ <b>本机存储已写满</b>，之后的保存都会失败 —— 不处理的话，'
       + '刷新或关闭页面后，新题和做题记录会丢失。点「立即瘦身」清掉讲义原文'
       + '（题库和做题记录不受影响），或先导出一份备份。</span>'
       + '<button id="quota-slim">🧹 立即瘦身</button>'
@@ -1799,7 +1802,7 @@ function maybeNagExport() {
   if (!STORAGE_OK) {
     if (countQs(S) > 0 && n > 0) {
       exportNagShown = true;
-      toast('⚠ 当前环境存不住数据，这些题刷新就没了 —— 请到「设置 → 数据管理」导出备份文件', 'long');
+      toast('⚠️ 当前环境存不住数据，这些题刷新就没了 —— 请到「设置 → 数据管理」导出备份文件', 'long');
     }
     return;
   }
@@ -2340,7 +2343,7 @@ function renderAutoBak() {
     return;
   }
   if (!autoBakHandle || autoBakPerm !== 'granted') {
-    box.innerHTML = '⚠ 自动备份需要重新授权才能继续写入' + (st.name ? '（' + esc(st.name) + '）' : '') + '。'
+    box.innerHTML = '⚠️ 自动备份需要重新授权才能继续写入' + (st.name ? '（' + esc(st.name) + '）' : '') + '。'
       + '<button class="btn sm" id="btn-autobak-reauth" style="margin-left:8px">恢复自动备份</button>';
     const rb = $('#btn-autobak-reauth');
     if (rb) rb.onclick = autoBakReauth;
@@ -2561,7 +2564,7 @@ function applySyncPayload(m) {
 let syncBusy = false, syncTimer = null, lastPushAt = 0, syncApplying = false;
 function syncStatusText() {
   const c = syncCfg();
-  if (!syncReady(c)) return '还没配置：点「⚙ 连接设置」填上服务器地址和房间号。';
+  if (!syncReady(c)) return '还没配置：点「⚙️ 连接设置」填上服务器地址和房间号。';
   const t = c.lastAt ? new Date(c.lastAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '从未';
   // 「多久之前」比具体时刻直观得多：一眼知道另一台设备上的新题到底拉过来没有
   return '房间「' + esc(c.room) + '」 · 上次同步：' + (c.lastAt ? fmtSince(c.lastAt) + '（' + t + '）' : '从未') +
@@ -3097,7 +3100,7 @@ function renderSources() {
         '<span class="chip">' + chars.toLocaleString() + ' 字</span>' +
         '<div class="grow"></div>' +
         '<button class="iconbtn" data-reng="' + esc(g) + '" title="重命名分类">✎</button>' +
-        '<button class="iconbtn" data-delg="' + esc(g) + '" title="移除整个分类">🗑</button>' +
+        '<button class="iconbtn" data-delg="' + esc(g) + '" title="移除整个分类">🗑️</button>' +
         '<button class="iconbtn" data-togg="' + esc(g) + '" title="展开 / 收起">▾</button>' +
       '</div>' +
       '<div class="grp-bd">' + arr.map(srcRow).join('') + '</div>' +
@@ -3782,6 +3785,17 @@ function renderArchBanks() {
 }
 $('#q-arch').onchange = () => renderArchBanks();
 
+/* 模考时长只在勾了「🎯 模考模式」时才有意义：不勾就灰掉。
+   以前它一直亮着 —— 改完时长点「开始刷题」，进的却是普通练习，白改一场。 */
+function syncExamMin() {
+  const cb = $('#p-exam'), sel = $('#p-exam-min');
+  if (!cb || !sel) return;
+  sel.disabled = !cb.checked;
+  sel.style.opacity = cb.checked ? '' : '.45';
+  sel.title = cb.checked ? '模考时长' : '勾上「🎯 模考模式」才会用到这个时长';
+}
+if ($('#p-exam')) { $('#p-exam').onchange = syncExamMin; syncExamMin(); }
+
 // 粘贴 JSON 后的归属选择
 function renderPasteBank() {
   const sel = $('#paste-bank');
@@ -3969,7 +3983,7 @@ function syncMergePreview() {
     return;
   }
   if (mode === 'exist' && ids.indexOf(dstId) >= 0) {
-    box.innerHTML = '⚠ 目标题库不能同时被勾选为源题库，请取消勾选它。';
+    box.innerHTML = '⚠️ 目标题库不能同时被勾选为源题库，请取消勾选它。';
     return;
   }
   const p = mergePlan(ids, dstId);
@@ -4069,7 +4083,7 @@ try {
 function refreshBankUI() { renderBankSel(); renderLibrary(); }
 
 /* ==================== 题库一览：就地改名 / 删除 / 批量删 ====================
-   老路径是「下拉选一份 → 点 🗑 → 确认」，删三份要点九下，还得记住自己刚选的是哪份。
+   老路径是「下拉选一份 → 点 🗑️ → 确认」，删三份要点九下，还得记住自己刚选的是哪份。
    这里做成文件列表：一行一份，勾着批量删，行尾垃圾桶删单份，删完 30 秒内能撤销。
    撤销存的是删除前的 S.banks 引用数组（题目对象原封不动），还原即复位，不重建数据。 */
 const BM = { pick: new Set(), fold: {}, undo: null, undoAt: 0, q: '', init: 0 };
@@ -4099,7 +4113,7 @@ function renderBmUndo() {
 // 批量/单个删除共用一个入口：ids 是题库 id 数组
 function bmDelete(ids, ask) {
   ids = (ids || []).filter(id => S.banks.some(b => b.id === id));
-  if (!ids.length) return toast('先勾几份题库，或用行尾的 🗑');
+  if (!ids.length) return toast('先勾几份题库，或用行尾的 🗑️');
   if (S.banks.length - ids.length < 1) return toast('至少要留一个题库');
   const rows = ids.map(id => S.banks.find(b => b.id === id)).filter(Boolean);
   const nq = rows.reduce((a, b) => a + b.questions.length, 0);
@@ -4197,7 +4211,7 @@ function renderBankMgr() {
   $$('[data-open]', box).forEach(el => el.onclick = () => {
     S.activeBank = el.dataset.open; filters.cat = ''; save(); refreshBankUI();
   });
-  // 行尾 🗑：单份直接删
+  // 行尾 🗑️：单份直接删
   $$('[data-del]', box).forEach(el => el.onclick = e => {
     if (e && e.stopPropagation) e.stopPropagation();
     bmDelete([el.dataset.del]);
@@ -4329,14 +4343,14 @@ function qItemHTML(q, i, pendingMode, wrongMode) {
         // 多选换成警示色，和单选（品牌蓝）区分开
         '<span class="chip ' + (q.type === 'multiple' ? 'warn' : 'b') + '">' + TYPES[q.type] + '</span>' +
         '<span class="chip">难度 ' + q.difficulty + '</span>' +
-        (q.tags.length ? '<span class="chip">🏷 ' + esc(q.tags.join(' / ')) + '</span>' : '') +
+        (q.tags.length ? '<span class="chip">🏷️ ' + esc(q.tags.join(' / ')) + '</span>' : '') +
         (q.source ? '<span class="chip">📄 ' + esc(q.source) + '</span>' : '') +
-        (q.needAnswer ? '<span class="chip warn">⚠ 待补答案</span>' : '') +
+        (q.needAnswer ? '<span class="chip warn">⚠️ 待补答案</span>' : '') +
         (q.star ? '<span class="chip" style="color:var(--warn)">⭐ 收藏</span>' : '') +
         (q.bad ? '<span class="chip err">👎 有问题</span>' : '') +
         (q.st.seen ? '<span class="chip ' + (acc >= 70 ? 'ok' : 'err') + '">正确率 ' + acc + '%</span>' : '<span class="chip">未练</span>') +
         (q.wrong ? '<span class="chip err">错 ' + q.wrong.cnt + ' 次</span>' : '') +
-        (q.cause ? '<span class="chip warn" title="' + esc(CAUSE_TIP[q.cause] || '') + '">🏷 ' + CAUSES[q.cause] + '</span>' : '') +
+        (q.cause ? '<span class="chip warn" title="' + esc(CAUSE_TIP[q.cause] || '') + '">🏷️ ' + CAUSES[q.cause] + '</span>' : '') +
       '</div>' +
       (wrongMode ? causeChipsHTML(q) : '') +
     '</div>' +
@@ -4347,7 +4361,7 @@ function qItemHTML(q, i, pendingMode, wrongMode) {
           (q.bad ? '这题有问题（点击取消标记）' : '标记「这题有问题」：重新出题时会避开它') + '">👎</button>' +
         '<button class="iconbtn" data-edit="' + q.id + '" title="编辑">✎</button>' +
         '<button class="iconbtn" data-ai="' + q.id + '" title="AI 补全答案解析">🤖</button>' +
-        '<button class="iconbtn" data-delq="' + q.id + '" title="删除">🗑</button>') +
+        '<button class="iconbtn" data-delq="' + q.id + '" title="删除">🗑️</button>') +
     '</div></div>';
 }
 
@@ -5331,7 +5345,7 @@ $('#btn-start').onclick = () => {
 };
 $('#btn-resume').onclick = resumePractice;
 $('#btn-resume-discard').onclick = () => { clearPractice(); renderResumeCard(); toast('已丢弃上次的进度'); };
-$('#btn-quit').onclick = () => { if (P.examMode) return finishExam(); finishPractice(); };
+$('#btn-quit').onclick = () => { if (P.examMode) return askSubmitExam('想交卷就交，但先看一眼'); finishPractice(); };
 $('#btn-skip').onclick = () => { if (P.examMode) return next(); if (!P.answered) skipQ(); next(); };
 $('#btn-next').onclick = () => {
   const q = P.list[P.idx];
@@ -5376,16 +5390,40 @@ document.addEventListener('keydown', e => {
   if (k === 'ArrowRight') { e.preventDefault(); $('#btn-next').click(); return; }
   if (k === 'h' || k === 'H') { if (P.examMode) return toast('模考中不能看答案，交了卷自然有讲评'); e.preventDefault(); peekAnswer(); return; } // 不会就直接看答案
   if (P.answered) return;
+  /* A–F 全都认：题库里确实有 5 个选项的题（如英语听力），只到 D 等于最后一项永远得点鼠标。
+     判断题没有 options，得单独放行前两个字母，否则一进判断题快捷键就整体失效。 */
   const up = k.toUpperCase();
-  if (!['A', 'B', 'C', 'D'].includes(up)) return;
-  const i = 'ABCD'.indexOf(up);
-  if (q.type === 'single') { P.picked = 'ABCD'[i]; renderQ(); if (!P.examMode) setTimeout(submit, 120); }
+  const LT = 'ABCDEF';
+  const i = LT.indexOf(up);
+  if (i < 0) return;
+  if (q.type === 'judge') { if (i > 1) return; }
+  else if (i >= Math.min((q.options || []).length, 6)) return;
+  if (q.type === 'single') { P.picked = LT[i]; renderQ(); if (!P.examMode) setTimeout(submit, 120); }
   else if (q.type === 'multiple') {
     const arr = Array.isArray(P.picked) ? P.picked : [];
-    P.picked = arr.includes('ABCD'[i]) ? arr.filter(x => x !== 'ABCD'[i]) : arr.concat('ABCD'[i]);
+    P.picked = arr.includes(LT[i]) ? arr.filter(x => x !== LT[i]) : arr.concat(LT[i]);
     renderQ();
   } else if (q.type === 'judge' && i < 2) { P.picked = i === 0 ? 'T' : 'F'; renderQ(); if (!P.examMode) setTimeout(submit, 120); }
 });
+
+/* 快捷键提示跟着题型走。以前写死一句「A–D 选择」，在判断题（其实是 A 对 / B 错）、
+   填空题（只有 Enter）、5 选项题（A–E）上都在说错话 —— 提示撒谎比没提示更烦。 */
+function setKbdHint(q) {
+  const el = $('#kbd-hint');
+  if (!el) return;
+  const exam = !!(P && P.examMode);
+  const nav = 'Enter ' + (exam ? '下一题' : '提交') + ' · ← → 切换';
+  let h = nav;
+  const opts = (q && q.options) || [];
+  if (q && (q.type === 'single' || q.type === 'multiple')) {
+    const n = Math.min(opts.length, 6);
+    if (n > 1) h = 'A–' + 'ABCDEF'[n - 1] + (q.type === 'multiple' ? ' 多选' : ' 选择') + ' · ' + nav;
+  } else if (q && q.type === 'judge') {
+    h = 'A 对 / B 错 · ' + nav;
+  }
+  h += exam ? ' · 交了才给分' : ' · H 看答案';
+  el.textContent = h;
+}
 
 function renderQ() {
   const q = P.list[P.idx];
@@ -5397,14 +5435,15 @@ function renderQ() {
   $('#btn-next').textContent = P.examMode
     ? (P.idx === P.list.length - 1 ? '🏁 交卷' : '下一题 →')
     : P.answered ? (P.idx === P.list.length - 1 ? '查看结果 🎉' : '下一题 →') : '提交答案';
+  setKbdHint(q);
 
   const tb = TYPE_BADGE[q.type] || { cls: 'blank', txt: TYPES[q.type], hint: '' };
   let h = '<div class="row" style="margin-bottom:10px">' +
     '<span class="tbadge ' + tb.cls + '">' + tb.txt + '</span>' +
     '<span class="muted" style="font-size:12.5px">' + tb.hint + '</span>' +
     '<span class="chip">难度 ' + q.difficulty + '</span>' +
-    (q.tags.length ? '<span class="chip">🏷 ' + esc(q.tags.join(' / ')) + '</span>' : '') +
-    (q.needAnswer ? '<span class="chip warn">⚠ 答案待补充</span>' : '') +
+    (q.tags.length ? '<span class="chip">🏷️ ' + esc(q.tags.join(' / ')) + '</span>' : '') +
+    (q.needAnswer ? '<span class="chip warn">⚠️ 答案待补充</span>' : '') +
     '</div><div class="stem-box">' + nl2br(q.stem) + '</div>';
 
   if (q.type === 'single' || q.type === 'multiple') {
@@ -5587,7 +5626,7 @@ function bindCauseChips(box) {
     const q = allQ().find(x => x.id === id) || (P.list || []).find(x => x.id === id);
     if (!q) return;
     const now = setCause(q, el.dataset.causeK);
-    toast(now ? '🏷 记下了：' + CAUSES[now] : '已取消错因');
+    toast(now ? '🏷️ 记下了：' + CAUSES[now] : '已取消错因');
     if (WF.cause) { renderWrong(); return; }       // 筛选在生效：位置可能要变
     // 先判「是不是在错题本里」再动 DOM：innerHTML 一换，el 就脱离文档了，
     // 这时候再 closest('#w-list') 永远是 null，计数会偷偷不更新。
@@ -5948,6 +5987,10 @@ function harvestExamPick() {
   }
   const empty = picked == null || picked === '' ||
     (Array.isArray(picked) && picked.every(v => !String(v).trim()));
+  /* 只在有内容时写：空着就不动记录。
+     反过来的「写了一半又删掉」确实会留着上一次的答案，但那要先有记录、DOM 又没回填才可能发生；
+     而这里一旦多写一条空记录，就可能把已经存好的作答抹掉（代价大得多）。
+     填空/简答的输入框都是从 P.picked 回填的，正常流程里两边不会不一致。 */
   if (!empty) P.results[P.idx] = { picked: picked };
 }
 // 跳到第 i 题。已作答过的题从 P.results 复现状态：锁定选项、重放反馈，
@@ -5980,7 +6023,9 @@ function prevQ() {
   playQAnim();
 }
 function next() {
-  if (P.idx + 1 >= P.list.length) return P.examMode ? finishExam() : finishPractice();
+  // 最后一题 → 交卷：模考先数一遍空题（v18.11），别让人手快把一场考试点了
+  if (P.idx + 1 >= P.list.length)
+    return P.examMode ? askSubmitExam('这是最后一题，跳过它也会跳到交卷') : finishPractice();
   gotoQ(P.idx + 1);
   playQAnim();
 }
@@ -6074,8 +6119,9 @@ let examTimer = null;
 function resetExamUI() {
   $('#p-exam-timer').style.display = 'none';
   $('#btn-quit').textContent = '结束';
-  $('#kbd-hint').textContent = 'A–D 选择 · Enter 提交 · ← → 切换 · H 看答案';
-  const ex = $('#p-exam'); if (ex) ex.checked = false;   // 交卷后取消勾选，免得下次点开始又进模考
+  $('#kbd-hint').textContent = 'A–F 选择 · Enter 提交 · ← → 切换 · H 看答案';
+  const ex = $('#p-exam'); if (ex) ex.checked = false;
+  syncExamMin();   // 交卷后取消勾选，免得下次点开始又进模考
 }
 function startExam() {
   const minutes = +$('#p-exam-min').value || 30;
@@ -6105,7 +6151,6 @@ function startExam() {
   $('#p-run').style.display = '';
   $('#p-exam-timer').style.display = '';
   $('#btn-quit').textContent = '🏁 交卷';
-  $('#kbd-hint').textContent = 'A–D 选择 · Enter 下一题 · ← → 切换 · 交了才给分';
   startExamTimer();
   renderQ();
   syncJump();
@@ -6117,7 +6162,7 @@ function startExamTimer() {
     const m = Math.floor(left / 60000), s = Math.floor(left % 60000 / 1000);
     const el = $('#p-exam-timer');
     if (el) {
-      el.textContent = '⏱ ' + m + ':' + String(s).padStart(2, '0');
+      el.textContent = '⏱️ ' + m + ':' + String(s).padStart(2, '0');
       el.className = 'chip ' + (left < 60000 ? 'err' : left < 300000 ? 'warn' : 'b');
     }
     if (left <= 0) { clearExamTimer(); toast('时间到，自动交卷！', 'long'); finishExam(); }
@@ -6139,6 +6184,33 @@ function pickedText(q, p) {
 }
 // 交卷：客观题统一判分、统一记账、逐题回顾（未作答按答错记，进错题本安排重练）；
 // 简答题不判分，收进 selfs 交给人对着参考答案自评（见 examSelfHTML）
+/* 交卷前数一下还有几道空着（v18.11）。模考只有一次机会，误点「交卷」整场作废，
+   而「🏁 交卷」就在「下一题」旁边、最后一题点快一点就点了。
+   口径：客观题看有没有作答，简答看有没有写字；空着的一律算没答（交卷后会记作错）。
+   倒计时归零那条路径不问 —— 那本来就由不得你选。 */
+function examBlankCount() {
+  const list = P.list || [];
+  harvestExamPick();                 // 当前题输入框里的字先收进来，否则自己写的会被当成空着
+  let n = 0;
+  list.forEach((q, i) => {
+    const r = P.results[i];
+    const p = r ? r.picked : null;
+    const filled = Array.isArray(p)
+      ? p.some(v => String(v == null ? '' : v).trim())
+      : String(p == null ? '' : p).trim();
+    if (!filled) n++;
+  });
+  return n;
+}
+function askSubmitExam(why) {
+  const n = examBlankCount();
+  if (!n) return finishExam();
+  modal('还有 ' + n + ' 道没答',
+    '<p>' + esc(why || '时间还早，可以回去补') + '；这次还剩 <b>' + n + '</b> 道空着。</p>' +
+    '<p class="muted" style="font-size:12.5px">交卷后这次的模考就结束了，空着的题会直接记作错误；' +
+    '简答空着则会进「待自评」，不扣分也不加分。</p>',
+    () => finishExam(), '仍要交卷', '继续答题');
+}
 function finishExam() {
   clearExamTimer();
   clearPractice();  // 模考不进续刷
@@ -6246,6 +6318,9 @@ function finishExam() {
   const jb = $('#btn-judge-all');
   if (jb) jb.onclick = () => judgeAllEssays(selfs, jb);
   P.list = [];
+  /* 交完卷就不是考场了 —— 留着 examMode=true 只是状态撒谎（快捷键提示、下次判断都会读它），
+     但 P.examMinutes 还要留给「再考一次」，所以只复位这一个字段。 */
+  P.examMode = false;
   renderPracticeOverview();
   renderExamPlan();
   renderExamLog();
@@ -6398,7 +6473,7 @@ function examSelfHTML(s, k) {
     '<div class="expl"><b>参考答案：</b>' + nl2br(q.answer || '（题库里还没填答案，按评分要点自己估）') + '</div>' +
     (q.explanation ? '<div class="expl"><b>评分要点：</b>' + nl2br(q.explanation) + '</div>' : '') +
     '<div data-exai>' + (s.ai ? essayAIHTML(s.ai) : '') + '</div>' +
-    (s.aiErr ? '<div class="muted" style="margin-top:8px;font-size:12px">⚠ 这道没判成：' +
+    (s.aiErr ? '<div class="muted" style="margin-top:8px;font-size:12px">⚠️ 这道没判成：' +
       esc(s.aiErr) + '　（自己评也一样）</div>' : '') +
     '<div class="row" style="margin-top:8px" data-acts>' + acts + '</div>' +
     // 记成「没答到」的，顺手问一句为什么错（跟客观题答错处一致）
@@ -6662,7 +6737,7 @@ function wfLabel() {
     if (b) parts.push(b.name);
   }
   parts.push(WF.type ? TYPES[WF.type] : '全部题型');
-  if (WF.cause) parts.push(WF.cause === WF_NOCAUSE ? '🏷 未标错因' : '🏷 ' + (CAUSES[WF.cause] || ''));
+  if (WF.cause) parts.push(WF.cause === WF_NOCAUSE ? '🏷️ 未标错因' : '🏷️ ' + (CAUSES[WF.cause] || ''));
   return parts.join(' · ');
 }
 function wfReset() {
@@ -6802,7 +6877,7 @@ function renderWF() {
 /* ---------- 全部错题：按题库分组折叠（v18.7） ----------
    一门课八章、再加别的科目，错题上百条平铺一屏，翻不动也删不动。
    这里按「题库」分组：默认收起只看每组题数，点标题展开；组头两个按钮直接干活
-   （⚡只刷这组 / 🗑清掉这组），不用先去筛选再回来找。
+   （⚡只刷这组 / 🗑️清掉这组），不用先去筛选再回来找。
    注意：分组仍受上方筛选约束（WF），筛了「第6章」就只剩那一组。 */
 const WGRP = { open: {}, all: {} };
 // 一组最多先铺这么多张卡：一章错题攒到两百道时，一次性铺出来手机直接卡住。
@@ -7016,7 +7091,7 @@ function doPrintSheet() {
 }
 function openPrintSheet() {
   const nDue = printSheetQs('due').length, nWrong = printSheetQs('wrong').length, nRev = printSheetQs('rev').length;
-  modal('🖨 打印复习单',
+  modal('🖨️ 打印复习单',
     '<p class="muted" style="font-size:12.5px;margin:0 0 12px">生成后会弹浏览器的打印窗口 —— '
     + '在「目标打印机」里选 <b>另存为 PDF</b> 就是 PDF 文件；手机上用系统分享里的「打印」也能存。</p>'
     + (wfOn() ? '<p class="muted" style="font-size:12.5px;margin:0 0 12px">当前筛选：<b>' + esc(wfLabel()) +

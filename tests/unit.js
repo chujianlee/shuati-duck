@@ -3603,7 +3603,7 @@ group('自动备份到文件（数据不丢）');
     const chips = R('causeChipsHTML({id:"x",cause:"B"})');
     ok('三个错因都画出来', /data-cause-k="A"/.test(chips) && /data-cause-k="B"/.test(chips) && /data-cause-k="C"/.test(chips));
     ok('选中的那个高亮', /chip cat-chip b" data-cause="x" data-cause-k="B"/.test(chips));
-    ok('标过之后错题条目上能看到它', /🏷 推不出/.test(R('qItemHTML(S.banks[0].questions[1], 0, false, true)')));
+    ok('标过之后错题条目上能看到它', /🏷️ 推不出/.test(R('qItemHTML(S.banks[0].questions[1], 0, false, true)')));
 
     // ④ 按错因筛（wScopeQs / wWrongQs / wDueQs 全都跟着走）
     R('WF = { cat:"", bank:"", type:"", cause:"A" }; saveWF();');
@@ -3616,9 +3616,9 @@ group('自动备份到文件（数据不丢）');
     eq('错因和分类能叠加（口径是「且」）', R('wWrongQs().length'), 0);
     R('WF.cat = ""; WF.cause = "A"');
     eq('到期的错题也按错因筛', R('wDueQs().map(q=>q.id).join(",")'), 'a1');
-    ok('筛选生效时一句话里带上错因', /🏷 记茬了/.test(R('wfLabel()')));
+    ok('筛选生效时一句话里带上错因', /🏷️ 记茬了/.test(R('wfLabel()')));
     R('WF.cause = "__none__"');
-    ok('未标也能说清', /🏷 未标错因/.test(R('wfLabel()')));
+    ok('未标也能说清', /🏷️ 未标错因/.test(R('wfLabel()')));
 
     // ⑤ 筛选值存在独立小槽，刷新后还在
     R('WF.cause = "B"; saveWF();');
@@ -3829,6 +3829,102 @@ group('自动备份到文件（数据不丢）');
     ok('汇总报掌握几道', /AI 判掌握 1/.test(sum));
     ok('汇总报未掌握几道', /未掌握 1/.test(sum));
     ok('都记过了就不再给「一键记账」', !/data-exai-all/.test(sum));
+  }
+
+  /* ==================== v18.11 交卷守卫 / 快捷键 / 提示 ==================== */
+  group('v18.11 交卷前数空题');
+  {
+    const R = boot({});
+    R(`
+      var mkq = function(t){ return { id:'x'+t, type:t, stem:'s', options:['a','b','c','d'], answer:'A',
+        explanation:'', tags:[], difficulty:1, source:'', needAnswer:false, star:false,
+        st:{seen:0,ok:0,no:0,last:0}, wrong:null }; };
+      P = { list:[mkq('single'), mkq('blank'), mkq('essay')], idx:0, ok:0, no:0, done:0,
+            answered:false, review:false, picked:null, selfDone:false, results:{},
+            examMode:true, examMinutes:30, examEndsAt:0 };
+      $('#p-run').style.display = '';
+      $('#p-done').style.display = 'none';
+    `);
+    eq('三道全空 → 3 道没答', R('examBlankCount()'), 3);
+    R('P.results[1] = { picked:["答"] }; P.results[2] = { picked:"我写的" };');
+    eq('答了两道 → 1 道没答', R('examBlankCount()'), 1);
+    R('P.picked = "B"');                       // 停在当前题、选了但还没翻页
+    eq('当前题在输入也算答了', R('examBlankCount()'), 0);
+
+    // 还有空题 → 先问一句，不交卷
+    R('P.picked = null; P.results = {};');
+    R('askSubmitExam("测试")');
+    ok('还有空题就弹确认', /还有 3 道没答/.test(R('$("#modal-root").innerHTML')));
+    ok('确认框里说清空题会记错', /记作错误/.test(R('$("#modal-root").innerHTML')));
+    eq('弹了确认就先别交卷', R('P.done'), 0);
+    R('$("#modal-root").querySelector("[data-ok]").onclick()');
+    eq('点「仍要交卷」才真的交', R('P.done'), 3);
+
+    // 全答完了 → 不问，直接交
+    const R2 = boot({});
+    R2(`
+      var mkq2 = function(t){ return { id:'y'+t, type:t, stem:'s', options:['a','b','c','d'], answer:'A',
+        explanation:'', tags:[], difficulty:1, source:'', needAnswer:false, star:false,
+        st:{seen:0,ok:0,no:0,last:0}, wrong:null }; };
+      P = { list:[mkq2('single')], idx:0, ok:0, no:0, done:0, answered:false, review:false,
+            picked:null, selfDone:false, results:{ 0:{picked:'A'} },
+            examMode:true, examMinutes:30, examEndsAt:0 };
+      $('#p-run').style.display = ''; $('#p-done').style.display = 'none';
+      $('#modal-root').innerHTML = '';     // 开机会有 AI 引导 / 备份提示，先清掉再判
+    `);
+    eq('全答完 → 0 道没答', R2('examBlankCount()'), 0);
+    R2('askSubmitExam("测试")');
+    ok('全答完不弹确认', !R2('$("#modal-root").innerHTML'));
+    eq('全答完直接交卷', R2('P.done'), 1);
+  }
+
+  group('v18.11 快捷键 A–F 与提示');
+  {
+    const R = boot({});
+    R(`
+      var kq = function(t, opts){ return { id:'k'+t, type:t, stem:'题干', options:opts, answer:'A',
+        explanation:'', tags:[], difficulty:1, source:'', needAnswer:false, star:false,
+        st:{seen:0,ok:0,no:0,last:0}, wrong:null }; };
+      P = { list:[kq('single', ['a','b','c','d','e']), kq('judge', []), kq('single', ['a','b'])],
+            idx:0, ok:0, no:0, done:0, answered:false, review:false, picked:null,
+            selfDone:false, results:{}, examMode:false };
+      P.list[0].answer = 'E';
+      $('#p-run').style.display = '';
+      document.querySelector('#view-practice').classList.add('on');
+    `);
+    const press = key => R(`document._fire('keydown', {
+      key: ${JSON.stringify(key)},
+      target: { nodeType: 1, tagName: 'DIV', isContentEditable: false, parentElement: null },
+      preventDefault: function(){}, stopPropagation: function(){} })`);
+
+    press('e');
+    eq('第 5 个选项也能用键盘选（以前只到 D）', R('P.picked'), 'E');
+    R('P.answered = false; P.picked = null;');
+    press('f');
+    eq('只有 5 个选项时按 F 不作数', R('P.picked'), null);
+    eq('5 选项题提示写到 E', R('$("#kbd-hint").textContent').indexOf('A–E 选择') >= 0, true);
+    ok('提示里带上 H 看答案（普通练习）', /H 看答案/.test(R('$("#kbd-hint").textContent')));
+
+    R('P.idx = 1; P.picked = null; renderQ();');
+    press('b');
+    eq('判断题按 B = 错', R('P.picked'), 'F');
+    R('P.answered = false; P.picked = null; renderQ();');
+    ok('判断题提示是 A 对 / B 错', /A 对 \/ B 错/.test(R('$("#kbd-hint").textContent')));
+
+    R('P.idx = 0; P.examMode = true; renderQ();');
+    ok('模考里提示改成「交了才给分」', /交了才给分/.test(R('$("#kbd-hint").textContent')));
+    ok('模考里不再提 H 看答案', !/H 看答案/.test(R('$("#kbd-hint").textContent')));
+  }
+
+  group('v18.11 模考时长跟着勾选');
+  {
+    const R = boot({});
+    R('$("#p-exam").checked = false; syncExamMin();');
+    eq('没勾模考 → 时长选择器灰掉', R('$("#p-exam-min").disabled'), true);
+    R('$("#p-exam").checked = true; syncExamMin();');
+    eq('勾上模考 → 时长能用', R('$("#p-exam-min").disabled'), false);
+    R('resetExamUI();');
+    eq('交卷复位后又灰回去', R('$("#p-exam-min").disabled'), true);
   }
 
   report();
