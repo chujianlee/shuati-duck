@@ -232,6 +232,31 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
   margin-bottom:2px;font-weight:700}
 .exself .expl{margin-top:7px;font-size:12.5px;line-height:1.7;background:var(--ok-soft);
   padding:8px 10px;border-radius:8px}
+/* 结算页错题回顾（v18.12）：答案带选项原文 / 分页 / 展开看全部选项和解析 */
+.ex-tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.ex-tabs button{border:1px solid var(--border);background:var(--surface);color:var(--text-2);
+  border-radius:99px;padding:5px 12px;font-size:12.5px;font-weight:600;cursor:pointer}
+.ex-tabs button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.exans{margin-top:7px;display:flex;flex-direction:column;gap:4px}
+.exans .r{display:flex;gap:7px;font-size:12.5px;line-height:1.65;padding:6px 9px;
+  border-radius:8px;background:var(--surface);border-left:3px solid var(--border)}
+.exans .r .k{flex:0 0 auto;font-weight:700;color:var(--text-3);font-size:11.5px;padding-top:1px}
+.exans .r.bad{border-left-color:var(--err);background:#fdf2f2}
+.exans .r.bad .k{color:var(--err)}
+.exans .r.good{border-left-color:var(--ok);background:#f0fbf6}
+.exans .r.good .k{color:var(--ok)}
+.exbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.exmore{margin-top:8px;padding:10px 12px;border-radius:9px;background:var(--surface);
+  border:1px dashed var(--border)}
+.exopt{display:flex;gap:7px;font-size:12.5px;line-height:1.65;padding:3px 0;color:var(--text-2)}
+.exopt .k{flex:0 0 16px;font-weight:800;color:var(--text-3)}
+.exopt.right{color:var(--ok);font-weight:600}
+.exopt.right .k{color:var(--ok)}
+.exopt.mine{background:#fdf2f2;border-radius:6px;padding:3px 6px}
+.exopt.mine.right{background:#f0fbf6}
+.exmore .expl{margin-top:8px;font-size:12.5px;line-height:1.75;background:var(--ok-soft);
+  padding:8px 10px;border-radius:8px}
+.exmore .tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
 /* ---------- modal / toast ---------- */
 .mask{position:fixed;inset:0;background:rgba(20,22,40,.5);backdrop-filter:blur(3px);z-index:100;
   display:grid;place-items:center;padding:20px;animation:fade .2s}
@@ -1273,9 +1298,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.11';
+const APP_VER = '18.12';
 const APP_VER_DATE = '12-14';
 const APP_VER_LOG = [
+  { v: '18.12', d: '12-14', t: '模考错题回顾重做：答案带选项原文（不再只看字母）、「只看错题/答对/全部」分页、每题可展开全部选项和解析、还能一键「再练同考点」；修了答对也被列进错题回顾的真 bug' },
   { v: '18.11', d: '12-14', t: '交卷前先数一遍空题（误点「交卷」不再整场作废）；快捷键支持 A–F 且提示跟着题型走；模考时长只在勾选「模考模式」时可用' },
   { v: '18.10', d: '12-14', t: '成绩走势柱子上直接印分数（手机不用悬停）；简答自评「还要练」也能顺手标错因；线上从 v18.3 一路更新到这一版' },
   { v: '18.9', d: '12-14', t: '交卷后可「让 AI 一次判完所有简答」；错题可标错因（记茬/推不出/没还原）并按病因筛；模考成绩留历史看走势' },
@@ -6211,6 +6237,156 @@ function askSubmitExam(why) {
     '空着的简答进「待自评」，不扣分也不加分。</p>',
     () => finishExam(), '仍要交卷', '继续答题');
 }
+/* ---------- 结算页错题回顾（v18.12）----------
+   以前的回顾只有「你的答案 B / 正确答案 B」：字母在这屏没有任何对应物（选项没跟着过来），
+   B 是什么全靠回忆，复盘基本失效，还会把「B = B」看成「我明明对了」。
+   现在四件事：
+     ① 答案带选项原文（B. 原始数据量除以压缩后的数据量），多选逐项列、填空给文字；
+     ② 分页「只看错题 / 答对 / 全部」，默认只看错题（要动手的是这一页）；
+     ③ 每题可展开：全部选项（标出正确项 / 我选的）+ 解析 + 考点；
+     ④ 「🔁 再练同考点」：按 tags / 分类凑 3 道同类题直接开练 —— 离线、不花钱。 */
+const EX_REVIEW = { list: [], cur: 'wrong', rows: {} };
+
+// 字母 → 「B. 选项原文」；选项缺失时退回字母，绝不显示 undefined
+function qLetterText(q, letter) {
+  const L = String(letter == null ? '' : letter).trim().toUpperCase();
+  if (!L) return '';
+  const i = 'ABCDEF'.indexOf(L);
+  const opts = q.options || [];
+  const t = i >= 0 && i < opts.length ? String(opts[i] == null ? '' : opts[i]).trim() : '';
+  return t ? L + '. ' + t : L;
+}
+// 我选的答案（带原文）：判断给「正确/错误」，填空给文字，多选逐项列
+function qPickedFull(q, p) {
+  const empty = p == null || p === '' || (Array.isArray(p) && !p.some(v => String(v).trim()));
+  if (empty) return '未作答';
+  if (q.type === 'judge') return p === 'T' ? '正确' : '错误';
+  if (q.type === 'blank' || q.type === 'essay') {
+    return Array.isArray(p)
+      ? (p.map(v => String(v).trim()).filter(Boolean).join('　|　') || '未作答')
+      : String(p);
+  }
+  const arr = Array.isArray(p) ? p : [p];
+  return arr.filter(v => String(v).trim()).map(v => qLetterText(q, v)).join('；') || '未作答';
+}
+// 正确答案（带原文）
+function qAnswerFull(q) {
+  if (q.type === 'judge') return q.answer === 'T' ? '正确' : '错误';
+  if (q.type === 'blank') {
+    return Array.isArray(q.answer) ? q.answer.join('　|　') : String(q.answer == null ? '' : q.answer);
+  }
+  if (q.type === 'single' || q.type === 'multiple') {
+    const arr = (Array.isArray(q.answer) ? q.answer : [q.answer])
+      .filter(v => String(v == null ? '' : v).trim());
+    return arr.map(v => qLetterText(q, v)).join('；');
+  }
+  return String(q.answer == null ? '' : q.answer);
+}
+/* 「再练同考点」取题：同 tags 权重最高、同分类兜底，没做过的优先。
+   为什么不用 AI 现出题：这里要的是「马上能练」，题库自己的标签就够准；
+   而且离线可用、不花钱、不用等。 */
+function sameTopicQs(q, max) {
+  max = max || 3;
+  const owner = new Map();
+  S.banks.forEach(b => (b.questions || []).forEach(x => owner.set(x, b)));
+  const tags = (q.tags || []).filter(Boolean);
+  const bq = owner.get(q);
+  const cat = (bq && bq.cat) || '';
+  const out = [];
+  allQ().forEach(x => {
+    if (x === q || x.id === q.id) return;
+    if (x.type === 'essay') return;      // 简答没法自动判分，拉进来只会多一次自评
+    let s = 0;
+    if (tags.length && (x.tags || []).some(t => tags.indexOf(t) >= 0)) s += 3;
+    const xb = owner.get(x);
+    if (cat && xb && xb.cat === cat) s += 1;
+    if (!s) return;
+    if (!x.st.seen) s += 0.4;            // 没做过的优先：换题才有「举一反三」的意义
+    out.push({ q: x, s: s });
+  });
+  out.sort((a, c) => c.s - a.s);
+  return out.slice(0, max).map(o => o.q);
+}
+function exReviewRowHTML(q, r) {
+  const ok = !!(r && r.ok === true);
+  const ansArr = (Array.isArray(q.answer) ? q.answer : [q.answer]).map(v => String(v == null ? '' : v).toUpperCase());
+  const mineArr = r && r.picked != null ? (Array.isArray(r.picked) ? r.picked : [r.picked]) : [];
+  const opts = (q.options || []).map((o, k) => {
+    const L = 'ABCDEF'[k];
+    return '<div class="exopt' + (ansArr.indexOf(L) >= 0 ? ' right' : '') +
+      (mineArr.map(v => String(v).toUpperCase()).indexOf(L) >= 0 ? ' mine' : '') + '">' +
+      '<span class="k">' + L + '</span><span>' + nl2br(o) + '</span></div>';
+  }).join('');
+  const tags = (q.tags || []).filter(Boolean);
+  const det = r && r.detail
+    ? '<div class="muted" style="font-size:12px;margin-top:6px">' + esc(r.detail) + '</div>' : '';
+  return '<div class="exq" data-exq="' + esc(q.id) + '">' +
+    '<div class="st">' + nl2br(q.stem) + '</div>' +
+    '<div class="exans">' +
+      '<div class="r ' + (ok ? 'good' : 'bad') + '"><span class="k">你的答案</span><span>' +
+        esc(qPickedFull(q, r ? r.picked : null)) + '</span></div>' +
+      '<div class="r good"><span class="k">正确答案</span><span>' + esc(qAnswerFull(q)) + '</span></div>' +
+    '</div>' + det +
+    '<div class="exbtns">' +
+      '<button class="btn sm ghost" data-exmore="' + esc(q.id) + '">▸ 全部选项和解析</button>' +
+      '<button class="btn sm" data-exsame="' + esc(q.id) + '">🔁 再练同考点</button>' +
+    '</div>' +
+    '<div class="exmore" id="exmore-' + esc(q.id) + '" style="display:none">' +
+      (opts || '') +
+      (q.explanation
+        ? '<div class="expl"><b>解析：</b>' + nl2br(q.explanation) + '</div>'
+        : '<div class="muted" style="font-size:12px;margin-top:6px">这道题还没有解析 —— 题库管理里能补一条。</div>') +
+      (tags.length ? '<div class="tags">' +
+        tags.map(t => '<span class="chip">🏷️ ' + esc(t) + '</span>').join('') + '</div>' : '') +
+    '</div>' +
+    (ok ? '' : causeChipsHTML(q)) +      // 答对的不用问「为什么错」
+    '</div>';
+}
+function paintExReview() {
+  const box = $('#ex-review-body');
+  if (!box) return;
+  const rows = EX_REVIEW.rows[EX_REVIEW.cur] || '';
+  box.innerHTML = rows ||
+    '<div class="empty" style="padding:14px"><div class="big">🎉</div><div>这一页没有题</div></div>';
+  bindCauseChips($('#ex-review-body'));
+}
+/* 结算页的事件统一委托到 #p-done：分页 / 展开 / 再练同考点
+   都靠 data 属性，不逐个绑 —— 切页重绘 innerHTML 后不用重新挂。 */
+function bindExReview() {
+  const root = $('#p-done');
+  if (!root) return;
+  root.onclick = e => {
+    const t = e.target && e.target.closest ? e.target.closest('[data-extab],[data-exmore],[data-exsame]') : null;
+    if (!t) return;
+    const tab = t.getAttribute('data-extab');
+    if (tab) {
+      EX_REVIEW.cur = tab;
+      $$('#ex-review-tabs [data-extab]').forEach(b =>
+        b.classList.toggle('on', b.getAttribute('data-extab') === tab));
+      paintExReview();
+      return;
+    }
+    const more = t.getAttribute('data-exmore');
+    if (more) {
+      const box = $('#exmore-' + more);
+      if (!box) return;
+      const open = box.style.display === 'none';
+      box.style.display = open ? '' : 'none';
+      t.textContent = (open ? '▾ ' : '▸ ') + '全部选项和解析';
+      return;
+    }
+    const same = t.getAttribute('data-exsame');
+    if (same) {
+      const q = (EX_REVIEW.list || []).find(x => x.id === same);
+      if (!q) return;
+      const qs = sameTopicQs(q, 3);
+      if (!qs.length) return toast('这个考点就这一道题 —— 换个题库或分类再找找', 'long');
+      $('#p-done').style.display = 'none';
+      startList(qs, '再练同考点 ' + qs.length + ' 道' + (q.tags && q.tags[0] ? '（' + q.tags[0] + '）' : ''));
+    }
+  };
+}
+
 function finishExam() {
   clearExamTimer();
   clearPractice();  // 模考不进续刷
@@ -6231,8 +6407,14 @@ function finishExam() {
       if (q.type === 'blank') res = gradeBlank(q, Array.isArray(picked) ? picked : [picked]);
       else res = gradeChoice(q, picked);
     }
-    if (res) record(q, res.ok);   // record 自己维护 P.ok/P.no、错题本与今日统计
-    else { record(q, false); unanswered++; }
+    /* 判分结果必须写回 results（v18.12 修的真 bug）：
+       结算页的「错题回顾」用 r.ok 判「这题要不要列出来」，可这里以前只 record() 没写回，
+       r.ok 一直是 undefined → 答对的题也被列进错题回顾，显示成「你的答案 B / 正确答案 B」，
+       人看着就是「明明选对了还说我错」，还得给它标错因。*/
+    const rec = P.results[i] || (P.results[i] = {});
+    rec.picked = picked == null ? '' : picked;
+    if (res) { record(q, res.ok); rec.ok = res.ok; rec.detail = res.detail || ''; }
+    else { record(q, false); rec.ok = false; unanswered++; }
   });
   P.done = list.length;
   P.selfs = selfs;      // 留着给结算页 / 单测看：「还有几道简答没评」
@@ -6250,17 +6432,28 @@ function finishExam() {
     mins: P.examMinutes, essay: selfs.length
   });
   save();
-  const rows = list.map((q, i) => {
-    if (q.type === 'essay') return '';      // 简答还没判分，放到下面自评区，别混进错题回顾
-    const r = P.results[i];
-    const good = !!(r && r.ok);
-    if (good) return '';
-    return '<div class="exq"><div class="st">' + nl2br(q.stem) + '</div>' +
-      '<div class="an"><span class="chip err">你的答案 ' + esc(pickedText(q, r ? r.picked : null)) + '</span>' +
-      '<span class="chip ok">正确答案 ' + esc(answerText(q)) + '</span></div>' +
-      // 刚交完卷最清楚自己为什么错，顺手标一下错因（复习时能按病因圈题）
-      causeChipsHTML(q) + '</div>';
-  }).join('');
+  /* 回顾先按「错 / 对」两摞备好，分页只是切换显示哪一摞（不再重算判分） */
+  const wrongRows = [], rightRows = [], allRows = [];
+  list.forEach((q, i) => {
+    if (q.type === 'essay') return;      // 简答还没判分，放到下面自评区，别混进错题回顾
+    const html = exReviewRowHTML(q, P.results[i]);
+    allRows.push(html);
+    ((P.results[i] && P.results[i].ok === true) ? rightRows : wrongRows).push(html);
+  });
+  const nW = wrongRows.length, nR = rightRows.length, nA = allRows.length;
+  EX_REVIEW.list = list;
+  EX_REVIEW.cur = nW ? 'wrong' : 'right';
+  EX_REVIEW.rows = { wrong: wrongRows.join(''), right: rightRows.join(''), all: allRows.join('') };
+  const tabBtn = (k, label, n) => '<button data-extab="' + k + '"' +
+    (EX_REVIEW.cur === k ? ' class="on"' : '') + '>' + label + ' <b>' + n + '</b></button>';
+  const reviewHTML = nA
+    ? '<div style="margin-top:18px;border-top:1px solid var(--border);padding-top:14px">' +
+      '<div style="font-size:13px;font-weight:700;margin-bottom:8px">' +
+        (nW ? '错题回顾（已自动进错题本，按遗忘曲线安排重练）' : '错题回顾（这次客观题全对）') + '</div>' +
+      '<div class="ex-tabs" id="ex-review-tabs">' +
+        tabBtn('wrong', '只看错题', nW) + tabBtn('right', '答对', nR) + tabBtn('all', '全部', nA) +
+      '</div><div id="ex-review-body"></div></div>'
+    : (selfs.length ? '' : '<div class="empty" style="padding:18px"><div class="big">🎉</div><div>全对，稳！</div></div>');
   $('#p-done').style.display = '';
   $('#p-done').innerHTML = '<div class="card" style="padding:26px">' +
     '<div style="text-align:center">' +
@@ -6293,10 +6486,7 @@ function finishExam() {
         '对着参考答案看自己写的：点「答到了」进复习队列，点「没答到」进错题本。</div>' +
         selfs.map((s, k) => examSelfHTML(s, k)).join('') + '</div>'
       : '') +
-    (rows
-      ? '<div style="margin-top:18px;border-top:1px solid var(--border);padding-top:14px">' +
-        '<div style="font-size:13px;font-weight:700;margin-bottom:10px">错题回顾（已自动进错题本，按遗忘曲线安排重练）</div>' + rows + '</div>'
-      : (selfs.length ? '' : '<div class="empty" style="padding:18px"><div class="big">🎉</div><div>全对，稳！</div></div>')) +
+    reviewHTML +
     // 成绩走势（v18.9）：这次的分和最近几次放一起，才看得出有没有在涨
     (examLogHTML(6)
       ? '<div style="margin-top:18px;border-top:1px solid var(--border);padding-top:14px">' +
@@ -6307,6 +6497,8 @@ function finishExam() {
     '<button class="btn" id="btn-ok-done">好的</button>' +
     '<button class="btn primary" id="btn-again">再考一次</button></div></div>';
   bindCauseChips($('#p-done'));   // 错题回顾里那行「为什么错？」
+  paintExReview();                // 先画当前那一页（默认「只看错题」）
+  bindExReview();                 // 分页 / 展开 / 再练同考点（委托到 #p-done）
   const okBtn = $('#btn-ok-done');
   if (okBtn) okBtn.onclick = () => ($('#p-done').style.display = 'none');
   const agBtn = $('#btn-again');

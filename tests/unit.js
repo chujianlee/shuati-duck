@@ -3927,5 +3927,127 @@ group('自动备份到文件（数据不丢）');
     eq('交卷复位后又灰回去', R('$("#p-exam-min").disabled'), true);
   }
 
+  /* ==================== v18.12 结算页错题回顾 ==================== */
+  group('v18.12 错题回顾·判分写回结果');
+  {
+    const R = boot({});
+    R(`
+      function TQ(id, type, opts, ans, tags) {
+        return { id:id, type:type, stem:'题干 ' + id, options:opts || [], answer:ans,
+                 explanation:'解析 ' + id, tags:tags || [], difficulty:2, source:'',
+                 needAnswer:false, star:false, st:{seen:0,ok:0,no:0,last:0}, wrong:null };
+      }
+      var b1 = { id:'b1', name:'库一', cat:'单片机', created:0, questions:[
+        TQ('qa','single',['甲','乙','丙','丁'],'B',['第1章']),
+        TQ('qb','single',['压缩后/原始','原始/压缩后','差','熵'],'A',['第1章']),
+        TQ('qc','blank',[],['北京','上海'],['第1章']),
+        TQ('qd','multiple',['甲','乙','丙','丁'],['A','C'],['第1章']),
+        TQ('qe','judge',[],'T',['第2章']),
+        TQ('qx1','single',['一','二','三','四'],'A',['第1章']),
+        TQ('qx2','single',['一','二','三','四'],'A',['第1章']),
+        TQ('qx3','single',['一','二','三','四'],'A',['第1章'])
+      ]};
+      S.banks = [b1]; S.activeBank = 'b1';
+      P = { list: b1.questions.slice(0,5), idx:0, ok:0, no:0, done:0, answered:false, review:false,
+            picked:null, selfDone:false,
+            results:{ 0:{picked:'B'}, 1:{picked:'B'}, 2:{picked:['北京','上海']},
+                      3:{picked:['A']}, 4:{picked:'F'} },
+            examMode:true, examMinutes:30, examEndsAt:0, examSubject:'库一' };
+      $('#p-done').style.display = 'none';
+      finishExam();
+    `);
+    eq('答对的题写回 ok=true（以前一直 undefined → 答对也进错题回顾）', R('P.results[0].ok'), true);
+    eq('答错的写回 ok=false', R('P.results[1].ok'), false);
+    eq('填空全对也写回对', R('P.results[2].ok'), true);
+    eq('多选少选算错', R('P.results[3].ok'), false);
+    eq('判断题答错也算错', R('P.results[4].ok'), false);
+    const n = k => R(`(EX_REVIEW.rows.${k}.match(/data-exq=/g) || []).length`);
+    eq('只看错题 3 道（qb/qd/qe）', n('wrong'), 3);
+    eq('答对 2 道（qa/qc）', n('right'), 2);
+    eq('全部 5 道', n('all'), 5);
+    eq('默认停在「只看错题」', R('EX_REVIEW.cur'), 'wrong');
+    const body = R('document.querySelector("#ex-review-body").innerHTML');
+    ok('默认这页不含答对的题', body.indexOf('题干 qa') < 0 && body.indexOf('题干 qc') < 0);
+    ok('答案带选项原文（我选的）', /你的答案[\s\S]{0,80}B\. 原始\/压缩后/.test(body));
+    ok('答案带选项原文（正确的）', /正确答案[\s\S]{0,80}A\. 压缩后\/原始/.test(body));
+    ok('还有「全部选项和解析」的出口', /data-exmore="qb"/.test(body) && /全部选项和解析/.test(body));
+    ok('还有「再练同考点」的出口', /data-exsame="qb"/.test(body));
+    ok('答对的题不问「为什么错」', !/data-exq="qa"[\s\S]{0,400}data-cause-k/.test(body));
+
+    eq('字母带原文', R('qPickedFull(S.banks[0].questions[1], "B")'), 'B. 原始/压缩后');
+    eq('没有选项时退回字母', R('qPickedFull({type:"single",options:[]}, "B")'), 'B');
+    eq('判断题显示正确/错误', R('qPickedFull({type:"judge"}, "F")'), '错误');
+    eq('填空显示我写的', R('qPickedFull({type:"blank"}, ["北京","上海"])'), '北京　|　上海');
+    eq('多选正确答案逐项带原文', R('qAnswerFull(S.banks[0].questions[3])'), 'A. 甲；C. 丙');
+    eq('没作答就说没作答', R('qPickedFull({type:"single",options:["a"]}, null)'), '未作答');
+
+    // 分页切换：切到「答对」这一页，看到的是答对的那两道
+    R(`
+      document.querySelector('#p-done').onclick({ target:{ closest:function(){ return {
+        getAttribute:function(k){ return k === 'data-extab' ? 'right' : null; }
+      }; } } });
+    `);
+    eq('切页后停在「答对」', R('EX_REVIEW.cur'), 'right');
+    const body2 = R('document.querySelector("#ex-review-body").innerHTML');
+    ok('这页是答对的题', body2.indexOf('题干 qa') >= 0 && body2.indexOf('题干 qb') < 0);
+    ok('答对的也把选项原文带上', /B\. 乙/.test(body2));
+  }
+
+  group('v18.12 错题回顾·展开解析 / 再练同考点');
+  {
+    const R = boot({});
+    R(`
+      function TQ2(id, type, opts, ans, tags) {
+        return { id:id, type:type, stem:'题干 ' + id, options:opts || [], answer:ans,
+                 explanation:'解析 ' + id, tags:tags || [], difficulty:2, source:'',
+                 needAnswer:false, star:false, st:{seen:0,ok:0,no:0,last:0}, wrong:null };
+      }
+      var b = { id:'b1', name:'库一', cat:'单片机', created:0, questions:[
+        TQ2('qb','single',['甲','乙','丙','丁'],'A',['第1章']),
+        TQ2('qx1','single',['一','二','三','四'],'A',['第1章']),
+        TQ2('qx2','single',['一','二','三','四'],'A',['第1章']),
+        TQ2('qx3','single',['一','二','三','四'],'A',['第1章']),
+        TQ2('qx4','single',['一','二','三','四'],'A',['第9章'])
+      ]};
+      S.banks = [b]; S.activeBank = 'b1';
+      P = { list:[b.questions[0]], idx:0, ok:0, no:0, done:0, answered:false, review:false,
+            picked:null, selfDone:false, results:{ 0:{picked:'B'} },
+            examMode:true, examMinutes:30, examEndsAt:0, examSubject:'库一' };
+      $('#p-done').style.display = 'none';
+      finishExam();
+      function exFire(attr, val) {
+        var el = { _t:'', getAttribute:function(k){ return k === attr ? val : null; } };
+        Object.defineProperty(el, 'textContent', { get:function(){ return this._t; },
+          set:function(v){ this._t = v; } });
+        document.querySelector('#p-done').onclick({ target:{ closest:function(){ return el; } } });
+        return el._t;
+      }
+    `);
+    R("$('#exmore-qb').style.display = 'none'");
+    const label = R("exFire('data-exmore','qb')");
+    eq('点一下展开', R("$('#exmore-qb').style.display"), '');
+    ok('箭头跟着变成收起', /▾/.test(label), label);
+    const full = R('EX_REVIEW.rows.wrong');
+    ok('展开区有全部选项', /class="exopt/.test(full) && /data-exq="qb"/.test(full));
+    ok('展开区有解析', /解析 qb/.test(full));
+    // 再点一次 = 收起：直接断言 exmore 的 display 又回到 'none'
+    R("$('#exmore-qb').style.display = ''");   // 先回到展开态
+    const ret = R("exFire('data-exmore','qb')");
+    eq('再点一下能收回去', R("$('#exmore-qb').style.display"), 'none');
+    ok('箭头回到 ▸', /▸/.test(ret), ret);
+
+    eq('同考点最多 3 道', R('sameTopicQs(S.banks[0].questions[0], 3).length'), 3);
+    ok('不把自己算进去', R('sameTopicQs(S.banks[0].questions[0], 3).map(q => q.id).indexOf("qb")') < 0);
+    eq('同 tag 的排在前面', R('sameTopicQs(S.banks[0].questions[0], 3).map(q => q.id).join(",")'), 'qx1,qx2,qx3');
+    const wide = R('sameTopicQs(S.banks[0].questions[0], 9).map(q => q.id)');
+    ok('同 tag 的永远排最前（第9章只是兜底垫后）', wide.slice(0,3).join(',') === 'qx1,qx2,qx3', wide.join(','));
+    eq('请求 9 道时不会超量（库里含兜底共 4 道）', wide.length, 4);
+
+    R("exFire('data-exsame','qb')");
+    eq('点「再练同考点」直接开练 3 道', R('P.list.length'), 3);
+    eq('是复习态（不是又一场模考）', R('!!P.review'), true);
+    eq('结算页收起来了', R("$('#p-done').style.display"), 'none');
+  }
+
   report();
 })();
