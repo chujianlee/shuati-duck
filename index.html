@@ -5345,7 +5345,7 @@ $('#btn-start').onclick = () => {
 };
 $('#btn-resume').onclick = resumePractice;
 $('#btn-resume-discard').onclick = () => { clearPractice(); renderResumeCard(); toast('已丢弃上次的进度'); };
-$('#btn-quit').onclick = () => { if (P.examMode) return askSubmitExam('想交卷就交，但先看一眼'); finishPractice(); };
+$('#btn-quit').onclick = () => { if (P.examMode) return askSubmitExam('时间没到，还能回去补'); finishPractice(); };
 $('#btn-skip').onclick = () => { if (P.examMode) return next(); if (!P.answered) skipQ(); next(); };
 $('#btn-next').onclick = () => {
   const q = P.list[P.idx];
@@ -6025,7 +6025,7 @@ function prevQ() {
 function next() {
   // 最后一题 → 交卷：模考先数一遍空题（v18.11），别让人手快把一场考试点了
   if (P.idx + 1 >= P.list.length)
-    return P.examMode ? askSubmitExam('这是最后一题，跳过它也会跳到交卷') : finishPractice();
+    return P.examMode ? askSubmitExam('已经到最后一道了') : finishPractice();
   gotoQ(P.idx + 1);
   playQAnim();
 }
@@ -6206,9 +6206,9 @@ function askSubmitExam(why) {
   const n = examBlankCount();
   if (!n) return finishExam();
   modal('还有 ' + n + ' 道没答',
-    '<p>' + esc(why || '时间还早，可以回去补') + '；这次还剩 <b>' + n + '</b> 道空着。</p>' +
-    '<p class="muted" style="font-size:12.5px">交卷后这次的模考就结束了，空着的题会直接记作错误；' +
-    '简答空着则会进「待自评」，不扣分也不加分。</p>',
+    '<p>' + esc(why || '时间还早，可以回去补') + '。这次还剩 <b>' + n + '</b> 道空着。</p>' +
+    '<p class="muted" style="font-size:12.5px">交卷后这场模考就结束了：空着的客观题直接记作错误，' +
+    '空着的简答进「待自评」，不扣分也不加分。</p>',
     () => finishExam(), '仍要交卷', '继续答题');
 }
 function finishExam() {
