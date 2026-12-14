@@ -1828,7 +1828,9 @@ group('模考模式与考前计划');
   R1('$("#p-bank").value = "b1"; $("#p-type").value = ""; $("#p-limit").value = "0"; $("#p-exam-min").value = "15"');
   R1('startExam')();
   eq('进入模考态', R1('P.examMode'), true);
-  eq('简答题被排除', R1('P.list').filter(q => q.type === 'essay').length, 0);
+  // v18.8 起简答也进模考（交卷后自评），不再被排除
+  eq('简答题也在考卷里', R1('P.list').filter(q => q.type === 'essay').length, 1);
+  eq('考卷题数 = 全部四题', R1('P.list').length, 4);
   eq('时长取选择器', R1('P.examMinutes'), 15);
   ok('截止时间约 15 分钟后', R1('P.examEndsAt') > Date.now() + 14 * 60000);
   eq('计时器可见', R1('$("#p-exam-timer").style.display'), '');
@@ -1850,6 +1852,53 @@ group('模考模式与考前计划');
   ok('未答的题进错题本', R1('qB.wrong') !== null);
   eq('交卷后退出按钮复位', R1('$("#btn-quit").textContent'), '结束');
   eq('交卷后取消模考勾选', R1('$("#p-exam").checked'), false);
+
+  // --- v18.8 简答进模考：交卷不判分、成绩只算客观题、点了自评才记账 ---
+  const R5 = boot({ storage: { [LS_KEY]: JSON.stringify({
+    banks: [{ id: 'b1', name: '题库', cat: '', created: 0, questions: [] }],
+    activeBank: 'b1', ai: {}, log: {}, theme: 'light', sources: []
+  }) } });
+  R5(`
+    var qS = { id:'s', type:'single', stem:'S题', options:['1','2','3','4'], answer:'B', explanation:'', tags:[], difficulty:3, needAnswer:false, star:false, st:{seen:0,ok:0,no:0,last:0}, wrong:null };
+    var qE = { id:'e', type:'essay', stem:'E题', answer:'参考答案在这里', explanation:'要点甲；要点乙', tags:[], difficulty:3, needAnswer:false, star:false, st:{seen:0,ok:0,no:0,last:0}, wrong:null };
+    P = { list:[qS,qE], idx:0, ok:0, no:0, done:0, answered:false, review:false, picked:null, selfDone:false,
+          results:{ 0:{picked:'B'}, 1:{picked:'我写的答案'} }, examMode:true, examMinutes:15, examEndsAt:Date.now()+999999 };
+    finishExam();
+  `);
+  eq('简答不进正确率（只算客观题）', R5('P.ok'), 1);
+  eq('简答没被按答错记', R5('P.no'), 0);
+  eq('简答没被记 seen', R5('qE.st.seen'), 0);
+  eq('简答没进错题本（还没自评）', R5('qE.wrong'), null);
+  eq('简答收进待自评队列', R5('P.selfs.length'), 1);
+  eq('待自评里带着我写的答案', R5('P.selfs[0].picked'), '我写的答案');
+  ok('结算页有自评按钮', /data-exself="1"/.test(R5('$("#p-done").innerHTML')) &&
+    /data-exself="0"/.test(R5('$("#p-done").innerHTML')));
+  ok('结算页带上我写的答案', /我写的答案/.test(R5('$("#p-done").innerHTML')));
+  ok('结算页带上参考答案', /参考答案在这里/.test(R5('$("#p-done").innerHTML')));
+  ok('成绩按「客观题 + 简答」分开报数', /客观题 1 题 \+ 简答 1 道/.test(R5('$("#p-done").innerHTML')));
+  ok('正确率按客观题算 = 100%', />100%</.test(R5('$("#p-done").innerHTML')));
+  // 简答题干只该在自评块里出现一次；若也混进「错题回顾」，就会出现两次
+  eq('简答不混进「错题回顾」清单', (R5('$("#p-done").innerHTML').match(/E题/g) || []).length, 1);
+  ok('待办的简答块排在错题回顾前面',
+    R5('$("#p-done").innerHTML').indexOf('简答对答案') < R5('$("#p-done").innerHTML').indexOf('错题回顾'));
+
+  // 自评「没答到」→ 记账、进错题本、下个复习日回来
+  R5('rateExamEssay(P.selfs, 0, false)');
+  eq('自评没答到 → seen+1', R5('qE.st.seen'), 1);
+  eq('自评没答到 → 进错题本', R5('qE.wrong') !== null, true);
+  eq('自评没答到 → 计入今日错题', R5('P.no'), 1);
+  eq('重复点不再记账', R5('rateExamEssay(P.selfs, 0, true)'), false);
+  eq('重复点后 seen 不变', R5('qE.st.seen'), 1);
+  // 自评「答到了」→ 只排复习队列，不进错题本
+  R5(`P = { list:[], idx:0, ok:0, no:0, done:0, answered:false, review:false, picked:null, selfDone:false,
+            results:{}, examMode:true, examMinutes:15, examEndsAt:0 };
+      var q2 = { id:'e2', type:'essay', stem:'E2', answer:'答', explanation:'', tags:[], difficulty:3,
+                 needAnswer:false, star:false, st:{seen:0,ok:0,no:0,last:0}, wrong:null };
+      P.selfs = [{ i:0, q:q2, picked:'写了' }];
+      rateExamEssay(P.selfs, 0, true);`);
+  eq('自评答到了 → 排进复习队列', R5('q2.rev') !== null, true);
+  eq('自评答到了 → 不进错题本', R5('q2.wrong'), null);
+  eq('自评答到了 → 计入今日正确', R5('P.ok'), 1);
 
   // --- 模考中跳题不丢作答，也不提前判分 ---
   R1(`
@@ -2347,6 +2396,39 @@ group('便携性：题库一览、错题分组、一键复习今天');
   ok('折叠后正文收起来', /bm-bd hide/.test(list()));
   ok('折叠后箭头变向右', /<span class="tw">▸/.test(list()));
   R('BM.fold["单片机技术·冲刺80"] = false; renderBankMgr();');
+
+  /* ---------- 默认收起 + 搜索 + 全部展开（v18.8 首屏可得） ---------- */
+  const R6 = boot({ storage: fixture() });
+  R6('renderBankMgr()');
+  const parts = () => R6('$("#bm-list").innerHTML').split('<div class="bm-grp">').slice(1);
+  const grp = k => parts().find(p => p.indexOf('data-fold="' + k + '"') >= 0) || '';
+  ok('默认只展开「当前题库」那一类', grp('单片机技术·冲刺80') && !/bm-bd hide/.test(grp('单片机技术·冲刺80')));
+  ok('其余分类默认收起', /bm-bd hide/.test(grp('教育学')) && /bm-bd hide/.test(grp('__none__')));
+  ok('收起的组也报着「几个库 · 几题」', /1 个库 · 2 题/.test(grp('教育学')));
+
+  R6('BM.q = "教育学"; renderBankMgr();');
+  ok('搜索只留名字命中的库', /教育学 第一章/.test(R6('$("#bm-list").innerHTML')) &&
+    !/第1章 概述/.test(R6('$("#bm-list").innerHTML')));
+  ok('搜索时自动忽略折叠（结果直接看得见）', !/bm-bd hide/.test(R6('$("#bm-list").innerHTML')));
+  R6('BM.q = "打错字了"; renderBankMgr();');
+  ok('搜不到时给出空态而不是空白', /没有名字含/.test(R6('$("#bm-list").innerHTML')));
+  R6('BM.q = ""; renderBankMgr();');
+
+  // 「全部展开 / 全部收起」是一个键来回翻：当前不是全折 → 先全折，反之全展
+  R6('renderBankMgr()');
+  ok('当前不是全折时，按钮说「全部收起」', /全部收起/.test(R6('$("#bm-foldall").textContent')));
+  R6('$("#bm-foldall").onclick()');
+  ok('点一下把三组全收起', (R6('$("#bm-list").innerHTML').match(/bm-bd hide/g) || []).length === 3);
+  ok('全折后按钮翻成「全部展开」', /全部展开/.test(R6('$("#bm-foldall").textContent')));
+  R6('$("#bm-foldall").onclick()');
+  ok('再点一下三组全摊开', !/bm-bd hide/.test(R6('$("#bm-list").innerHTML')));
+  ok('全展开后按钮又变回「全部收起」', /全部收起/.test(R6('$("#bm-foldall").textContent')));
+
+  // 换当前题库 → 它所在分类自动打开（否则切过去看不见自己在哪）
+  R6('BM.fold = { "__none__": true, "教育学": true, "单片机技术·冲刺80": true }; BM.lastActive = "bm1";');
+  R6('S.activeBank = "bn1"; renderBankMgr();');
+  ok('换题库后自动展开它所在分类', !/bm-bd hide/.test(grp('__none__')));
+  ok('别的分类保持折叠，不跟着一起炸开', /bm-bd hide/.test(grp('教育学')));
 
   /* ---------- 勾选 + 批量删 ---------- */
   R('BM.pick.add("bn1"); syncBmBar();');

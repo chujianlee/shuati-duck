@@ -222,6 +222,16 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
   margin-bottom:8px;background:var(--surface-2)}
 .exq .st{font-size:13px;line-height:1.6}
 .exq .an{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
+/* 模考结算：简答自评块（题干 / 我写的 / 参考答案 / 两个自评键） */
+.exself{padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-sm);
+  margin-bottom:8px;background:var(--surface-2)}
+.exself .st{font-size:13px;line-height:1.6}
+.exself .mine{margin-top:7px;padding:8px 10px;border-radius:8px;background:var(--surface);
+  border:1px dashed var(--border);font-size:12.5px;line-height:1.65;white-space:pre-wrap}
+.exself .mine::before{content:'我写的';display:block;font-size:11px;color:var(--text-3);
+  margin-bottom:2px;font-weight:700}
+.exself .expl{margin-top:7px;font-size:12.5px;line-height:1.7;background:var(--ok-soft);
+  padding:8px 10px;border-radius:8px}
 /* ---------- modal / toast ---------- */
 .mask{position:fixed;inset:0;background:rgba(20,22,40,.5);backdrop-filter:blur(3px);z-index:100;
   display:grid;place-items:center;padding:20px;animation:fade .2s}
@@ -381,7 +391,7 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
   cursor:pointer;font-weight:600}
 .bm-row .meta{flex:none;color:var(--text-3);font-size:11.5px;white-space:nowrap}
 .bm-pick{width:16px;height:16px;accent-color:var(--brand);flex:none;cursor:pointer;margin:0}
-.bm-row .iconbtn{font-size:14px;color:var(--text-2)}
+.bm-row .iconbtn{font-size:14.5px;color:var(--text)}
 .bm-row .iconbtn:hover{color:var(--text);background:var(--surface-3)}
 .bm-row [data-del]:hover{color:#dc2626;border-color:#fca5a5}
 .bm-undo{display:flex;align-items:center;gap:10px;margin-top:10px;padding:9px 12px;border-radius:10px;
@@ -725,6 +735,26 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
     <!-- ============ 题库管理 ============ -->
     <section class="view" id="view-library">
       <div class="page-head"><h2>题库管理</h2><p>查看、编辑、补充答案，或手动加题</p></div>
+      <!-- 题库一览放在最前面：删/改/切题库都在这张表上直接做，
+           不用先在下拉框里找到它、再回到上面按删除（那才是来回点） -->
+      <div class="card" id="bank-mgr">
+        <div class="row">
+          <h3 style="margin:0">📚 我的题库 <span class="chip b" id="bm-n">0</span></h3>
+          <div class="grow"></div>
+          <button class="btn sm" id="bm-all">全选</button>
+          <button class="btn sm danger" id="bm-del" disabled>🗑️ 删除所选</button>
+        </div>
+        <p class="muted" style="font-size:12px;margin-top:-4px">
+          一行一个题库：点名字直接切过去 · 行尾 🗑 删这一份 · 勾几行批量删 · 分类头能「删这类」<br>
+          删完 30 秒内能撤销，不用来回点下拉框
+        </p>
+        <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">
+          <input type="text" id="bm-q" class="grow" style="min-width:150px" placeholder="🔍 搜题库名 / 分类…" />
+          <button class="btn sm" id="bm-foldall">全部展开</button>
+        </div>
+        <div id="bm-undo"></div>
+        <div id="bm-list" style="margin-top:10px"></div>
+      </div>
       <div class="card">
         <!-- 第一行：当前题库是谁 + 对它做什么 -->
         <div class="row nowrap-x">
@@ -765,17 +795,6 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
           <span class="chip" id="f-src-chip" style="display:none">📄 来源：<b id="f-src-name"></b><a href="javascript:void(0)" id="f-src-x" style="color:var(--text-3);margin-left:4px">✕</a></span>
           <button class="btn sm" id="f-clear" style="display:none">✕ 清除筛选</button>
         </div>
-      </div>
-      <div class="card" id="bank-mgr">
-        <div class="row">
-          <h3 style="margin:0">📚 题库一览 <span class="chip b" id="bm-n">0</span></h3>
-          <div class="grow"></div>
-          <button class="btn sm" id="bm-all">全选</button>
-          <button class="btn sm danger" id="bm-del" disabled>🗑️ 删除所选</button>
-        </div>
-        <p class="muted" style="font-size:12px;margin-top:-4px">勾一行可批量删；行尾 🗑 直接删这一份 —— 删完 30 秒内能撤销，不用来回点下拉框</p>
-        <div id="bm-undo"></div>
-        <div id="bm-list" style="margin-top:10px"></div>
       </div>
       <div class="card">
         <h3 style="display:flex;align-items:center;gap:10px">题目列表
@@ -1223,9 +1242,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.7';
-const APP_VER_DATE = '12-13';
+const APP_VER = '18.8';
+const APP_VER_DATE = '12-14';
 const APP_VER_LOG = [
+  { v: '18.8', d: '12-14', t: '模考可考简答题（交卷后逐题自评，不花钱）；题库一览搬到首屏可搜索、默认折叠；交卷后自动滚到成绩' },
   { v: '18.7', d: '12-13', t: '便携性优化：题库一览就地删/批量删还能撤销、错题按题库折叠分组、一键复习今天（错题+复习合成一队）' },
   { v: '18.6', d: '12-13', t: '错题本可按「分类 / 题库 / 题型」圈范围：只练某一门课、某一章，重练和打印都跟着筛' },
   { v: '18.5', d: '11-16', t: '每日存档：每天自动往「下载」文件夹存一份完整备份（不用授权），并把「自动备份到文件」做成常驻提示' },
@@ -2716,6 +2736,18 @@ function demoQuestions() {
 
 /* ==================== 导航 ==================== */
 $$('#nav button').forEach(b => b.onclick = () => go(b.dataset.view));
+/* 结算页显示在设置卡片下面：matter 是被 #p-setup 重新撑高后，
+   用户还停在顶部，只能看到「练习设置」——成绩和自评按钮在屏幕外。
+   显示完直接滚过去，别让人自己找。 */
+function scrollToDone() {
+  try {
+    const el = $('#p-done');
+    if (!el || !el.scrollIntoView) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // 顶部提示条 / toast 会盖住成绩卡的头两行，往回退一点留出位置
+    if (window.scrollBy) setTimeout(() => { try { window.scrollBy(0, -64); } catch (e) {} }, 320);
+  } catch (e) {}
+}
 function go(v) {
   // 模考中途切走页面 = 放弃这一轮：此时题目还没判分、没记过数据，
   // 直接清掉计时器和运行态即可，不会丢任何做题记录
@@ -3960,6 +3992,19 @@ try {
     renderBankMgr();
   };
   $('#bm-del').onclick = () => bmDelete(Array.from(BM.pick));
+  // 搜题库名：22 个库翻起来累，直接打字最快（不重绘输入框，只重绘下面的表）
+  const bq = $('#bm-q');
+  if (bq) bq.oninput = () => { BM.q = bq.value; renderBankMgr(); };
+  // 全部展开 / 全部收起
+  const bf = $('#bm-foldall');
+  if (bf) bf.onclick = () => {
+    const keys = Array.from(banksByCat().keys()).map(k => k || '__none__');
+    const allFold = keys.length > 0 && keys.every(k => !!BM.fold[k]);
+    const to = !allFold;                     // 全收起时就展开，否则收起
+    keys.forEach(k => { BM.fold[k] = to; });
+    if (BM.q) { BM.q = ''; if (bq) bq.value = ''; }
+    renderBankMgr();
+  };
 } catch (e) {}
 function refreshBankUI() { renderBankSel(); renderLibrary(); }
 
@@ -3967,7 +4012,7 @@ function refreshBankUI() { renderBankSel(); renderLibrary(); }
    老路径是「下拉选一份 → 点 🗑 → 确认」，删三份要点九下，还得记住自己刚选的是哪份。
    这里做成文件列表：一行一份，勾着批量删，行尾垃圾桶删单份，删完 30 秒内能撤销。
    撤销存的是删除前的 S.banks 引用数组（题目对象原封不动），还原即复位，不重建数据。 */
-const BM = { pick: new Set(), fold: {}, undo: null, undoAt: 0 };
+const BM = { pick: new Set(), fold: {}, undo: null, undoAt: 0, q: '', init: 0 };
 function clearBmUndo() {
   BM.undo = null; BM.undoAt = 0; BM.pick.clear();
   const el = $('#bm-undo'); if (el) el.innerHTML = '';
@@ -4028,11 +4073,28 @@ function renderBankMgr() {
   if (!box) return;
   // 已删掉的题库不该留在勾选集合里
   BM.pick.forEach(id => { if (!S.banks.some(b => b.id === id)) BM.pick.delete(id); });
-  const groups = Array.from(banksByCat().entries());
   const ng = $('#bm-n'); if (ng) ng.textContent = S.banks.length;
-  box.innerHTML = groups.map(([cat, arr]) => {
+  const kw = String(BM.q || '').trim().toLowerCase();
+  // 第一次进来：只展开「当前题库」所在的那一类，其余收起。
+  // 二十多个题库一铺就是一屏半，把下面的题目列表全推走，反而更难点。
+  if (!BM.init) {
+    BM.init = 1;
+    banksByCat().forEach((arr, k) => { BM.fold[k || '__none__'] = !arr.some(b => b.id === S.activeBank); });
+  }
+  // 换到别的题库时，把它所在分组打开（activeBank 没变就不动，手动折叠过的保持折叠）
+  if (BM.lastActive !== S.activeBank) {
+    BM.lastActive = S.activeBank;
+    const ab = S.banks.find(b => b.id === S.activeBank);
+    if (ab && BM.init) BM.fold[ab.cat || '__none__'] = false;
+  }
+  const groups = Array.from(banksByCat().entries()).map(([cat, arr]) => {
     const key = cat || '__none__';
-    const fold = !!BM.fold[key];
+    // 搜索时忽略折叠、只留命中的行（搜完直接删，不用先展开再找）
+    const hit = kw ? arr.filter(b => ((b.name || '') + ' ' + (b.cat || '')).toLowerCase().indexOf(kw) >= 0) : arr;
+    return { key: key, cat: cat, arr: arr, hit: hit, fold: kw ? false : !!BM.fold[key] };
+  }).filter(g => g.hit.length);
+  box.innerHTML = groups.map(g => {
+    const cat = g.cat, arr = g.hit, fold = g.fold, key = g.key;
     const nq = arr.reduce((a, b) => a + b.questions.length, 0);
     const rows = arr.map(b => {
       const wr = b.questions.filter(q => q.wrong).length;
@@ -4054,12 +4116,16 @@ function renderBankMgr() {
       '</div>' +
       '<div class="bm-bd' + (fold ? ' hide' : '') + '">' + rows + '</div>' +
     '</div>';
-  }).join('') || '<div class="empty">还没有题库</div>';
+  }).join('') || (kw
+    ? '<div class="empty" style="padding:20px"><div>' + '没有名字含「' + esc(BM.q) + '」的题库</div>' +
+      '<div style="font-size:12px;margin-top:6px">清空搜索框就回到全部</div></div>'
+    : '<div class="empty" style="padding:20px">还没有题库</div>');
 
-  // 折叠分组
+  // 折叠分组（搜索态下折叠键没有意义，点了就当清空搜索）
   $$('[data-fold]', box).forEach(el => el.onclick = () => {
     const k = el.dataset.fold;
-    BM.fold[k] = !BM.fold[k];
+    if (BM.q) { BM.q = ''; const qi = $('#bm-q'); if (qi) qi.value = ''; }
+    else BM.fold[k] = !BM.fold[k];
     renderBankMgr();
   });
   // 勾选
@@ -4099,6 +4165,13 @@ function syncBmBar() {
   }
   const all = $('#bm-all');
   if (all) all.textContent = (n && n === S.banks.length) ? '取消全选' : '全选';
+  // 「全部展开 / 全部收起」跟着当前实际状态变，不然按钮说的和做的不一致
+  const fa = $('#bm-foldall');
+  if (fa) {
+    const keys = Array.from(banksByCat().keys()).map(k => k || '__none__');
+    const allFold = keys.length > 0 && keys.every(k => !!BM.fold[k]);
+    fa.textContent = allFold ? '全部展开' : '全部收起';
+  }
 }
 function renameBank(id) {
   const b = S.banks.find(x => x.id === id) || bank();
@@ -5869,6 +5942,7 @@ function finishPractice() {
   const agBtn = $('#btn-again');
   if (agBtn) agBtn.onclick = () => { $('#p-done').style.display = 'none'; $('#btn-start').click(); };
   P.list = []; renderPracticeOverview();
+  scrollToDone();
 }
 
 /* ---------- 模考模式 ----------
@@ -5888,11 +5962,13 @@ function startExam() {
     type: $('#p-type').value, limit: +$('#p-limit').value || 0
   });
   const essayN = qs.filter(q => q.type === 'essay').length;
-  /* 简答题不进模考：AI 判分是逐题、异步、还要花钱的，三十道简答在考场里
-     排队等模型，比不考还难受。模考只收能当场判定对错的题型。 */
-  qs = qs.filter(q => q.type !== 'essay');
-  if (!qs.length) return toast('这个条件下没有可考的题（简答题只支持普通练习 / AI 判分）');
-  if (essayN) toast('模考不收简答题（改到普通练习里做，能看 AI 判分），已排除 ' + essayN + ' 道', 'long');
+  /* 简答题也进模考（v18.8）。
+     以前排除它，是因为「AI 判分逐题异步、还要花钱」，全塞在交卷那一下会让考场排队等模型。
+     现在改成：考场里照常写（不给提示、不给参考答案），交卷后把简答单独列出来，
+     对着参考答案逐题自评「答到了 / 没答到」—— 对完答案才记账，既不花钱也不用等。
+     客观题仍然交卷即判分；成绩只算客观题，简答单独计数，不拉低正确率。 */
+  if (!qs.length) return toast('这个条件下没有可考的题');
+  if (essayN) toast('这次含 ' + essayN + ' 道简答：交卷后逐题自评（不花钱、不用等 AI）', 'long');
   go('practice'); // 重置到设置页态，再打开运行态
   clearPractice();  // 模考不进续刷：开考先清掉任何旧书签
   P = { list: qs, idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null,
@@ -5935,16 +6011,22 @@ function pickedText(q, p) {
   if (Array.isArray(p)) return p.filter(v => String(v).trim()).join(' / ') || '未作答';
   return String(p);
 }
-// 交卷：统一判分、统一记账、逐题回顾。未作答按答错记（进错题本安排重练）
+// 交卷：客观题统一判分、统一记账、逐题回顾（未作答按答错记，进错题本安排重练）；
+// 简答题不判分，收进 selfs 交给人对着参考答案自评（见 examSelfHTML）
 function finishExam() {
   clearExamTimer();
   clearPractice();  // 模考不进续刷
   harvestExamPick();   // 最后一题的作答可能还在输入框里，先收进来再判分
   const list = P.list || [];
   let unanswered = 0;
+  const selfs = [];   // 简答：{ i, q, picked }
   list.forEach((q, i) => {
     const r = P.results[i];
     const picked = r ? r.picked : null;
+    if (q.type === 'essay') {
+      selfs.push({ i: i, q: q, picked: picked == null ? '' : String(picked) });
+      return;
+    }
     const filled = picked != null && !(Array.isArray(picked) && picked.some(v => !String(v).trim()));
     let res = null;
     if (filled) {
@@ -5955,12 +6037,15 @@ function finishExam() {
     else { record(q, false); unanswered++; }
   });
   P.done = list.length;
+  P.selfs = selfs;      // 留着给结算页 / 单测看：「还有几道简答没评」
   $('#p-run').style.display = 'none';
   $('#p-setup').style.display = '';
   resetExamUI();
   const total = list.length;
-  const acc = total ? Math.round(P.ok / total * 100) : 0;
+  const graded = total - selfs.length;   // 只有客观题参与正确率
+  const acc = graded ? Math.round(P.ok / graded * 100) : 0;
   const rows = list.map((q, i) => {
+    if (q.type === 'essay') return '';      // 简答还没判分，放到下面自评区，别混进错题回顾
     const r = P.results[i];
     const good = !!(r && r.ok);
     if (good) return '';
@@ -5971,16 +6056,31 @@ function finishExam() {
   $('#p-done').style.display = '';
   $('#p-done').innerHTML = '<div class="card" style="padding:26px">' +
     '<div style="text-align:center">' +
-    '<div style="font-size:13px;color:var(--text-2)">模考成绩 · ' + P.examMinutes + ' 分钟 · ' + total + ' 题</div>' +
+    '<div style="font-size:13px;color:var(--text-2)">模考成绩 · ' + P.examMinutes + ' 分钟 · ' +
+      (selfs.length ? '客观题 ' + graded + ' 题 + 简答 ' + selfs.length + ' 道' : total + ' 题') + '</div>' +
     '<div style="font-size:44px;font-weight:750;background:var(--grad);-webkit-background-clip:text;' +
       'background-clip:text;-webkit-text-fill-color:transparent;margin:6px 0">' + acc + '%</div>' +
     '<div class="row" style="justify-content:center"><span class="chip ok">✓ 正确 ' + P.ok + '</span>' +
     '<span class="chip err">✗ 错误 ' + P.no + '</span>' +
-    (unanswered ? '<span class="chip warn">未答 ' + unanswered + '</span>' : '') + '</div></div>' +
+    (unanswered ? '<span class="chip warn">未答 ' + unanswered + '</span>' : '') +
+    (selfs.length ? '<span class="chip b" id="ex-self-left">📝 简答 ' + selfs.length + ' 道待自评</span>' : '') +
+    '</div>' +
+    (selfs.length ? '<div class="muted" style="font-size:11.5px;margin-top:6px">' +
+      '正确率只算客观题；简答对完答案点一下「答到了 / 没答到」才记账</div>' : '') +
+    '</div>' +
+    (selfs.length
+      // 要动手的那块放前面：简答还没评完，成绩就还不算完，
+      // 别让人先翻过十几条错题回顾才看到「还有事没做」
+      ? '<div style="margin-top:18px;border-top:1px solid var(--border);padding-top:14px">' +
+        '<div style="font-size:13px;font-weight:700;margin-bottom:4px">📝 简答对答案（' + selfs.length + ' 道）</div>' +
+        '<div class="muted" style="font-size:11.5px;margin-bottom:10px">' +
+        '对着参考答案看自己写的：点「答到了」进复习队列，点「没答到」进错题本。</div>' +
+        selfs.map((s, k) => examSelfHTML(s, k)).join('') + '</div>'
+      : '') +
     (rows
       ? '<div style="margin-top:18px;border-top:1px solid var(--border);padding-top:14px">' +
         '<div style="font-size:13px;font-weight:700;margin-bottom:10px">错题回顾（已自动进错题本，按遗忘曲线安排重练）</div>' + rows + '</div>'
-      : '<div class="empty" style="padding:18px"><div class="big">🎉</div><div>全对，稳！</div></div>') +
+      : (selfs.length ? '' : '<div class="empty" style="padding:18px"><div class="big">🎉</div><div>全对，稳！</div></div>')) +
     '<div class="row end" style="margin-top:18px">' +
     '<button class="btn" id="btn-ok-done">好的</button>' +
     '<button class="btn primary" id="btn-again">再考一次</button></div></div>';
@@ -5988,9 +6088,54 @@ function finishExam() {
   if (okBtn) okBtn.onclick = () => ($('#p-done').style.display = 'none');
   const agBtn = $('#btn-again');
   if (agBtn) agBtn.onclick = () => { $('#p-done').style.display = 'none'; startExam(); };
+  scrollToDone();
+  /* 简答自评：点了才记账（record 会自己安排复习 / 进错题本）。
+     只重绘这一块的两个按钮，不整页重绘 —— 评到第六题时不该把前五题的结论刷掉。 */
+  $$('#p-done [data-exself]').forEach(b => b.onclick = () => {
+    const k = +b.dataset.k, s = selfs[k];
+    if (!rateExamEssay(selfs, k, b.dataset.exself === '1')) return;
+    const isOk = b.dataset.exself === '1';
+    const row = document.querySelector('#p-done [data-self-row="' + k + '"]');
+    const acts = row && row.querySelector('[data-acts]');
+    if (acts) {
+      acts.innerHTML = '<span class="chip ' + (isOk ? 'ok' : 'err') + '">' +
+        (isOk ? '😎 已记：答到了，进复习队列' : '😵 已记：没答到，进错题本了') + '</span>';
+    }
+    const leftN = selfs.filter(x => !x.rated).length;
+    const lb = $('#ex-self-left');
+    if (lb) lb.textContent = leftN ? '📝 简答 ' + leftN + ' 道待自评' : '✅ 简答都评完了';
+    if (!leftN) toast('简答都评完了，成绩已记账', 'long');
+  });
   P.list = [];
   renderPracticeOverview();
   renderExamPlan();
+}
+
+/* 简答自评的记账动作，和 DOM 分开写：单测可以直接调这一层。
+   只有点过才 record —— 没点就一直是「待自评」，不进统计、不进错题本。 */
+function rateExamEssay(selfs, k, isOk) {
+  const s = selfs && selfs[k];
+  if (!s || s.rated) return false;
+  s.rated = true;
+  record(s.q, !!isOk);
+  return true;
+}
+
+/* 简答自评块：题干 + 我写的 + 参考答案 + 评分要点 + 两个键。
+   刻意不做 AI 判分：交卷这一下不该让三十道题排队等模型（还花钱）。
+   想 AI 判就去普通练习，那里有逐题判分。 */
+function examSelfHTML(s, k) {
+  const q = s.q;
+  const mine = String(s.picked || '').trim();
+  return '<div class="exself" data-self-row="' + k + '">' +
+    '<div class="st"><b>' + (k + 1) + '.</b> ' + nl2br(q.stem) + '</div>' +
+    '<div class="mine">' + (mine ? nl2br(mine) : '（这题空着没写）') + '</div>' +
+    '<div class="expl"><b>参考答案：</b>' + nl2br(q.answer || '（题库里还没填答案，按评分要点自己估）') + '</div>' +
+    (q.explanation ? '<div class="expl"><b>评分要点：</b>' + nl2br(q.explanation) + '</div>' : '') +
+    '<div class="row" style="margin-top:8px" data-acts>' +
+      '<button class="btn sm" data-exself="1" data-k="' + k + '">😎 答到了</button>' +
+      '<button class="btn sm danger" data-exself="0" data-k="' + k + '">😵 没答到</button>' +
+    '</div></div>';
 }
 
 /* ---------- 考前计划 ----------
