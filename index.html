@@ -1298,9 +1298,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.12';
+const APP_VER = '18.13';
 const APP_VER_DATE = '12-14';
 const APP_VER_LOG = [
+  { v: '18.13', d: '12-14', t: '修「拖拽导入」：拖单个文件（题库 JSON / 讲义）以前读不进来，现在文件直接用系统文件、文件夹才递归，拖 JSON 直接进题库' },
   { v: '18.12', d: '12-14', t: '模考错题回顾重做：答案带选项原文（不再只看字母）、「只看错题/答对/全部」分页、每题可展开全部选项和解析、还能一键「再练同考点」；修了答对也被列进错题回顾的真 bug' },
   { v: '18.11', d: '12-14', t: '交卷前先数一遍空题（误点「交卷」不再整场作废）；快捷键支持 A–F 且提示跟着题型走；模考时长只在勾选「模考模式」时可用' },
   { v: '18.10', d: '12-14', t: '成绩走势柱子上直接印分数（手机不用悬停）；简答自评「还要练」也能顺手标错因；线上从 v18.3 一路更新到这一版' },
@@ -2913,13 +2914,32 @@ folderInput.onchange = e => {
   folderInput.value = '';
 };
 
-/* ---------- 拖放目录：递归遍历 ---------- */
+/* ---------- 拖放：文件直读、文件夹递归 ----------
+   v18.13 重写：以前一律走 webkitGetAsEntry() 递归，可单个文件（尤其 .json）拖进来时
+   那个 FileEntry.file() 的异步回调失败会被静默吞掉，out 为空 → 报「没能读到文件」，
+   用户拖个现成题库 JSON 却进不去。真相是：单文件根本不需要递归，dt.files 直接就有。
+   改成：只有当拖进来的是「文件夹」时才递归（要拿到子文件夹名做分类），
+   其余全部用 dt.files —— 简单、同步、不会失败。 */
 async function handleDrop(dt) {
-  const items = dt && dt.items ? Array.from(dt.items) : [];
-  const entries = items.map(it => (it.webkitGetAsEntry ? it.webkitGetAsEntry() : null)).filter(Boolean);
-  if (!entries.length) return handleFileList(Array.from((dt && dt.files) || []).map(f => ({ file: f, path: f.name })));
+  if (!dt) return;
+  const items = dt.items ? Array.from(dt.items) : [];
+  const files = dt.files ? Array.from(dt.files) : [];
+  // 先判断有没有文件夹混在里面（拖文件夹时 webkitGetAsEntry 能拿到 isDirectory）
+  let hasDir = false;
+  const dirEntries = [];
+  for (const it of items) {
+    if (!it.webkitGetAsEntry) continue;
+    const e = it.webkitGetAsEntry();
+    if (e && e.isDirectory) { hasDir = true; dirEntries.push(e); }
+  }
+  if (!hasDir) {
+    // 纯文件：直接读 dt.files，不碰异步 entry.file()，绝不「读不到」
+    if (!files.length) return toast('没能读到文件，试试用「📁 选择整个文件夹」按钮', 'long');
+    return handleFileList(files.map(f => ({ file: f, path: f.name })));
+  }
+  // 有文件夹：递归遍历拿到每个文件的相对路径（子文件夹名 = 分类）
   const out = [];
-  for (const e of entries) await walkEntry(e, '', out);
+  for (const e of dirEntries) await walkEntry(e, '', out);
   if (!out.length) return toast('没能读到文件，试试用「📁 选择整个文件夹」按钮', 'long');
   handleFileList(out);
 }

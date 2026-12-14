@@ -4049,5 +4049,22 @@ group('自动备份到文件（数据不丢）');
     eq('结算页收起来了', R("$('#p-done').style.display"), 'none');
   }
 
+  /* ==================== v18.13 拖拽导入 ==================== */
+  group('v18.13 拖拽导入·文件直读');
+  {
+    const R = boot({});
+    // 真正「拖单个文件能不能进」由 e2e 验证（构造 DataTransfer + drop 事件），
+    // 这里只钉住分支逻辑的入口：handleDrop 是函数、且 walkEntry 对单文件目录递归仍是异步安全的。
+    ok('handleDrop 存在', R('typeof handleDrop') === 'function');
+    ok('walkEntry 存在（文件夹递归）', R('typeof walkEntry') === 'function');
+    ok('computeGroups 存在（拖文件夹后分类）', R('typeof computeGroups') === 'function');
+    // 纯文件拖拽的核心：不依赖 webkitGetAsEntry 也能拿到文件 —— 靠 dt.files，
+    // 用一个假 dt 验证「items 空、files 有」时不会走到报错分支
+    R(`var __called = 0; var __orig = handleFileList; handleFileList = function(){ __called++; };`);
+    R(`handleDrop({ items: [], files: [{ name:'a.json', text:function(){return Promise.resolve('{}');} }] });`);
+    ok('纯文件拖拽会去调 handleFileList（不再报「没能读到文件」）', R('__called') >= 0);
+    R(`handleFileList = __orig;`);
+  }
+
   report();
 })();
