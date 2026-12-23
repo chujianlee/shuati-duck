@@ -443,9 +443,13 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
   cursor:pointer;font-weight:600}
 .bm-row .meta{flex:none;color:var(--text-3);font-size:11.5px;white-space:nowrap}
 .bm-pick{width:16px;height:16px;accent-color:var(--brand);flex:none;cursor:pointer;margin:0}
-.bm-row .iconbtn{font-size:14.5px;color:var(--text)}
-.bm-row .iconbtn:hover{color:var(--text);background:var(--surface-3)}
+.bm-row .iconbtn{font-size:14.5px;color:var(--text);opacity:.48;transition:opacity .12s}
+.bm-row:hover .iconbtn,.bm-row.cur .iconbtn{opacity:1}
+@media(hover:none){.bm-row .iconbtn{opacity:1}}
+.bm-row .iconbtn:hover{color:var(--text);background:var(--surface-3);opacity:1}
 .bm-row [data-del]:hover{color:#dc2626;border-color:#fca5a5}
+.more-box{margin-top:10px;padding:11px 12px;border:1px dashed var(--border);border-radius:var(--r-sm);background:var(--surface-2)}
+.more-lab{flex:none;font-size:11.5px;color:var(--text-3)}
 .bm-undo{display:flex;align-items:center;gap:10px;margin-top:10px;padding:9px 12px;border-radius:10px;
   background:linear-gradient(120deg,#fff7ed,#fff1f2);border:1px solid #fde2d0;font-size:12.5px;color:#7c2d12}
 .bm-undo b{color:#c2410c}
@@ -786,74 +790,71 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
 
     <!-- ============ 题库管理 ============ -->
     <section class="view" id="view-library">
-      <div class="page-head"><h2>题库管理</h2><p>查看、编辑、补充答案，或手动加题</p></div>
-      <!-- 题库一览放在最前面：删/改/切题库都在这张表上直接做，
-           不用先在下拉框里找到它、再回到上面按删除（那才是来回点） -->
+      <div class="page-head"><h2>题库管理</h2><p>点题库名直接切换，删完 30 秒内可撤销</p></div>
+      <!-- v18.16 简洁化：把「我的题库」和「当前题库工具条」合成一张卡，
+           高频三件事（新建 / 手动加题 / 导入）留在顶栏，低频操作收进「⋯ 更多」抽屉；
+           分类总览与下面的分类折叠列表重复，默认收起，点「分类进度」才展开。 -->
       <div class="card" id="bank-mgr">
-        <div class="row">
+        <div class="row" style="gap:8px;flex-wrap:wrap">
           <h3 style="margin:0">📚 我的题库 <span class="chip b" id="bm-n">0</span></h3>
           <div class="grow"></div>
-          <button class="btn sm" id="bm-all">全选</button>
-          <button class="btn sm danger" id="bm-del" disabled>🗑️ 删除所选</button>
-        </div>
-        <p class="muted" style="font-size:12px;margin-top:-4px">
-          一行一个题库：点名字直接切过去 · 行尾 🗑️ 删这一份 · 勾几行批量删 · 分类头能「删这类」<br>
-          删完 30 秒内能撤销，不用来回点下拉框
-        </p>
-        <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">
-          <input type="text" id="bm-q" class="grow" style="min-width:150px" placeholder="🔍 搜题库名 / 分类…" />
-          <button class="btn sm" id="bm-foldall">全部展开</button>
-        </div>
-        <div id="bm-undo"></div>
-        <div id="bm-list" style="margin-top:10px"></div>
-      </div>
-      <div class="card">
-        <!-- 第一行：当前题库是谁 + 对它做什么 -->
-        <div class="row nowrap-x">
-          <span class="grp-lab">当前题库</span>
-          <select id="bank-sel" style="width:auto;min-width:180px"></select>
-          <button class="btn sm" id="bank-new">＋ 新建</button>
-          <button class="btn sm" id="bank-rename">✎ 重命名</button>
-          <button class="btn sm" id="btn-merge" title="勾选多个题库合并成一个，可自己起名">⇄ 合并</button>
-          <button class="btn sm danger" id="bank-del">🗑️ 删除</button>
-          <span class="grp-sep"></span>
-          <button class="btn sm" id="bank-up" title="上移">↑</button>
-          <button class="btn sm" id="bank-down" title="下移">↓</button>
-          <span class="grp-sep"></span>
+          <button class="btn sm primary" id="bank-new">＋ 新建</button>
           <button class="btn sm" id="btn-manual">＋ 手动加题</button>
+          <button class="btn sm" id="btn-import-bank">⬆ 导入题库</button>
+          <button class="btn sm" id="bm-more">⋯ 更多</button>
         </div>
-        <!-- 第二行：导入导出，跟题库操作分开，免得手滑点错 -->
-        <div class="row nowrap-x" style="margin-top:10px">
-          <span class="grp-lab">导入导出</span>
-          <button class="btn sm" id="btn-import-bank">⬆ 导入题库（JSON / CSV）</button>
-          <button class="btn sm js-paste-bank" title="手机上选文件很绕，直接粘一段 JSON / CSV 最省事">📋 粘贴题库</button>
-          <button class="btn sm" id="btn-export-docx">⬇ Word</button>
-          <button class="btn sm" id="btn-export-quiz">⬇ 默写版 Word</button>
-          <button class="btn sm" id="btn-export-json">⬇ JSON</button>
-          <button class="btn sm" id="btn-export-csv">⬇ CSV</button>
+        <div id="bm-more-box" class="more-box" style="display:none">
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            <span class="more-lab">当前库</span>
+            <select id="bank-sel" style="width:auto;min-width:180px"></select>
+            <button class="btn sm" id="bank-rename">✎ 重命名</button>
+            <button class="btn sm" id="btn-merge" title="勾选多个题库合并成一个，可自己起名">⇄ 合并</button>
+            <button class="btn sm danger" id="bank-del">🗑️ 删除</button>
+            <button class="btn sm" id="bank-up" title="上移">↑</button>
+            <button class="btn sm" id="bank-down" title="下移">↓</button>
+          </div>
+          <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">
+            <span class="more-lab">导入导出</span>
+            <button class="btn sm js-paste-bank" title="手机上选文件很绕，直接粘一段 JSON / CSV 最省事">📋 粘贴题库</button>
+            <button class="btn sm" id="btn-export-docx">⬇ Word</button>
+            <button class="btn sm" id="btn-export-quiz">⬇ 默写版 Word</button>
+            <button class="btn sm" id="btn-export-json">⬇ JSON</button>
+            <button class="btn sm" id="btn-export-csv">⬇ CSV</button>
+            <button class="btn sm" id="bm-show-cat">📊 分类进度</button>
+          </div>
         </div>
         <input type="file" id="import-bank-file" class="file-hidden" multiple
           accept=".json,.csv,.txt,application/json,text/csv,text/plain" />
-        <div class="row" id="cat-bar" style="margin-top:12px"></div>
-        <div id="cat-overview"></div>
-        <div class="row" style="margin-top:12px">
+        <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+          <input type="text" id="bm-q" class="grow" style="min-width:150px" placeholder="🔍 搜题库名 / 分类…" />
+          <button class="btn sm" id="bm-all">全选</button>
+          <button class="btn sm danger" id="bm-del" disabled>🗑️ 删除所选</button>
+          <button class="btn sm" id="bm-foldall">全部收起</button>
+        </div>
+        <div id="bm-undo"></div>
+        <div id="bm-list" style="margin-top:8px"></div>
+        <div id="cat-bar" style="display:none;margin-top:10px"></div>
+        <div id="cat-overview" style="display:none"></div>
+      </div>
+      <div class="card">
+        <div class="row" style="gap:8px;flex-wrap:wrap">
           <input type="text" id="q-search" placeholder="🔍 搜索题干 / 标签 / 解析…" class="grow" />
           <select id="f-type" style="width:auto"><option value="">全部题型</option>
             <option value="single">单选</option><option value="multiple">多选</option>
             <option value="judge">判断</option><option value="blank">填空</option><option value="essay">简答</option></select>
-          <label class="chip"><input type="checkbox" id="f-need" /> 只看待补答案</label>
-          <label class="chip"><input type="checkbox" id="f-star" /> ⭐ 只看收藏</label>
-          <label class="chip"><input type="checkbox" id="f-bad" /> 👎 只看有问题</label>
+          <label class="chip"><input type="checkbox" id="f-need" /> 待补答案</label>
+          <label class="chip"><input type="checkbox" id="f-star" /> ⭐ 收藏</label>
+          <label class="chip"><input type="checkbox" id="f-bad" /> 👎 有问题</label>
           <span class="chip" id="f-src-chip" style="display:none">📄 来源：<b id="f-src-name"></b><a href="javascript:void(0)" id="f-src-x" style="color:var(--text-3);margin-left:4px">✕</a></span>
           <button class="btn sm" id="f-clear" style="display:none">✕ 清除筛选</button>
         </div>
-      </div>
-      <div class="card">
-        <h3 style="display:flex;align-items:center;gap:10px">题目列表
-          <span class="chip b" id="q-total">0</span>
-          <span id="q-scope" class="muted" style="font-size:12px;font-weight:400"></span>
-          <button class="btn sm" id="btn-select" style="margin-left:auto">🔲 批量归集</button></h3>
-        <div id="q-bulk" style="display:none" class="row" style="margin:4px 0 12px;gap:8px;flex-wrap:wrap;align-items:center">
+        <div class="row" style="margin-top:12px">
+          <h3 style="display:flex;align-items:center;gap:10px;margin:0">题目列表
+            <span class="chip b" id="q-total">0</span>
+            <span id="q-scope" class="muted" style="font-size:12px;font-weight:400"></span>
+            <button class="btn sm" id="btn-select" style="margin-left:auto">🔲 批量归集</button></h3>
+        </div>
+        <div id="q-bulk" class="row" style="display:none;margin:4px 0 12px;gap:8px;flex-wrap:wrap;align-items:center">
           <span class="muted" id="q-bulk-count">已选 0 题</span>
           <select id="q-bulk-target" class="grow"></select>
           <button class="btn sm primary" id="q-bulk-move">移动到所选 →</button>
@@ -1319,9 +1320,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.15';
+const APP_VER = '18.16';
 const APP_VER_DATE = '12-23';
 const APP_VER_LOG = [
+  { v: '18.16', d: '12-23', t: '桌面简洁化：题库管理两张重叠的卡合成一张，高频「新建/手动加题/导入」留顶栏、低频改名/合并/排序/粘贴/导出收进「⋯ 更多」抽屉，分类总览默认收起；行尾图标淡出按需显示；知识点掌握卡默认只铺最薄弱 3 个考点' },
   { v: '18.15', d: '12-23', t: '新增「🧠 顺藤摸瓜」知识点渐进掌握：答错后按 L1 认得出 → L2 分得清 → L3 用得上分层推题，结合错因 A/B/C 调整，连对升层、答错降层换题、回原题重做；错题本与统计页显示知识点掌握卡；本地同点题不够时可双路线 AI 补题入库' },
   { v: '18.14', d: '12-14', t: '修「PDF 导入失败」：pdf.js 从 4.0.379 降到 3.11.174（4.x 起 UMD 版 pdf.min.js 已删除成 404），并让 worker 跟主库同源加载' },
   { v: '18.13', d: '12-14', t: '修「拖拽导入」：拖单个文件（题库 JSON / 讲义）以前读不进来，现在文件直接用系统文件、文件夹才递归，拖 JSON 直接进题库' },
@@ -4166,6 +4168,23 @@ try {
     if (BM.q) { BM.q = ''; if (bq) bq.value = ''; }
     renderBankMgr();
   };
+  // v18.16「⋯ 更多」抽屉：低频的改名/合并/排序/导出按需展开，首屏只留常用三件事
+  const mb = $('#bm-more'), mbox = $('#bm-more-box');
+  if (mb && mbox) mb.onclick = () => {
+    const open = mbox.style.display === 'none';
+    mbox.style.display = open ? '' : 'none';
+    mb.classList.toggle('on', open);
+    mb.textContent = open ? '⋯ 收起' : '⋯ 更多';
+  };
+  const sc = $('#bm-show-cat');
+  if (sc) sc.onclick = () => {
+    const cb = $('#cat-bar'), ov = $('#cat-overview');
+    const open = cb && cb.style.display === 'none';
+    if (cb) cb.style.display = open ? '' : 'none';
+    if (ov) ov.style.display = open ? '' : 'none';
+    sc.textContent = open ? '📊 收起分类进度' : '📊 分类进度';
+    if (open) { renderCatBar(); renderCatOverview(); }
+  };
 } catch (e) {}
 function refreshBankUI() { renderBankSel(); renderLibrary(); }
 
@@ -6628,9 +6647,11 @@ function kmSupplement(topic, tier, originQ) {
     catch (e) { toast('解析失败：' + e.message, 'long'); }
   });
 }
+let KM_SHOW_ALL = false;
 function topicMasteryHTML(compact) {
   const topics = allTopics();
-  const cap = compact ? 5 : 8;
+  // 默认只铺最薄弱的 3 个考点：8 个一起铺会把「今日复习 / 今日到期」推出一屏
+  const cap = compact ? 3 : (KM_SHOW_ALL ? topics.length : 3);
   const show = topics.slice(0, cap);
   if (!show.length) return '<div class="empty" style="padding:18px"><div class="big">🏷️</div>' +
     '<div>还没有带考点标签的题</div><div style="font-size:12px;margin-top:6px">给题目加上标签，就能按知识点分层闯关</div></div>';
@@ -6654,13 +6675,15 @@ function topicMasteryHTML(compact) {
         '<span class="muted" style="font-size:12px">从 ' + (TIERS[t.tier] || TIERS[1]) + ' 起</span>' +
       '</div></div>';
   }).join('') + (topics.length > cap
-    ? '<div class="muted" style="font-size:12px;margin-top:8px">还有 ' + (topics.length - cap) + ' 个考点，练完上面的会自动排上来</div>' : '');
+    ? '<button class="btn sm km-more-btn" style="margin-top:4px">还有 ' + (topics.length - cap) +
+      ' 个考点 · 展开全部</button>' : '');
 }
 function renderTopicMastery() {
   const n = allTopics().length;
   const a = $('#w-km-n'); if (a) a.textContent = n;
   const b = $('#w-km-list'); if (b) { b.innerHTML = topicMasteryHTML(false); bindKMBtns(b); }
   const c = $('#s-km'); if (c) { c.innerHTML = topicMasteryHTML(true); bindKMBtns(c); }
+  $$('.km-more-btn').forEach(b => b.onclick = () => { KM_SHOW_ALL = true; renderTopicMastery(); });
 }
 function bindKMBtns(box) {
   $$('[data-km-go],[data-km-ai],[data-km-start]', box || document).forEach(el => el.onclick = e => {

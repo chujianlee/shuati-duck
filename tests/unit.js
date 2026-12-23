@@ -4172,7 +4172,44 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.15', /const APP_VER = '18\.15'/.test(html2));
+    ok('版本号升到 18.16', /const APP_VER = '18\.16'/.test(html2));
+  }
+
+  /* ==================== v18.16 桌面简洁化 ==================== */
+  group('v18.16 桌面简洁化·抽屉收拢与默认折叠');
+  {
+    const fs3 = require('fs'), p3 = require('path');
+    const html3 = fs3.readFileSync(p3.join(ROOT, 'index.html'), 'utf8');
+    const a = html3.indexOf('<section class="view" id="view-library">');
+    const b = html3.indexOf('</section>', a);
+    const lib = html3.slice(a, b);
+    const box = lib.slice(lib.indexOf('id="bm-more-box"'), lib.indexOf('id="import-bank-file"'));
+    ok('有「⋯ 更多」抽屉按钮', /id="bm-more"/.test(lib));
+    ok('抽屉默认收起', /id="bm-more-box" class="more-box" style="display:none"/.test(lib));
+    ok('高频三件事留在顶栏（新建/手动加题/导入）',
+      lib.indexOf('id="bank-new"') < lib.indexOf('id="bm-more-box"') &&
+      lib.indexOf('id="btn-manual"') < lib.indexOf('id="bm-more-box"') &&
+      lib.indexOf('id="btn-import-bank"') < lib.indexOf('id="bm-more-box"'));
+    ok('低频操作收进抽屉', /id="bank-rename"/.test(box) && /id="btn-merge"/.test(box) &&
+      /id="btn-export-json"/.test(box) && /id="btn-export-csv"/.test(box));
+    ok('重复的分类进度默认收起', /id="cat-bar" style="display:none/.test(lib) &&
+      /id="cat-overview" style="display:none"/.test(lib));
+    ok('题库管理从三张卡合成两张', (lib.match(/<div class="card" id="bank-mgr">/g) || []).length === 1 &&
+      (lib.match(/<div class="card">/g) || []).length === 1);
+
+    const R = boot({});
+    const mk = (id, tag) => ({
+      id: id, type: 'single', stem: 's-' + id, options: ['甲', '乙'], answer: 'A',
+      explanation: '', tags: [tag], difficulty: 2,
+      st: { seen: 0, ok: 0, no: 0, last: null }, wrong: null, rev: null
+    });
+    const qs = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'].map((t, i) => mk('q' + i, t));
+    R(`S.banks = [makeBank('测试库', ${JSON.stringify(qs)}, '', 'bk1')]; S.activeBank = 'bk1'; KM_SHOW_ALL = false;`);
+    const h1 = R('topicMasteryHTML(false)');
+    eq('掌握卡默认只铺 3 个考点', (h1.match(/class="kmrow"/g) || []).length, 3);
+    ok('有展开全部按钮', /km-more-btn/.test(h1) && /还有 4 个考点/.test(h1));
+    R('KM_SHOW_ALL = true');
+    eq('展开后 7 个全铺', (R('topicMasteryHTML(false)').match(/class="kmrow"/g) || []).length, 7);
   }
 
   report();
