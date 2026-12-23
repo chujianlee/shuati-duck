@@ -4172,7 +4172,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.16', /const APP_VER = '18\.16'/.test(html2));
+    ok('版本号升到 18.17', /const APP_VER = '18\.17'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4210,6 +4210,116 @@ group('自动备份到文件（数据不丢）');
     ok('有展开全部按钮', /km-more-btn/.test(h1) && /还有 4 个考点/.test(h1));
     R('KM_SHOW_ALL = true');
     eq('展开后 7 个全铺', (R('topicMasteryHTML(false)').match(/class="kmrow"/g) || []).length, 7);
+  }
+
+  /* ==================== v18.17 防「选项肌肉记忆」 ==================== */
+  group('v18.17 选项乱序·设置与映射');
+  {
+    const R = boot({});
+    const fs4 = require('fs'), p4 = require('path');
+    const html4 = fs4.readFileSync(p4.join(ROOT, 'index.html'), 'utf8');
+    const a4 = html4.indexOf('<section class="view" id="view-practice">');
+    const pr4 = html4.slice(a4, html4.indexOf('</section>', a4));
+    ok('练习设置里有打乱选项开关', /id="p-shuffle-opts"/.test(pr4));
+    eq('S 默认 shuffleOpts 为 true', R('S.shuffleOpts'), true);
+    eq('开关初始勾选', R('document.querySelector("#p-shuffle-opts").checked'), true);
+    eq('makeDispMap 是合法排列', R('[2,3,4,5,6].every(function(n){ return makeDispMap(n).split("").sort().join("") === "ABCDEF".slice(0,n); })'), true);
+    eq('4 选项洗牌后与原序不同', R('makeDispMap(4) !== "ABCD"'), true);
+    eq('dispOptions 按映射重排', R('dispOptions({options:["甲","乙","丙","丁"]}, "CABD")'), ['丙', '甲', '乙', '丁']);
+    eq('dispAnswer 单选映射', R('dispAnswer({answer:"A"}, "CABD")'), 'B');
+    eq('dispAnswer 多选映射', R('dispAnswer({answer:["A","C"]}, "CABD")'), ['B', 'A']);
+    eq('dispView 不改原对象', R('(function(){var q={type:"single",options:["甲","乙","丙","丁"],answer:"A"}; var v=dispView(q,"CABD"); return q.answer==="A" && q.options[0]==="甲" && v.answer==="B" && v.options[0]==="丙";})()'), true);
+    R('var mix = [{type:"single",options:["甲","乙"],answer:"A"},{type:"multiple",options:["甲","乙"],answer:["A"]},{type:"judge",options:[],answer:"T"},{type:"blank",options:[],answer:["X"]},{type:"essay",options:[],answer:"Y"}];');
+    eq('单选与多选都生成映射', R('makeDispList(mix).slice(0,2).every(Boolean)'), true);
+    eq('判断/填空/简答不洗牌', R('makeDispList(mix).slice(2).every(function(x){return x === null;})'), true);
+    eq('改开关会落盘', R('var el = document.querySelector("#p-shuffle-opts"); el.checked = false; el.onchange(); S.shuffleOpts'), false);
+    eq('关掉后 makeDispList 全不洗牌', R('makeDispList(mix).every(function(x){return x === null;})'), true);
+    eq('newP 生成 disp', R('newP(mix).disp.length'), 5);
+  }
+
+  group('v18.17 选项乱序·判分、记账与反馈');
+  {
+    const R = boot({});
+    R(`
+      function SQ(id, opts, ans) {
+        return { id:id, type:'single', stem:'题干 '+id, options:opts, answer:ans,
+                 explanation:'解析 '+id, tags:['考点'], difficulty:2, source:'',
+                 needAnswer:false, star:false, st:{seen:0,ok:0,no:0,last:0}, wrong:null, rev:null };
+      }
+      var q1 = SQ('s1', ['甲','乙','丙','丁'], 'A');
+      var q2 = SQ('s2', ['甲','乙','丙','丁'], 'C');
+      S.banks = [makeBank('测试库', [q1,q2], '', 'bk1')]; S.activeBank = 'bk1';
+      S.shuffleOpts = true;
+      P = newP(S.banks[0].questions);
+      P.disp = ['CABD','BDAC'];
+    `);
+    eq('题库原选项顺序不动', R('S.banks[0].questions[0].options'), ['甲', '乙', '丙', '丁']);
+    eq('题库原答案不动', R('S.banks[0].questions[0].answer'), 'A');
+    eq('第一题展示映射', R('dispOf(q1)'), 'CABD');
+    eq('第一题展示选项', R('dispOptions(q1, "CABD")'), ['丙', '甲', '乙', '丁']);
+    eq('第一题展示答案（原 A→展示 B）', R('dispAnswer(q1, "CABD")'), 'B');
+    eq('展示 B 判对', R('gradeChoiceView(q1, "B").ok'), true);
+    eq('展示 A 判错（原 A 已不在 A 位）', R('gradeChoiceView(q1, "A").ok'), false);
+    eq('第二题展示答案（原 C→展示 D）', R('dispAnswer(q2, "BDAC")'), 'D');
+    R('renderQ()');
+    const card = R('document.querySelector("#p-card").innerHTML');
+    ok('选项按展示顺序渲染', /<span class="k">A<\/span><span>丙<\/span>/.test(card) &&
+       /<span class="k">B<\/span><span>甲<\/span>/.test(card));
+    R('P.picked = "B"; submit();');
+    eq('按展示 B 作答判对', R('P.results[0].ok'), true);
+    eq('记账落在 canonical 题上', R('S.banks[0].questions[0].st.ok'), 1);
+    eq('canonical 题进复习队列', R('!!S.banks[0].questions[0].rev'), true);
+    ok('反馈显示展示答案 B', /正确答案：<span class="ans">B<\/span>/.test(R('document.querySelector("#fb-slot").innerHTML')));
+    R(`
+      var qm = { id:'m1', type:'multiple', stem:'多选', options:['甲','乙','丙','丁'], answer:['A','C'],
+                 explanation:'解析', tags:[], difficulty:2, source:'', needAnswer:false, star:false,
+                 st:{seen:0,ok:0,no:0,last:0}, wrong:null, rev:null };
+      P = newP([qm]); P.disp = ['CABD'];
+    `);
+    eq('多选展示答案（A,C → B,A）', R('dispAnswer(qm, "CABD")'), ['B', 'A']);
+    eq('多选按展示字母判对', R('gradeChoiceView(qm, ["A","B"]).ok'), true);
+    eq('多选按原字母判错', R('gradeChoiceView(qm, ["A","C"]).ok'), false);
+  }
+
+  group('v18.17 选项乱序·模考回顾、断点续刷与存档');
+  {
+    const R = boot({});
+    const fs5 = require('fs'), p5 = require('path');
+    const html5 = fs5.readFileSync(p5.join(ROOT, 'index.html'), 'utf8');
+    R(`
+      var q = { id:'x1', type:'single', stem:'题干 x1', options:['甲','乙','丙','丁'], answer:'A',
+                explanation:'解析 x1', tags:['考点'], difficulty:2, source:'', needAnswer:false, star:false,
+                st:{seen:0,ok:0,no:0,last:0}, wrong:null, rev:null };
+      S.banks = [makeBank('测试库', [q], '', 'bk1')]; S.activeBank = 'bk1';
+      var q = S.banks[0].questions[0];
+      P = newP([q], { examMode:true, examMinutes:30, examSubject:'测试库' });
+      P.disp = ['CABD'];
+      P.results = { 0: { picked:'A' } };
+      finishExam();
+    `);
+    eq('模考按展示字母判错', R('P.results[0].ok'), false);
+    eq('错题记在 canonical 题上', R('S.banks[0].questions[0].wrong.cnt'), 1);
+    const body = R('EX_REVIEW.rows.wrong');
+    ok('错题回顾显示展示的「你的答案 A. 丙」', /你的答案[\s\S]{0,80}A\. 丙/.test(body));
+    ok('错题回顾显示展示的「正确答案 B. 甲」', /正确答案[\s\S]{0,80}B\. 甲/.test(body));
+    ok('展开选项也是展示顺序', /<span class="k">A<\/span><span>丙<\/span>/.test(body));
+
+    R('S.shuffleOpts = true; P = newP([q]); P.disp = ["CABD"]; P.picked = "B"; submit();');
+    eq('断点存下展示映射', R('S.practice.disp'), ['CABD']);
+    eq('断点存下展示字母作答', R('S.practice.results[0].picked'), 'B');
+    R('P = newP([]); S.practice = {ids:["x1"], idx:0, ok:1, no:0, done:1, results:{0:{picked:"B",ok:true}}, disp:["CABD"]}; resumePractice();');
+    eq('续刷恢复映射', R('P.disp'), ['CABD']);
+    eq('续刷恢复展示选项', R('dispOf(q)'), 'CABD');
+    ok('续刷反馈显示展示答案 B', /正确答案：<span class="ans">B<\/span>/.test(R('document.querySelector("#fb-slot").innerHTML')));
+
+    R('S.practice = {ids:["x1"], idx:0, ok:1, no:0, done:1, results:{0:{picked:"A",ok:true}}}; resumePractice();');
+    eq('老存档无 disp 时保持原顺序', R('dispOf(q)'), null);
+
+    R('S.shuffleOpts = false; save(); load();');
+    eq('load() 搬运 shuffleOpts=false', R('S.shuffleOpts'), false);
+    R('S.shuffleOpts = true; save();');
+    eq('页面 section 开合仍然成对',
+      (html5.match(/<section class="view/g) || []).length, (html5.match(/<\/section>/g) || []).length);
   }
 
   report();

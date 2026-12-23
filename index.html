@@ -892,6 +892,10 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
             <div><label class="fld">题量（0 = 全部）</label>
               <input type="number" id="p-limit" value="0" min="0" /></div>
           </div>
+          <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer;margin-top:12px;flex-wrap:wrap">
+            <input type="checkbox" id="p-shuffle-opts" /> 🔀 打乱选项顺序
+            <span class="muted" style="font-size:12px;font-weight:400">防记住「这题选 B」的肌肉记忆；每轮重新洗牌，不改题库原顺序</span>
+          </label>
           <div class="row" style="margin-top:16px;flex-wrap:wrap;gap:10px">
             <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer">
               <input type="checkbox" id="p-exam" /> 🎯 模考模式</label>
@@ -1320,9 +1324,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.16';
+const APP_VER = '18.17';
 const APP_VER_DATE = '12-23';
 const APP_VER_LOG = [
+  { v: '18.17', d: '12-23', t: '防「选项肌肉记忆」：练习与模考默认打乱单选/多选的选项顺序，每轮重新洗牌；题库原顺序不动、错题与复习记账仍落在原题上；答案、快捷键、反馈、模考错题回顾和断点续刷都跟着当前展示字母走；练习设置里可随时关掉' },
   { v: '18.16', d: '12-23', t: '桌面简洁化：题库管理两张重叠的卡合成一张，高频「新建/手动加题/导入」留顶栏、低频改名/合并/排序/粘贴/导出收进「⋯ 更多」抽屉，分类总览默认收起；行尾图标淡出按需显示；知识点掌握卡默认只铺最薄弱 3 个考点' },
   { v: '18.15', d: '12-23', t: '新增「🧠 顺藤摸瓜」知识点渐进掌握：答错后按 L1 认得出 → L2 分得清 → L3 用得上分层推题，结合错因 A/B/C 调整，连对升层、答错降层换题、回原题重做；错题本与统计页显示知识点掌握卡；本地同点题不够时可双路线 AI 补题入库' },
   { v: '18.14', d: '12-14', t: '修「PDF 导入失败」：pdf.js 从 4.0.379 降到 3.11.174（4.x 起 UMD 版 pdf.min.js 已删除成 404），并让 worker 跟主库同源加载' },
@@ -1599,6 +1604,7 @@ let S = {
   savedAt: 0,       // 最后一次成功保存的时间戳（判断「这套存档是不是原来那个」用）
   touchTipSeen: false,  // 手机端「数据这样保险」引导是否已弹过（只弹一次）
   apiSetupSeen: false,  // AI 配置引导是否已弹过（只弹一次，别反复打扰）
+  shuffleOpts: true,    // 练习时打乱选项顺序（防记住「这题选 B」的肌肉记忆，默认开）
   examName: '',         // 考试名称（如 英语四级）——考前计划用
   examDate: '',         // 考试日期 YYYY-MM-DD——考前计划用
   autoBak: { on: false, at: 0, qs: 0, name: '' },  // 自动备份到本地文件的状态（句柄另存 IndexedDB）
@@ -1904,6 +1910,8 @@ function load() {
     S.touchTipSeen = !!d.touchTipSeen;
     // 不恢复的话，每次刷新都会重新弹 AI 配置引导（用户抱怨过「保存完还让我再创一次」）
     S.apiSetupSeen = !!d.apiSetupSeen;
+    // 选项乱序开关（默认开；老存档没这个字段时沿用默认值，不会被关掉）
+    if (typeof d.shuffleOpts === 'boolean') S.shuffleOpts = d.shuffleOpts;
     // 自动备份引导只弹一次（不搬这行，点过「暂不」刷新后又会弹）
     S.autoBakTipSeen = !!d.autoBakTipSeen;
     // 考前计划：考试名称与日期（缺省就是没设，相关 UI 会引导去设置）
@@ -3885,6 +3893,14 @@ function syncExamMin() {
 }
 if ($('#p-exam')) { $('#p-exam').onchange = syncExamMin; syncExamMin(); }
 
+/* 打乱选项顺序：默认开，练习设置里可随时关（存档持久化）。
+   只影响「展示」，不改题库里的原选项顺序，也不影响错题/复习记账。 */
+const shuffleOptEl = $('#p-shuffle-opts');
+if (shuffleOptEl) {
+  shuffleOptEl.checked = !!S.shuffleOpts;
+  shuffleOptEl.onchange = () => { S.shuffleOpts = !!shuffleOptEl.checked; save(); };
+}
+
 // 粘贴 JSON 后的归属选择
 function renderPasteBank() {
   const sel = $('#paste-bank');
@@ -5339,7 +5355,7 @@ async function importBankFiles(items) {
 $('#btn-bankfile').onclick = () => $('#import-bank-file').click();
 
 /* ==================== 练习引擎 ==================== */
-let P = { list: [], idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null, selfDone: false, results: {} };
+let P = { list: [], idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null, selfDone: false, results: {}, disp: [] };
 
 function buildList(cfg) {
   let qs;
@@ -5359,6 +5375,62 @@ function buildList(cfg) {
   return qs;
 }
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+/* ---------- 选项乱序（v18.17，防「记住这题选 B」的肌肉记忆）----------
+   只打乱「展示顺序」，不动题库里的 q.options / q.answer。
+   P.disp 与 P.list 一一对应：每项为 null（不乱）或字符串 map，
+   如 "CABD" 表示展示位 A/B/C/D 分别是原来的 C/A/B/D。
+   这样 record() 始终拿到 canonical 题目对象，st/wrong/rev/km 记账不会错位，
+   而渲染、判分、快捷键、反馈、错题回顾都按当前展示字母解释。 */
+function makeDispMap(n) {
+  const base = 'ABCDEF'.slice(0, n).split('');
+  let m = base.slice();
+  for (let t = 0; t < 4 && m.join('') === base.join(''); t++) shuffle(m);
+  return m.join('');
+}
+function makeDispList(list) {
+  return (list || []).map(q => {
+    if (!S.shuffleOpts || (q.type !== 'single' && q.type !== 'multiple')) return null;
+    const n = (q.options || []).length;
+    return n > 1 ? makeDispMap(n) : null;
+  });
+}
+function dispOf(q, idx) {
+  const i = idx == null ? (P ? P.idx : -1) : idx;
+  const m = P && P.disp && P.disp[i];
+  if (!m || !q || (q.type !== 'single' && q.type !== 'multiple')) return null;
+  return m.length === (q.options || []).length ? m : null;
+}
+function dispOptions(q, map) {
+  const opts = (q && q.options) || [];
+  if (!map) return opts;
+  return map.split('').map(L => opts['ABCDEF'.indexOf(L)]);
+}
+function dispAnswer(q, map) {
+  if (!map || !q) return q ? q.answer : '';
+  const inv = {};
+  for (let i = 0; i < map.length; i++) inv[map[i]] = 'ABCDEF'[i];
+  const conv = a => {
+    const L = String(a == null ? '' : a).toUpperCase();
+    return inv[L] || L;
+  };
+  return Array.isArray(q.answer) ? q.answer.map(conv) : conv(q.answer);
+}
+// 给只读展示函数用的「展示题」浅视图：绝不回写题库
+function dispView(q, map) {
+  return map ? Object.assign({}, q, { options: dispOptions(q, map), answer: dispAnswer(q, map) }) : q;
+}
+// 按展示字母判分（gradeChoice 本体保持纯函数，单测口径不变）
+function gradeChoiceView(q, picked, idx) {
+  return gradeChoice(dispView(q, dispOf(q, idx)), picked);
+}
+function newP(list, extra) {
+  const base = {
+    list: list || [], idx: 0, ok: 0, no: 0, done: 0,
+    answered: false, review: false, picked: null, selfDone: false, results: {},
+    disp: makeDispList(list || [])
+  };
+  return extra ? Object.assign(base, extra) : base;
+}
 /* ---------- 断点续刷 ----------
    练习运行态 P 完全不落盘：刷到一半关掉网页 / 误触切走，进度就丢了。
    S.practice 是一张「书签」：只存题目 id 名单 + 当前进度 + 作答结果，不存题目副本，
@@ -5376,7 +5448,8 @@ function persistPractice() {
     ids: P.list.map(q => q.id),
     idx: P.idx,
     ok: P.ok, no: P.no, done: P.done,
-    results: P.results
+    results: P.results,
+    disp: P.disp || []   // 记下每道题的展示映射，续刷时选项顺序和已存的展示字母才对得上
   };
   save();
 }
@@ -5401,10 +5474,11 @@ function resumePractice() {
   const bm = S.practice;
   if (!bm || !Array.isArray(bm.ids)) return;
   // 按 id 重建名单；被删掉的题直接丢掉（不阻断续刷）
-  const list = [];
-  for (const id of bm.ids) {
-    const q = findQById(id);
-    if (q) list.push(q);
+  const list = [], disp = [];
+  const savedDisp = Array.isArray(bm.disp) ? bm.disp : null;
+  for (let i = 0; i < bm.ids.length; i++) {
+    const q = findQById(bm.ids[i]);
+    if (q) { list.push(q); disp.push(savedDisp ? savedDisp[i] : null); }
   }
   if (!list.length) { clearPractice(); renderResumeCard(); return toast('上次的题都找不到了，已清空断点'); }
   // 把断点指向的题，在新名单里重新定位（被删的题会让下标前移）
@@ -5414,8 +5488,8 @@ function resumePractice() {
     const pos = list.findIndex(q => q.id === curId);
     idx = pos >= 0 ? pos : Math.min(bm.idx, list.length - 1);
   } else idx = 0;
-  P = { list: list, idx: idx, ok: bm.ok || 0, no: bm.no || 0, done: bm.done || 0,
-        answered: false, review: false, picked: null, selfDone: false, results: bm.results || {} };
+  P = newP(list, { disp: disp, idx: idx, ok: bm.ok || 0, no: bm.no || 0,
+                   done: bm.done || 0, results: bm.results || {} });
   const r = P.results[idx];
   P.answered = !!r;
   P.picked = r ? r.picked : null;
@@ -5428,7 +5502,7 @@ function resumePractice() {
     const q = P.list[idx];
     if (r.essay) showEssayReview(q);
     else {
-      $('#fb-slot').innerHTML = objFeedbackHTML(q, { ok: r.ok, detail: r.detail || '' });
+      $('#fb-slot').innerHTML = objFeedbackHTML(q, { ok: r.ok, detail: r.detail || '' }, null, dispOf(q, idx));
       bindCauseChips($('#fb-slot'));
     }
   }
@@ -5443,7 +5517,7 @@ $('#btn-start').onclick = () => {
   });
   if (!qs.length) return toast('这个条件下没有可刷的题，换个筛选试试');
   clearPractice();  // 开新的一轮：先把旧的断点清掉，避免和这次混在一起
-  P = { list: qs, idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null, selfDone: false, results: {} };
+  P = newP(qs);
   $('#p-setup').style.display = 'none';
   $('#p-run').style.display = '';
   renderQ();
@@ -5543,6 +5617,9 @@ function renderQ() {
     : P.answered ? (P.idx === P.list.length - 1 ? '查看结果 🎉' : '下一题 →') : '提交答案';
   setKbdHint(q);
 
+  const disp = dispOf(q);
+  const opts = dispOptions(q, disp);
+  const ans = dispAnswer(q, disp);
   const tb = TYPE_BADGE[q.type] || { cls: 'blank', txt: TYPES[q.type], hint: '' };
   let h = '<div class="row" style="margin-bottom:10px">' +
     '<span class="tbadge ' + tb.cls + '">' + tb.txt + '</span>' +
@@ -5553,13 +5630,13 @@ function renderQ() {
     '</div><div class="stem-box">' + nl2br(q.stem) + '</div>';
 
   if (q.type === 'single' || q.type === 'multiple') {
-    h += q.options.map((o, i) => {
+    h += opts.map((o, i) => {
       const k = 'ABCDEF'[i];
       const sel = q.type === 'single' ? P.picked === k : (Array.isArray(P.picked) && P.picked.includes(k));
       let cls = 'opt' + (q.type === 'multiple' ? ' multi' : ''); // 多选：选项标记变方框
       if (P.answered) {
         cls += ' dis';
-        const right = (Array.isArray(q.answer) ? q.answer : [q.answer]).includes(k);
+        const right = (Array.isArray(ans) ? ans : [ans]).includes(k);
         if (right) cls += ' right';
         else if (sel) cls += ' wrongx';
       } else if (sel) cls += ' sel';
@@ -5651,14 +5728,14 @@ function submit() {
     showEssayReview(q); // 参考答案 / 评分要点 / 自评按钮
     return;
   } else {
-    res = gradeChoice(q, P.picked);
+    res = gradeChoiceView(q, P.picked);
   }
   P.answered = true;
   record(q, res.ok);
   // 记下本题结果：回看（上一题 / 跳题）时靠它复现反馈，且不会重复计数
   P.results[P.idx] = { picked: P.picked, ok: res.ok, detail: res.detail || '' };
   renderQ(); // 锁定选项 / 回填已填答案 / 更新按钮文案
-  $('#fb-slot').innerHTML = objFeedbackHTML(q, res);
+  $('#fb-slot').innerHTML = objFeedbackHTML(q, res, null, dispOf(q));
   bindCauseChips($('#fb-slot'));
   bindKMBtns($('#fb-slot'));
   $('#p-ok').textContent = '✓ ' + P.ok;
@@ -5692,7 +5769,7 @@ function peekAnswer() {
     const res = { ok: false, detail: '已按未掌握记录，会进错题本并安排重练' };
     P.results[P.idx] = { picked: P.picked, ok: false, detail: res.detail, peek: true };
     renderQ();
-    $('#fb-slot').innerHTML = objFeedbackHTML(q, res, '🙈 直接看答案（记未掌握）');
+    $('#fb-slot').innerHTML = objFeedbackHTML(q, res, '🙈 直接看答案（记未掌握）', dispOf(q));
     bindCauseChips($('#fb-slot'));
   }
   $('#p-ok').textContent = '✓ ' + P.ok;
@@ -5751,8 +5828,8 @@ function bindCauseChips(box) {
 
 // 客观题反馈（答对/答错 + 正确答案 + 解析），回看已答题目时复用
 // head 可自定义首行文案（「直接看答案」时不该写「答错了」）
-function objFeedbackHTML(q, res, head) {
-  const rightTxt = fmtAnswer(q);
+function objFeedbackHTML(q, res, head, disp) {
+  const rightTxt = fmtAnswer(dispView(q, disp));
   return '<div class="feedback ' + (res.ok ? 'ok' : 'err') + '">' +
       (head || (res.ok ? '✅ 答对了！' : '❌ 答错了')) +
       '　正确答案：<span class="ans">' + nl2br(rightTxt) + '</span>' +
@@ -6122,7 +6199,7 @@ function gotoQ(i) {
     const q = P.list[i];
     if (r.essay) showEssayReview(q);
     else {
-      $('#fb-slot').innerHTML = objFeedbackHTML(q, { ok: r.ok, detail: r.detail || '' });
+      $('#fb-slot').innerHTML = objFeedbackHTML(q, { ok: r.ok, detail: r.detail || '' }, null, dispOf(q, i));
       bindCauseChips($('#fb-slot'));
     }
   }
@@ -6256,9 +6333,8 @@ function startExam() {
     : ((S.banks.find(b => b.id === bankSel) || {}).name || '全部题库');
   go('practice'); // 重置到设置页态，再打开运行态
   clearPractice();  // 模考不进续刷：开考先清掉任何旧书签
-  P = { list: qs, idx: 0, ok: 0, no: 0, done: 0, answered: false, review: false, picked: null,
-        selfDone: false, results: {}, examMode: true, examMinutes: minutes, examSubject: examSubject,
-        examEndsAt: Date.now() + minutes * 60000 };
+  P = newP(qs, { examMode: true, examMinutes: minutes, examSubject: examSubject,
+                 examEndsAt: Date.now() + minutes * 60000 });
   $('#p-setup').style.display = 'none';
   $('#p-done').style.display = 'none';
   $('#p-run').style.display = '';
@@ -6701,11 +6777,12 @@ function bindKMBtns(box) {
   });
 }
 
-function exReviewRowHTML(q, r) {
+function exReviewRowHTML(q, r, disp) {
+  const vq = dispView(q, disp);   // 回顾按当时展示的选项字母解释，不暴露题库原顺序
   const ok = !!(r && r.ok === true);
-  const ansArr = (Array.isArray(q.answer) ? q.answer : [q.answer]).map(v => String(v == null ? '' : v).toUpperCase());
+  const ansArr = (Array.isArray(vq.answer) ? vq.answer : [vq.answer]).map(v => String(v == null ? '' : v).toUpperCase());
   const mineArr = r && r.picked != null ? (Array.isArray(r.picked) ? r.picked : [r.picked]) : [];
-  const opts = (q.options || []).map((o, k) => {
+  const opts = (vq.options || []).map((o, k) => {
     const L = 'ABCDEF'[k];
     return '<div class="exopt' + (ansArr.indexOf(L) >= 0 ? ' right' : '') +
       (mineArr.map(v => String(v).toUpperCase()).indexOf(L) >= 0 ? ' mine' : '') + '">' +
@@ -6718,8 +6795,8 @@ function exReviewRowHTML(q, r) {
     '<div class="st">' + nl2br(q.stem) + '</div>' +
     '<div class="exans">' +
       '<div class="r ' + (ok ? 'good' : 'bad') + '"><span class="k">你的答案</span><span>' +
-        esc(qPickedFull(q, r ? r.picked : null)) + '</span></div>' +
-      '<div class="r good"><span class="k">正确答案</span><span>' + esc(qAnswerFull(q)) + '</span></div>' +
+        esc(qPickedFull(vq, r ? r.picked : null)) + '</span></div>' +
+      '<div class="r good"><span class="k">正确答案</span><span>' + esc(qAnswerFull(vq)) + '</span></div>' +
     '</div>' + det +
     '<div class="exbtns">' +
       '<button class="btn sm ghost" data-exmore="' + esc(q.id) + '">▸ 全部选项和解析</button>' +
@@ -6801,7 +6878,7 @@ function finishExam() {
     let res = null;
     if (filled) {
       if (q.type === 'blank') res = gradeBlank(q, Array.isArray(picked) ? picked : [picked]);
-      else res = gradeChoice(q, picked);
+      else res = gradeChoiceView(q, picked, i);
     }
     /* 判分结果必须写回 results（v18.12 修的真 bug）：
        结算页的「错题回顾」用 r.ok 判「这题要不要列出来」，可这里以前只 record() 没写回，
@@ -6832,7 +6909,7 @@ function finishExam() {
   const wrongRows = [], rightRows = [], allRows = [];
   list.forEach((q, i) => {
     if (q.type === 'essay') return;      // 简答还没判分，放到下面自评区，别混进错题回顾
-    const html = exReviewRowHTML(q, P.results[i]);
+    const html = exReviewRowHTML(q, P.results[i], dispOf(q, i));
     allRows.push(html);
     ((P.results[i] && P.results[i].ok === true) ? rightRows : wrongRows).push(html);
   });
@@ -7708,7 +7785,7 @@ function startList(qs, msg) {
   qs = shuffle(qs || []);
   if (!qs.length) return false;
   go('practice'); // 会重置到设置页并隐藏 p-run / p-done
-  P = { list: qs, idx: 0, ok: 0, no: 0, done: 0, answered: false, review: true, picked: null, selfDone: false, results: {} };
+  P = newP(qs, { review: true });
   $('#p-setup').style.display = 'none';
   $('#p-run').style.display = '';
   renderQ();
@@ -7955,7 +8032,7 @@ function startUnreadPractice(src) {
 function startQsPractice(qs, review, label) {
   if (!qs.length) return toast('没有可刷的题');
   go('practice'); // 会重置到设置页并隐藏 p-run / p-done
-  P = { list: qs, idx: 0, ok: 0, no: 0, done: 0, answered: false, review: !!review, picked: null, selfDone: false, results: {} };
+  P = newP(qs, { review: !!review });
   $('#p-setup').style.display = 'none';
   $('#p-run').style.display = '';
   renderQ();
