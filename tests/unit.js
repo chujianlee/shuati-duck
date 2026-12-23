@@ -4066,5 +4066,114 @@ group('自动备份到文件（数据不丢）');
     R(`handleFileList = __orig;`);
   }
 
+  /* ==================== v18.15 知识点渐进掌握 ==================== */
+  group('v18.15 顺藤摸瓜·三层渐进掌握');
+  {
+    const R = boot({});
+    const mk = (id, type, diff, tag, stem) => ({
+      id: id, type: type, stem: stem || ('题 ' + id),
+      options: type === 'judge' ? [] : ['甲', '乙', '丙', '丁'],
+      answer: type === 'judge' ? 'T' : 'A', explanation: '解析 ' + id,
+      tags: tag ? [tag] : [], difficulty: diff, st: { seen: 0, ok: 0, no: 0, last: null },
+      wrong: null, rev: null, cause: ''
+    });
+    // 考点「压缩比」：L1 两道、L2 两道、L3 一道；另一个考点「阈值」两道
+    const qs = [
+      mk('a1', 'single', 1, '压缩比'), mk('a2', 'judge', 2, '压缩比'),
+      mk('b1', 'multiple', 3, '压缩比'), mk('b2', 'blank', 2, '压缩比'),
+      mk('c1', 'single', 5, '压缩比'), mk('c2', 'essay', 4, '压缩比'),
+      mk('d1', 'single', 2, '阈值'), mk('d2', 'judge', 1, '阈值')
+    ];
+    R(`S.banks = [makeBank('测试库', ${JSON.stringify(qs)}, 'DIP', 'bk1')]; S.activeBank = 'bk1';`);
+
+    eq('取出考点标签', R('topicOf(S.banks[0].questions[0])'), '压缩比');
+    eq('没标签返回空', R('topicOf({tags:[]})'), '');
+    eq('同考点题目集含 6 道（含简答）', R('topicQs("压缩比").length'), 6);
+    eq('三层分层：单选易=L1', R('qTier(S.banks[0].questions[0])'), 1);
+    eq('三层分层：判断易=L1', R('qTier(S.banks[0].questions[1])'), 1);
+    eq('三层分层：多选=L2', R('qTier(S.banks[0].questions[2])'), 2);
+    eq('三层分层：填空=L2', R('qTier(S.banks[0].questions[3])'), 2);
+    eq('三层分层：高难单选=L3', R('qTier(S.banks[0].questions[4])'), 3);
+    eq('三层分层：简答=L3', R('qTier(S.banks[0].questions[5])'), 3);
+
+    const q = R('S.banks[0].questions[0]');
+    R('record(S.banks[0].questions[0], false)');
+    eq('答错降层并清零连对', R('S.banks[0].questions[0].km.lv'), 1);
+    eq('答错 streak=0', R('S.banks[0].questions[0].km.streak'), 0);
+    R('record(S.banks[0].questions[0], true)');
+    eq('第一次答对升到 L2', R('S.banks[0].questions[0].km.lv'), 2);
+    R('record(S.banks[0].questions[0], true)');
+    eq('连对两次到 L3', R('S.banks[0].questions[0].km.lv'), 3);
+    eq('连对数累计', R('S.banks[0].questions[0].km.streak'), 2);
+    R('record(S.banks[0].questions[0], false)');
+    eq('再答错降回 L2', R('S.banks[0].questions[0].km.lv'), 2);
+    eq('km 字段进 normQ 白名单', R('normQ({id:"k1",stem:"s",km:{lv:2,streak:1}}).km.lv'), 2);
+
+    const m = R('topicMastery("压缩比")');
+    eq('掌握度总题数', m.total, 6);
+    eq('三层已完成数 = 1,1,0', m.steps.join(','), '1,1,0');
+    eq('掌握度百分比 = 2/(6*3)', m.pct, 11);
+    eq('薄弱点起始层 = L1', m.tier, 1);
+    const tops = R('allTopics().map(t => t.topic)');
+    eq('考点按薄弱度排序，压缩比在前', tops[0], '压缩比');
+    eq('共 2 个考点', tops.length, 2);
+
+    const p1 = R('topicPick("压缩比", 1, {max:3, exclude:["a1"]})');
+    eq('L1 推题不超 3 道', p1.length, 3);
+    ok('L1 排除当前题', !p1.some(x => x.id === 'a1'));
+    ok('L1 不把简答拉进来', !p1.some(x => x.type === 'essay'));
+    eq('L1 首推 L1 层题', R('qTier(topicPick("压缩比", 1, {max:1})[0])'), 1);
+    eq('L3 首推 L3 层题', R('qTier(topicPick("压缩比", 3, {max:1})[0])'), 3);
+    R('S.banks[0].questions[2].cause = "B"');
+    eq('错因 B 吻合的题优先', R('topicPick("压缩比", 2, {max:1, cause:"B"})[0].id'), 'b1');
+
+    eq('kmStart 开练成功', R('kmStart("压缩比", 1, {origin:S.banks[0].questions[0], cause:"A"})'), true);
+    eq('渐进队列 3 道', R('P.list.length'), 3);
+    eq('KM 记住考点', R('KM.topic'), '压缩比');
+    eq('KM 记住层', R('KM.tier'), 1);
+    eq('KM 记住已推题', R('KM.served.length'), 3);
+    eq('KM 是复习态', R('!!P.review'), true);
+
+    const f1 = R('objFeedbackHTML(S.banks[0].questions[0], {ok:false, detail:""})');
+    ok('答错反馈有顺藤摸瓜按钮', /data-km-start/.test(f1) && /顺藤摸瓜/.test(f1));
+    const f2 = R('objFeedbackHTML(S.banks[0].questions[0], {ok:true, detail:""})');
+    ok('答对反馈不推顺藤摸瓜', !/data-km-start/.test(f2));
+    ok('解析里有渐进练透按钮', /data-km-start/.test(R('exReviewRowHTML(S.banks[0].questions[0], {ok:false})')));
+    const h = R('topicMasteryHTML(false)');
+    ok('掌握卡有三层与开始闯关', /L1 认得出/.test(h) && /L2 分得清/.test(h) &&
+       /L3 用得上/.test(h) && /data-km-go/.test(h));
+
+    const pr = R('kmPrompt("压缩比", 2, S.banks[0].questions[0])');
+    ok('补题提示词带考点与层级', /压缩比/.test(pr) && /L2 分得清/.test(pr));
+    ok('补题提示词带 JSON 格式与避重', /"questions"/.test(pr) && /不要重复/.test(pr));
+    eq('补题加入 3 道', R(`kmAddQs(${JSON.stringify([
+      {type:'single',stem:'补题 X1',options:['甲','乙'],answer:'A',explanation:'解析 X1'},
+      {type:'judge',stem:'补题 X2',answer:'T',explanation:'解析 X2'},
+      {type:'blank',stem:'补题 X3',answer:['丙'],explanation:'解析 X3'}
+    ])}, "压缩比", null, false)`), 3);
+    eq('补题强制带上考点标签', R('allQ().filter(q => /^补题 X/.test(q.stem)).every(q => q.tags.indexOf("压缩比") >= 0)'), true);
+    eq('补题后考点题量增加', R('topicQs("压缩比").length'), 9);
+    eq('重复题干不会重复入库', R(`kmAddQs([{type:'single',stem:'补题 X1',options:['甲','乙'],answer:'A'}], "压缩比", null, false)`), undefined);
+  }
+
+  /* 页面结构：新卡片必须落在正确的 view 里 */
+  group('v18.15 页面结构');
+  {
+    const fs2 = require('fs'), p2 = require('path');
+    const html2 = fs2.readFileSync(p2.join(ROOT, 'index.html'), 'utf8');
+    const secOf2 = id => {
+      const a = html2.indexOf('<section class="view" id="view-' + id + '">');
+      const b = html2.indexOf('</section>', a);
+      return a < 0 || b < 0 ? '' : html2.slice(a, b);
+    };
+    const w2 = secOf2('wrong'), s2 = secOf2('stats');
+    ok('知识点掌握卡在错题本页里', w2.indexOf('id="w-km-list"') > 0 && w2.indexOf('id="w-km-card"') > 0);
+    ok('考点掌握摘要在统计页里', s2.indexOf('id="s-km"') > 0);
+    const n1 = (html2.match(/<section class="view/g) || []).length;
+    const n2 = (html2.match(/<\/section>/g) || []).length;
+    eq('section 开合仍然成对', n1, n2);
+    ok('版本号升到 18.15', /const APP_VER = '18\.15'/.test(html2));
+  }
+
   report();
 })();

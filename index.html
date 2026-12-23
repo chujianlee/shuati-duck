@@ -206,6 +206,13 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
 .dbar .tr{flex:1;height:9px;background:var(--surface-2);border-radius:99px;overflow:hidden}
 .dbar .tr i{display:block;height:100%;background:var(--grad);border-radius:99px}
 .dbar .vv{width:52px;text-align:right;font-size:12px;color:var(--text-3);flex-shrink:0}
+/* 知识点渐进掌握（v18.15） */
+.kmrow{padding:11px 13px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface-2);margin-bottom:9px}
+.kmstep{display:inline-flex;align-items:center;justify-content:center;padding:3px 9px;border-radius:99px;font-size:11.5px;
+  border:1px solid var(--border);background:var(--surface);color:var(--text-3);flex-shrink:0}
+.kmstep.done{background:var(--ok-soft);border-color:transparent;color:var(--ok);font-weight:600}
+.kmtr{flex:1;min-width:70px;height:8px;background:var(--surface);border-radius:99px;overflow:hidden;border:1px solid var(--border)}
+.kmtr i{display:block;height:100%;background:var(--grad);border-radius:99px}
 /* 弱项定位：一行一个章节/题型，点一行就只刷它 */
 .weak-row{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:var(--r-sm);
   margin-bottom:6px;background:var(--surface-2);border:1px solid var(--border)}
@@ -955,6 +962,15 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
         <div class="wfl" id="w-cause-bar"></div>
         <div class="row" id="w-flt-foot" style="margin-top:12px;gap:8px;flex-wrap:wrap"></div>
       </div>
+      <div class="card" id="w-km-card">
+        <div class="row">
+          <h3 style="margin:0">🧠 知识点渐进掌握 <span class="chip b" id="w-km-n">0</span></h3>
+          <div class="grow"></div>
+          <span class="muted desk-only" style="font-size:12px">L1 认得出 → L2 分得清 → L3 用得上，逐层把不会的点练透</span>
+        </div>
+        <p class="muted" style="font-size:12px;margin-top:-4px">按考点标签聚合，最薄弱的排前面。点「开始闯关」一次练 2~3 道，答对升层、答错换题；本地题不够可让 AI 补题入库。</p>
+        <div id="w-km-list" style="margin-top:12px"></div>
+      </div>
       <div class="row" style="margin:-4px 0 12px;flex-wrap:wrap;gap:8px">
         <button class="btn sm" id="btn-print-sheet">🖨️ 打印复习单 / 存 PDF</button>
         <span class="muted desk-only" style="font-size:12px">把到期的题印成 A4 —— 不想盯屏幕时拿纸质刷，答案可印在文末</span>
@@ -1004,6 +1020,11 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
       <div class="card">
         <h3>题库掌握度</h3>
         <div id="s-mastery"></div>
+      </div>
+      <div class="card">
+        <h3>🧠 知识点渐进掌握</h3>
+        <p class="muted" style="font-size:12px;margin-top:-4px">按考点看三层通关进度，点「开始闯关」从最薄弱的一层补起</p>
+        <div id="s-km" style="margin-top:12px"></div>
       </div>
       <div class="card">
         <h3>🎯 弱项定位</h3>
@@ -1298,9 +1319,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.14';
-const APP_VER_DATE = '12-14';
+const APP_VER = '18.15';
+const APP_VER_DATE = '12-23';
 const APP_VER_LOG = [
+  { v: '18.15', d: '12-23', t: '新增「🧠 顺藤摸瓜」知识点渐进掌握：答错后按 L1 认得出 → L2 分得清 → L3 用得上分层推题，结合错因 A/B/C 调整，连对升层、答错降层换题、回原题重做；错题本与统计页显示知识点掌握卡；本地同点题不够时可双路线 AI 补题入库' },
   { v: '18.14', d: '12-14', t: '修「PDF 导入失败」：pdf.js 从 4.0.379 降到 3.11.174（4.x 起 UMD 版 pdf.min.js 已删除成 404），并让 worker 跟主库同源加载' },
   { v: '18.13', d: '12-14', t: '修「拖拽导入」：拖单个文件（题库 JSON / 讲义）以前读不进来，现在文件直接用系统文件、文件夹才递归，拖 JSON 直接进题库' },
   { v: '18.12', d: '12-14', t: '模考错题回顾重做：答案带选项原文（不再只看字母）、「只看错题/答对/全部」分页、每题可展开全部选项和解析、还能一键「再练同考点」；修了答对也被列进错题回顾的真 bug' },
@@ -2754,7 +2776,14 @@ function normQ(q) {
        是公式没记住、还是记住了但推不到答案、还是知道原理却算错了。
        三种病的治法完全不同（背 / 练思路 / 限时算），标出来复习时能按病因圈题。
        normQ 是白名单式重建，这里不带上就等于「标了刷一次就没了」。 */
-    cause: (q.cause === 'A' || q.cause === 'B' || q.cause === 'C') ? q.cause : ''
+    cause: (q.cause === 'A' || q.cause === 'B' || q.cause === 'C') ? q.cause : '',
+    /* 知识点渐进掌握（v18.15）：单题当前层级与连对数，由 record() 统一维护。
+       走 normQ 白名单，旧存档读到后不会丢；不新增 S 顶层字段。 */
+    km: (q.km && typeof q.km === 'object')
+      ? { lv: Math.max(1, Math.min(3, Number(q.km.lv) || 1)),
+          streak: Math.max(0, Number(q.km.streak) || 0),
+          last: Number(q.km.last) || null }
+      : null
   };
 }
 /* 章节标签 _cat 必须活着走出 normQ。
@@ -5612,6 +5641,7 @@ function submit() {
   renderQ(); // 锁定选项 / 回填已填答案 / 更新按钮文案
   $('#fb-slot').innerHTML = objFeedbackHTML(q, res);
   bindCauseChips($('#fb-slot'));
+  bindKMBtns($('#fb-slot'));
   $('#p-ok').textContent = '✓ ' + P.ok;
   $('#p-no').textContent = '✗ ' + P.no;
   syncJump();
@@ -5711,7 +5741,11 @@ function objFeedbackHTML(q, res, head) {
     '</div>' +
     (q.explanation ? '<div class="expl"><b>解析：</b>' + nl2br(q.explanation) + '</div>' : '') +
     // 答错的地方顺便问一句「为什么错」—— 那会儿人最清楚，过了就只剩一个红叉
-    (res.ok ? '' : causeChipsHTML(q));
+    (res.ok ? '' : causeChipsHTML(q)) +
+    // 答错就给一条「顺藤摸瓜」的出口：按三层把这个考点练透
+    (res.ok || !topicOf(q) ? '' :
+      '<div class="row" style="margin-top:10px"><button class="btn sm primary" data-km-start="' +
+      esc(q.id) + '">🧠 顺藤摸瓜：把「' + esc(topicOf(q)) + '」练透</button></div>');
 }
 
 /* 简答题「是否已经自评（记账）」。不能只看 r.essay —— AI 判过分、或者只提交了
@@ -6004,6 +6038,7 @@ function skipQ() {
    rev 与 wrong 互斥存在：答错就回错题本主线（rev 撤销，等错题毕业时自动重建），
    这样同一题不会同一天既在「今日复习」又在「今日错题」里出现两次。 */
 function record(q, ok) {
+  kmRecord(q, ok);   // 顺带维护这个知识点上的分层进度（v18.15）
   q.st.seen++; q.st.last = Date.now();
   P.done = (P.done || 0) + 1;
   bumpToday(ok);
@@ -6166,6 +6201,7 @@ function finishPractice() {
   if (okBtn) okBtn.onclick = () => ($('#p-done').style.display = 'none');
   const agBtn = $('#btn-again');
   if (agBtn) agBtn.onclick = () => { $('#p-done').style.display = 'none'; $('#btn-start').click(); };
+  kmNextCard();   // 渐进练习：在结算页追加「继续下一层 / 回原题重做」
   P.list = []; renderPracticeOverview();
   scrollToDone();
 }
@@ -6339,6 +6375,309 @@ function sameTopicQs(q, max) {
   out.sort((a, c) => c.s - a.s);
   return out.slice(0, max).map(o => o.q);
 }
+
+/* ==================== 知识点渐进掌握「顺藤摸瓜」（v18.15） ====================
+   用户的诉求：一个知识点一开始不会，就再多给几道题，渐进式掌握。
+   拆开看有两件事：①「按层推题 + 升层/降层」是确定性调度，本地就能跑，
+   离线、秒开、零成本；②「本地这个点题不够」才需要 AI 补几道带标签的题。
+   所以发动机放本地，AI 只当弹药补给，补完直接入库、以后离线照样练。 */
+const TIERS = { 1: 'L1 认得出', 2: 'L2 分得清', 3: 'L3 用得上' };
+const TIER_HINT = { 1: '概念识别 · 先把定义记牢', 2: '易混对比 · 专治记岔', 3: '情境应用 · 专治推不出' };
+const TIER_TYPES = { 1: ['single', 'judge'], 2: ['single', 'multiple', 'blank'], 3: ['single', 'multiple', 'blank'] };
+const KM = { active: false, topic: '', tier: 1, cause: '', origin: null, served: [], step: 0, batch: 0 };
+
+// 一个知识点 = 题目 tags 里的第一个；没标签时兜底用题库分类
+function topicOf(q) {
+  const arr = (q && Array.isArray(q.tags)) ? q.tags : [];
+  const t = arr.find(x => String(x == null ? '' : x).trim());
+  return t ? String(t).trim() : '';
+}
+function topicQs(topic) {
+  if (!topic) return [];
+  const owner = new Map();
+  S.banks.forEach(b => (b.questions || []).forEach(x => owner.set(x, b)));
+  return allQ().filter(q => {
+    if ((q.tags || []).some(t => String(t).trim() === topic)) return true;
+    const b = owner.get(q);
+    return !(q.tags || []).length && b && b.cat === topic;
+  });
+}
+// 按题型 + 难度粗分三层：不靠 AI，离线也能把题归位
+function qTier(q) {
+  if (!q) return 1;
+  if (q.type === 'essay') return 3;
+  if ((Number(q.difficulty) || 1) >= 4) return 3;
+  if (q.type === 'multiple' || q.type === 'blank' || (Number(q.difficulty) || 1) === 3) return 2;
+  return 1;
+}
+// 单题分层进度：答对升一层（连对 2 次从 L1 到 L3），答错降层并清零连对
+function kmRecord(q, ok) {
+  if (!q) return null;
+  const prev = (q.km && typeof q.km === 'object') ? q.km : { lv: 1, streak: 0 };
+  const lv0 = Math.max(1, Math.min(3, Number(prev.lv) || 1));
+  q.km = {
+    lv: ok ? Math.min(3, lv0 + 1) : Math.max(1, lv0 - 1),
+    streak: ok ? (Number(prev.streak) || 0) + 1 : 0,
+    last: Date.now()
+  };
+  return q.km;
+}
+function topicMastery(topic) {
+  const qs = topicQs(topic);
+  const seen = qs.filter(q => q.st && q.st.seen);
+  const seenN = seen.reduce((a, q) => a + (q.st.seen || 0), 0);
+  const okN = seen.reduce((a, q) => a + (q.st.ok || 0), 0);
+  const rate = seenN ? Math.round(okN / seenN * 100) : 0;
+  const lvOf = q => (q.km && Number(q.km.lv)) || 1;
+  const steps = [1, 2, 3].map(lv => seen.filter(q => lvOf(q) >= lv).length);
+  const pct = qs.length ? Math.round((steps[0] + steps[1] + steps[2]) / (3 * qs.length) * 100) : 0;
+  return {
+    topic: topic, total: qs.length, seen: seen.length, rate: rate, pct: pct,
+    steps: steps, tier: pct < 34 ? 1 : pct < 67 ? 2 : 3,
+    wrongN: qs.filter(q => q.wrong).length
+  };
+}
+// 所有考点按「最该补」排序：错题多、掌握度低、正确率低的排前面
+function allTopics() {
+  const m = new Map();
+  allQ().forEach(q => (q.tags || []).forEach(t => {
+    const k = String(t == null ? '' : t).trim();
+    if (k) m.set(k, (m.get(k) || 0) + 1);
+  }));
+  return Array.from(m.keys()).map(t => {
+    const st = topicMastery(t);
+    return Object.assign(st, {
+      _score: st.wrongN * 3 + (100 - st.pct) / 20 + (st.seen ? (100 - st.rate) / 50 : 2)
+    });
+  }).sort((a, b) => b._score - a._score);
+}
+// 按目标层取题：同层优先，相邻层补位；错因吻合、没做过、在错题本里的优先
+function topicPick(topic, tier, opts) {
+  opts = opts || {};
+  const max = opts.max || 3;
+  const excl = new Set(opts.exclude || []);
+  const cause = opts.cause || '';
+  if (!topic) return [];
+  const out = [];
+  topicQs(topic).forEach(q => {
+    if (excl.has(q.id) || q.type === 'essay') return; // 简答没法自动判分，不进渐进队列
+    const qt = qTier(q);
+    let s = qt === tier ? 6 : (Math.abs(qt - tier) === 1 ? 2 : 0);
+    if (cause && q.cause === cause) s += 2.5;
+    if (!q.st.seen) s += 1.2;
+    if (q.wrong) s += 0.6;
+    out.push({ q: q, s: s });
+  });
+  out.sort((a, b) => b.s - a.s);
+  return out.filter(o => o.s > 0).slice(0, max).map(o => o.q);
+}
+// 开一层渐进练习：不洗乱 KM.step，交给 startList 复用现有练习引擎
+function kmStart(topic, tier, opts) {
+  opts = opts || {};
+  const exclude = (opts.exclude || []).slice();
+  if (opts.origin && opts.origin.id) exclude.push(opts.origin.id);
+  const qs = topicPick(topic, tier, { max: 3, exclude: exclude, cause: opts.cause || '' });
+  if (!qs.length) return false;
+  KM.active = true;
+  KM.topic = topic;
+  KM.tier = tier;
+  KM.cause = opts.cause || '';
+  KM.origin = opts.origin || null;
+  KM.served = (opts.served || []).concat(qs.map(q => q.id));
+  KM.step = (opts.step || 0) + 1;
+  KM.batch = qs.length;
+  startList(qs, '🧠 顺藤摸瓜 · ' + TIERS[tier] + '（' + qs.length + ' 道 · ' + topic + '）');
+  return true;
+}
+function kmStartFromQ(q, tier) {
+  const topic = topicOf(q);
+  if (!topic) return toast('这道题还没有考点标签，到题库管理补一个就能分层练了', 'long');
+  return kmStart(topic, tier || 1, { origin: q, cause: q.cause || '' });
+}
+// 一轮结束后的「继续下一层 / 再来一轮 / 回原题重做」卡片
+function kmNextCard() {
+  const box = $('#p-done');
+  if (!box || !KM.active) return;
+  const acc = P.ok >= Math.ceil(KM.batch / 2);
+  const nextTier = acc ? Math.min(3, KM.tier + 1) : KM.tier;
+  const backOrigin = acc && KM.tier >= 3 && KM.origin;
+  const title = backOrigin
+    ? '🎯 「' + KM.topic + '」三层都过了，回到原题再验一遍'
+    : (acc ? '✅ 这层稳了，继续 ' + TIERS[nextTier] : '🔁 再补一轮 ' + TIERS[KM.tier]);
+  const btnTxt = backOrigin ? '回原题重做' : (acc ? '⬆️ 继续下一层' : '🔁 再来一轮');
+  const wrap = document.createElement('div');
+  wrap.className = 'card';
+  wrap.style.cssText = 'margin-top:12px;text-align:left';
+  wrap.innerHTML = '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+    '<div><b>' + esc(title) + '</b>' +
+    '<div class="muted" style="font-size:12px;margin-top:4px">本轮 ' + P.ok + '/' + KM.batch +
+    ' 答对 · 已练 ' + KM.step + ' 层 · 考点：' + esc(KM.topic) + '</div></div>' +
+    '<div class="grow"></div>' +
+    '<button class="btn primary sm" id="btn-km-next">' + btnTxt + '</button>' +
+    '<button class="btn sm" id="btn-km-ai">🤖 题不够？补 3 道</button>' +
+    '<button class="btn sm ghost" id="btn-km-stop">结束</button></div>';
+  box.appendChild(wrap);
+  const bn = $('#btn-km-next');
+  if (bn) bn.onclick = () => {
+    if (backOrigin) {
+      const o = KM.origin;
+      KM.active = false;
+      startList([o], '🎯 回到原题重做');
+    } else kmStart(KM.topic, nextTier, {
+      origin: KM.origin, cause: KM.cause, served: KM.served, step: KM.step
+    });
+  };
+  const ba = $('#btn-km-ai');
+  if (ba) ba.onclick = () => kmSupplement(KM.topic, nextTier, KM.origin);
+  const bs = $('#btn-km-stop');
+  if (bs) bs.onclick = () => { KM.active = false; wrap.remove(); };
+}
+// AI 补题提示词：紧扣考点 + 本轮层级 + 已有题避重，双路线都能用
+function kmPrompt(topic, tier, originQ) {
+  const qs = topicQs(topic);
+  const types = TIER_TYPES[tier] || TIER_TYPES[2];
+  const sample = qs.slice(0, 5).map(q => '- ' + String(q.stem).slice(0, 70)).join('\n');
+  const rel = (S.sources || []).find(s => s.text &&
+    (s.text.indexOf(topic) >= 0 || (s.group && s.group === topic)));
+  const ctx = rel ? clipText(rel.text, 1600)
+    : (originQ && originQ.explanation ? '原题解析：' + String(originQ.explanation).slice(0, 600) : '');
+  return [
+    '你是一名经验丰富的大学教师。请围绕同一个知识点，出 3 道【层层递进】的新题，帮学生把这个点练透。',
+    '【知识点】' + topic,
+    '【本轮层级】' + (TIERS[tier] || TIERS[2]) + '（' + (TIER_HINT[tier] || TIER_HINT[2]) + '）',
+    '【题型范围】' + types.map(t => TYPES[t]).join('、') + '（不要出简答题，便于自动判分）',
+    '【要求】',
+    '1. 三道题角度不重复：先考概念识别，再考易混辨析，最后考简单应用。',
+    '2. 每道题的 tags 都必须填「' + topic + '」，难度控制在 ' +
+      (tier === 1 ? '1~2' : tier === 2 ? '2~3' : '3~4') + ' 级。',
+    '3. 答案和解析必须准确，解析写清「为什么选它、另一个选项错在哪」。',
+    sample ? '【已有题，不要重复】\n' + sample : '',
+    avoidBlock(qs.map(q => q.stem), []),
+    ctx ? '【参考资料】\n' + ctx : '',
+    '',
+    '【输出格式】只输出一个 JSON 对象，不要 markdown 代码块和解释文字，紧凑格式：',
+    '{"questions":[',
+    ...FMT_LINES,
+    ']}'
+  ].filter(Boolean).join('\n');
+}
+function kmAddQs(qs, topic, originQ, autoStart) {
+  const clean = (qs || []).filter(q => q && q.stem).map(q => {
+    const nq = normQ(q);
+    if (!nq.tags.some(t => String(t).trim() === topic)) nq.tags.unshift(topic);
+    nq.source = nq.source || '知识点补题';
+    return nq;
+  });
+  if (!clean.length) return toast('没解析出有效题目');
+  const exist = new Set(allQ().map(q => q.stem));
+  const fresh = clean.filter(q => !exist.has(q.stem));
+  if (!fresh.length) return toast('这几道题题库里已经有了，换个说法再让 AI 出');
+  let b = null;
+  if (originQ) {
+    const owner = new Map();
+    S.banks.forEach(x => (x.questions || []).forEach(q => owner.set(q, x)));
+    b = owner.get(originQ);
+  }
+  b = b || bank();
+  fresh.forEach(q => b.questions.push(q));
+  save();
+  const m = $('#modal-root'); if (m) m.innerHTML = '';
+  renderWrong(); renderStats();
+  toast('已加入 ' + fresh.length + ' 道「' + topic + '」的题，可以分层练了', 'long');
+  if (autoStart) kmStart(topic, topicMastery(topic).tier, { origin: originQ, step: 0 });
+  return fresh.length;
+}
+// 本地题不够时的双路线补题弹窗：有 Key 一键生成，没 Key 提示词 + 粘 JSON
+function kmSupplement(topic, tier, originQ) {
+  if (!topic) return toast('先选一个知识点');
+  tier = tier || topicMastery(topic).tier;
+  const prompt = kmPrompt(topic, tier, originQ);
+  const hasKey = !!(S.ai.endpoint && S.ai.key);
+  const body = '<p style="font-size:13px;line-height:1.8;color:var(--text-2)">' +
+    '本地「' + esc(topic) + '」目前只有 <b>' + topicQs(topic).length + '</b> 道题。' +
+    '补 3 道带同一考点标签的题后就能分三层练，补完直接入库，离线也能反复刷。</p>' +
+    (hasKey
+      ? '<div class="row" style="gap:8px;margin:10px 0">' +
+          '<button class="btn primary sm" id="km-ai-gen">✨ 一键补 3 道</button>' +
+          '<button class="btn sm" id="km-ai-copy">📋 复制提示词</button></div>'
+      : '<div class="muted" style="font-size:12.5px;margin:10px 0">还没配 AI 接口：复制提示词去任意 AI 网页版，把返回的 JSON 粘到下面即可。</div>' +
+        '<div class="row" style="gap:8px;margin:10px 0"><button class="btn sm" id="km-ai-copy">📋 复制提示词</button></div>') +
+    '<textarea id="km-ai-json" rows="6" placeholder="把 AI 返回的 JSON 粘到这里（支持 questions 数组格式）" style="font-size:12px"></textarea>' +
+    '<div class="row" style="margin-top:10px;justify-content:flex-end">' +
+      '<button class="btn primary sm" id="km-ai-add">✅ 解析并加入题库</button></div>';
+  modal('🤖 给「' + topic + '」补几道题', body, null, '关闭', '关闭');
+  const dup = $('#modal-root [data-ok]'); if (dup) dup.remove();
+  const bind = (id, fn) => { const el = $('#' + id); if (el) el.onclick = fn; };
+  bind('km-ai-copy', () => copyOrShow(prompt));
+  bind('km-ai-gen', async () => {
+    const btn = $('#km-ai-gen');
+    if (!btn) return;
+    btn.disabled = true; btn.textContent = '生成中…';
+    try {
+      const raw = await callAI(prompt);
+      kmAddQs(parseQuestions(raw, ''), topic, originQ, true);
+    } catch (e) {
+      toast('补题失败：' + e.message, 'long');
+      btn.disabled = false; btn.textContent = '✨ 一键补 3 道';
+    }
+  });
+  bind('km-ai-add', () => {
+    const raw = ($('#km-ai-json') && $('#km-ai-json').value || '').trim();
+    if (!raw) return toast('先把 AI 返回的 JSON 粘进来');
+    try { kmAddQs(parseQuestions(raw, ''), topic, originQ, false); }
+    catch (e) { toast('解析失败：' + e.message, 'long'); }
+  });
+}
+function topicMasteryHTML(compact) {
+  const topics = allTopics();
+  const cap = compact ? 5 : 8;
+  const show = topics.slice(0, cap);
+  if (!show.length) return '<div class="empty" style="padding:18px"><div class="big">🏷️</div>' +
+    '<div>还没有带考点标签的题</div><div style="font-size:12px;margin-top:6px">给题目加上标签，就能按知识点分层闯关</div></div>';
+  return show.map(t => {
+    const bars = [1, 2, 3].map((lv, i) =>
+      '<span class="kmstep' + (t.steps[i] > 0 ? ' done' : '') + '" title="' + TIERS[lv] + '">' +
+      TIERS[lv] + '</span>').join('');
+    return '<div class="kmrow">' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+        '<b style="font-size:13.5px">🏷️ ' + esc(t.topic) + '</b>' +
+        '<span class="chip">' + t.total + ' 题</span>' +
+        (t.wrongN ? '<span class="chip err">错 ' + t.wrongN + '</span>' : '') +
+        '<span class="chip b">掌握 ' + t.pct + '%</span>' +
+        '<div class="grow"></div>' +
+        '<button class="btn sm primary" data-km-go="' + esc(t.topic) + '">🧠 开始闯关</button>' +
+        (t.total < 3 ? '<button class="btn sm" data-km-ai="' + esc(t.topic) + '">🤖 补题</button>' : '') +
+      '</div>' +
+      '<div class="row" style="gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap">' +
+        bars +
+        '<div class="kmtr"><i style="width:' + t.pct + '%"></i></div>' +
+        '<span class="muted" style="font-size:12px">从 ' + (TIERS[t.tier] || TIERS[1]) + ' 起</span>' +
+      '</div></div>';
+  }).join('') + (topics.length > cap
+    ? '<div class="muted" style="font-size:12px;margin-top:8px">还有 ' + (topics.length - cap) + ' 个考点，练完上面的会自动排上来</div>' : '');
+}
+function renderTopicMastery() {
+  const n = allTopics().length;
+  const a = $('#w-km-n'); if (a) a.textContent = n;
+  const b = $('#w-km-list'); if (b) { b.innerHTML = topicMasteryHTML(false); bindKMBtns(b); }
+  const c = $('#s-km'); if (c) { c.innerHTML = topicMasteryHTML(true); bindKMBtns(c); }
+}
+function bindKMBtns(box) {
+  $$('[data-km-go],[data-km-ai],[data-km-start]', box || document).forEach(el => el.onclick = e => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    if (el.dataset.kmAi) return kmSupplement(el.dataset.kmAi, topicMastery(el.dataset.kmAi).tier, null);
+    if (el.dataset.kmStart) {
+      const q = (P.list || []).find(x => x.id === el.dataset.kmStart) ||
+                (EX_REVIEW.list || []).find(x => x.id === el.dataset.kmStart) ||
+                allQ().find(x => x.id === el.dataset.kmStart);
+      return q && kmStartFromQ(q, 1);
+    }
+    const t = el.dataset.kmGo;
+    if (!t) return;
+    kmStart(t, topicMastery(t).tier, {});
+  });
+}
+
 function exReviewRowHTML(q, r) {
   const ok = !!(r && r.ok === true);
   const ansArr = (Array.isArray(q.answer) ? q.answer : [q.answer]).map(v => String(v == null ? '' : v).toUpperCase());
@@ -6362,6 +6701,7 @@ function exReviewRowHTML(q, r) {
     '<div class="exbtns">' +
       '<button class="btn sm ghost" data-exmore="' + esc(q.id) + '">▸ 全部选项和解析</button>' +
       '<button class="btn sm" data-exsame="' + esc(q.id) + '">🔁 再练同考点</button>' +
+      (topicOf(q) ? '<button class="btn sm primary" data-km-start="' + esc(q.id) + '">🧠 渐进练透</button>' : '') +
     '</div>' +
     '<div class="exmore" id="exmore-' + esc(q.id) + '" style="display:none">' +
       (opts || '') +
@@ -6381,6 +6721,7 @@ function paintExReview() {
   box.innerHTML = rows ||
     '<div class="empty" style="padding:14px"><div class="big">🎉</div><div>这一页没有题</div></div>';
   bindCauseChips($('#ex-review-body'));
+  bindKMBtns($('#ex-review-body'));
 }
 /* 结算页的事件统一委托到 #p-done：分页 / 展开 / 再练同考点
    都靠 data 属性，不逐个绑 —— 切页重绘 innerHTML 后不用重新挂。 */
@@ -7175,6 +7516,7 @@ function bindWrongGroups(box) {
 
 function renderWrong() {
   renderWF();
+  renderTopicMastery();
   const due = wDueQs(), all = wWrongQs(), dueRev = wDueRevQs();
   const on = wfOn();
   const setTxt = (id, v) => { const el = $('#' + id); if (el) el.textContent = v; };
@@ -7658,6 +8000,7 @@ function renderStats() {
       '<div class="vv">' + (sq.length ? a + '%' : '未练') + '</div></div>';
   }).join('') || '<div class="empty">还没有题库</div>';
 
+  renderTopicMastery();
   renderWeak();
   renderSrcQuality();
   renderCoverage();
