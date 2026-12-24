@@ -1,8 +1,17 @@
 # 本地密钥文件（含 API Key，务必不要入库）
 apikey.local.js
 
-# WorkBuddy 本地工作区数据（记忆笔记、临时文件，不入库）
-.workbuddy/
+# WorkBuddy 本地工作区数据（临时文件、会话日志，不入库）
+# 例外：开发进度追踪与项目级 skill 属于项目资产，必须随仓库保存
+.workbuddy/*
+!.workbuddy/memory/
+!.workbuddy/skills/
+.workbuddy/memory/*
+!.workbuddy/memory/DEV_PROGRESS.md
+.workbuddy/tmp/
+!.workbuddy/skills/*
+!.workbuddy/skills/shuati-dev-loop/
+!.workbuddy/skills/exam-review-pipeline/
 
 # 导出的题库备份（体积大且含个人数据）
 刷题鸭备份_*.json

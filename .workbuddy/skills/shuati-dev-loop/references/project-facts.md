@@ -1,0 +1,55 @@
+# 刷题鸭 · 改代码前必读
+
+## 交付形态与红线
+
+- 主交付 = 单文件 `index.html`（CSS/JS 全内联，无构建，双击即用）。桌面版 = `chrome --app=<百分号编码 file URL>` + 快捷方式，用 `node tools/build-desktop.js` 同步。
+- **不出网**：数据全存 localStorage（主 key `shuati_duck_v1`），6 槽：`shuati_duck_v1` / `_bak` / `_snaps` / `_origin` / `_aikey` / `_wf`（错题筛选，故意不进主存档）。
+- **出题双路线并存**：有 Key「一键生成」，没 Key「提示词 + 粘贴 JSON」。删任一条都违背用户选择。
+- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1。**重部署 / 重出分享包前须征得 HP 同意**。
+
+## 改代码必守
+
+- `load()` 是白名单逐行搬运：给 `S` 加顶层字段**必须在 `load()` 补一行**，否则刷新即丢。`makeBank()` 必须传 `keepId`，否则 `activeBank` 漂回第一个库。
+- `normQ()` 是题目字段白名单：新增题目字段必须补这里。
+- `save()` 写 `S.savedAt`，启动那次除外（`booting`）；**空存档绝不覆盖好备份**（写 `_bak` 前 `countQs(prev)>0`）。
+- `maybeDailyBak()` 必须在 `save()` 序列化之前，否则 day 落不进这次写入 → 重复下载；触屏跳过。
+- `APP_VER` + `APP_VER_LOG` 每轮 +1 并更新说明（有单测盯着）。
+- 顶部提示条一律走 `refreshTopbars()` 定高；写死 padding 会盖内容。
+- z-index：TabBar 120 < .mask 130 < 提示条 300~302 < `#modal-root` 320 < toast 330 < splash 400。
+- 视图激活类是 **`.view.on`**（不是 `.active`）。空存档条 `#fresh-warn`，切位置条 `#origin-warn`。
+- emoji 小图标带 VS16（`🗑️` 不是 `🗑`），否则退化成竖线。
+
+## 数据模型
+
+```
+Question = { id, type, stem, options[], answer, explanation, tags[], difficulty, source,
+             needAnswer, star, bad, cat?, lastErr?, st:{seen,ok,no,last},
+             wrong:{level,nextAt,cnt,last}, rev:{level,nextAt}, cause:'A'|'B'|'C'|'',
+             km:{lv,streak,last} }
+Bank  = { id, name, cat, created, questions[] }   // cat 是题库属性，题目上不存在
+State = { banks[], activeBank, ai{}, log{}, theme, sources[], sync, examLog[]（≤30）,
+          shuffleOpts, practice, ... }
+```
+- `type` ∈ `single|multiple|judge|blank|essay`；`INTERVALS=[1,2,4,7,15,30]`。
+- `wrong` 与 `rev` 互斥，只由 `record()` 调度；答错撤销 rev。
+- 错题取数两套：`wrongQs/dueQs/revQs/dueRevQs`（全局，喂统计）vs `wWrongQs/wDueQs/…`（跟筛选，喂视图/重练/打印）。
+- 选项乱序（v18.17）：会话层 `P.disp` 存展示映射，`record()` 仍收 canonical 题；不要把展示字母写回题库。
+- 模考口径：客观题交卷即判分；简答进 `P.selfs` 不判分，`rateExamEssay()` 点了才 `record()`；正确率分母 = `total - selfs.length`。交卷一律走 `askSubmitExam()`；`finishExam` 判分必须写回 `P.results[i].ok`。
+
+## 验证方式
+
+- 主单测 `node tests/unit.js`（vm + DOM stub，取最长内联 script）。常见坑：`let/const` 不挂 globalThis 需桥接；`await setTimeout` 在沙箱永不 resolve；`boot({})` 空存档会塞 8 道示例题；toast 读 `document._elements`。
+- **单测测不到 HTML 结构**：多写一个 `</div>` 会把 section 提前闭合，单测全绿但页面像白板。改大块 HTML 必看实机截图，并检查 `tests/unit.js` 的「关键容器在正确的页里」一组。
+- 真浏览器 e2e 用 playwright-core + 本机 Chrome（`--app=<编码 file URL>`、独立 `--user-data-dir`、CDP `connectOverCDP`），脚本在 `.workbuddy/tmp/`。通用坑：先点 `#nav button[data-view=…]`；播种 `apiSetupSeen/autoBakTipSeen/touchTipSeen:true`；弹窗前清 `#modal-root`；`element not stable` 先采 rect 再 `{force:true}`；**别用 `taskkill /F` 关 Chrome**，用 CDP `browser.close()` 优雅关闭。
+- 工具路径：node 22.23.4；python `C:/Users/HP/.workbuddy/binaries/python/envs/default/Scripts/python.exe`；Chrome `C:/Program Files/Google/Chrome/Application/chrome.exe`；playwright-core 在 `C:/Users/HP/.workbuddy/binaries/node/workspace/node_modules`。
+- e2e 里随机乱序（`buildList`/`startExam` 的 `order:'random'`）会打乱题目顺序，**别写死 `P.list[0]` 是哪道题**；选项字母也要用 `dispOf()` 换算，别硬编码「点 B 就是正确答案」。
+- 分享包 `node tools/build-share.js`（白名单 9 文件，SOP 版本号自动刷）；zip 用 python zipfile 保证 UTF-8 文件名标志且带顶层文件夹；**绝不打整个根**（根里有 apikey、找回的题库）。
+
+## 高频踩坑
+
+- `parseFloat` 比版本会炸（18.10 → 18.1 < 18.9），比版本一律按 `.` 分段转数字。
+- `class="exbars"` 会被 `/class="exbar/` 命中，数柱子用 `/class="exbar[ "]/`。
+- 改中文 `.txt` 别用 Python text-mode 重写（会把 CRLF 折成 LF），用 `rb/wb` + 显式 `\r\n`。
+- `.bat` 必须 ASCII + CRLF + 无 BOM；`.ps1` 必须 UTF-8 带 BOM。
+- 解析结构化（v18.18）：`explainHTML` 分号切分**别加长度阈值**；`explainKeys` 过滤 `→` 推导式；`explainHooks` 先 `mdPlain` 剥 `**` 再匹配。
+- 线上直连 curl 根路径 403（sharecode 门禁），要带 `?sharecode=…`；取 `sw.js` 等子资源先 `-c/-b` 存 cookie。
