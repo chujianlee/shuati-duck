@@ -45,6 +45,13 @@ State = { banks[], activeBank, ai{}, log{}, theme, sources[], sync, examLog[]（
 - e2e 里随机乱序（`buildList`/`startExam` 的 `order:'random'`）会打乱题目顺序，**别写死 `P.list[0]` 是哪道题**；选项字母也要用 `dispOf()` 换算，别硬编码「点 B 就是正确答案」。
 - 分享包 `node tools/build-share.js`（白名单 9 文件，SOP 版本号自动刷）；zip 用 python zipfile 保证 UTF-8 文件名标志且带顶层文件夹；**绝不打整个根**（根里有 apikey、找回的题库）。
 
+## Git 与工程化
+
+- 本地仓库**已存在**（`main`，纯本地无 remote），**不要重复 `git init`**。
+- `.gitignore` 原本整块忽略 `.workbuddy/`，已于 v-工程化加例外：放行 `.workbuddy/memory/DEV_PROGRESS.md` 与 `.workbuddy/skills/`（含项目级 skill），继续忽略 `.workbuddy/tmp/` 与当日日志/MEMORY.md。新增需入库的项目级资产时记得同样加例外。
+- 提交只 `git add <具体文件>`，**不要 `git add -A`**（根目录有大量用户自有题库/讲义/备份文件）。
+- `git add` 遇到部分路径被忽略会返回 1，但**未被忽略的路径仍会进暂存区**；遇到忽略报错先改 `.gitignore` 或显式排除，别以为什么都没暂存。
+
 ## 高频踩坑
 
 - `parseFloat` 比版本会炸（18.10 → 18.1 < 18.9），比版本一律按 `.` 分段转数字。

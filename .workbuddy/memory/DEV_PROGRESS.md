@@ -25,7 +25,7 @@
 | 12-23 | 体验 | 题库管理冗杂、首屏看不到题 | 三卡合两卡、低频收进「⋯ 更多」抽屉、掌握卡默认 3 个 | 单测 1320 + `v1816-e2e` 13/13 | `a057207` |
 | 12-23 | 体验 | 记住「这题选 B」的选项肌肉记忆 | 会话层 `P.disp` 展示映射打乱选项，canonical 不动 | 单测 1363 + `v1817-e2e` 21/21 | `fb37c74` |
 | 12-24 | 体验 | 解析平铺一大段、没重点不便记忆 | 要点拆分 + `**加粗**` + 本地「记这几个词 / 联想一下」记忆卡 | 单测 1379 + `v1818-e2e` 8/8 | `c0b443f` |
-| 12-24 | 工程化 | 建立单问题闭环流程、进度记忆与 skill | `DEV_PROGRESS.md` + `shuati-dev-loop` skill + `tests/dev-loop.js` | `tests/dev-loop.js` | 待提交 |
+| 12-24 | 工程化 | 建立单问题闭环流程、进度记忆与 skill | `DEV_PROGRESS.md` + `shuati-dev-loop` skill + `tests/dev-loop.js` + `.gitignore` 例外 | `dev-loop.js` 19 项 / `unit.js` 1379 项 | `d78dbf2` |
 
 ## 下一阶段待办（按优先级）
 
