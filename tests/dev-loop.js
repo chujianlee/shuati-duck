@@ -25,9 +25,16 @@ const eq = (name, a, b) => ok(name, a === b, '实际 ' + JSON.stringify(a) + '�
 
 console.log('\n── 单问题闭环流程门禁 ──');
 {
-  const out = execFileSync(PY, ['.workbuddy/skills/shuati-dev-loop/scripts/check_stage.py'],
-    { cwd: ROOT, encoding: 'utf8' });
-  ok('check_stage.py 无失败项', out.indexOf('❌') < 0 && /0 失败/.test(out));
+  let out = '', gateOk = true;
+  try {
+    out = execFileSync(PY, ['.workbuddy/skills/shuati-dev-loop/scripts/check_stage.py'],
+      { cwd: ROOT, encoding: 'utf8' });
+  } catch (e) {
+    out = String((e && e.stdout) || '');
+    gateOk = false;
+  }
+  ok('check_stage.py 无失败项', gateOk && out.indexOf('❌') < 0 && /0 失败/.test(out),
+    (out.match(/❌[^\n]*/g) || []).join(' / '));
   ok('check_stage.py 检查项 > 10', (out.match(/✅/g) || []).length > 10,
     '通过 ' + (out.match(/✅/g) || []).length + ' 项');
 }

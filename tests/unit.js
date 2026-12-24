@@ -4172,7 +4172,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.18', /const APP_VER = '18\.18'/.test(html2));
+    ok('版本号升到 18.19', /const APP_VER = '18\.19'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4359,6 +4359,26 @@ group('自动备份到文件（数据不丢）');
     ok('有「记这几个词」记忆卡', /🔑 记这几个词/.test(R('html')) && /class="ex-key"/.test(R('html')));
     ok('有「联想一下」记忆卡', /💡 联想一下/.test(R('html')) && /class="ex-hook"/.test(R('html')));
     ok('解析平铺文字不再是一整段', /class="ex-li"/.test(R('html')) && R('html').indexOf('；') < 0);
+  }
+
+  /* ==================== v18.19 恢复备份后偏好不丢 ==================== */
+  group('v18.19 恢复备份·选项乱序开关不丢');
+  {
+    const R = boot({});
+    const old = { banks: [
+      { id: 'bk1', name: '老备份', cat: '', created: 1, questions: [
+        { id: 'q1', type: 'single', stem: '老题', options: ['甲', '乙', '丙', '丁'], answer: 'A', explanation: '解析' }
+      ]}
+    ], activeBank: 'bk1', theme: 'light' };   // 故意不带 shuffleOpts：模拟旧版导出
+    R(`var d = ${JSON.stringify(old)}; var v = applyBackupObject(d);`);
+    eq('老备份恢复成功', R('v.ok'), true);
+    eq('恢复后 shuffleOpts 仍是默认 true', R('S.shuffleOpts'), true);
+    eq('恢复后题库带回来', R('S.banks.length'), 1);
+    eq('恢复后选项乱序仍生效', R('makeDispList(S.banks[0].questions)[0] !== null'), true);
+    R('S.shuffleOpts = false; save();');
+    const off = Object.assign({}, old, { shuffleOpts: false });
+    R(`var d2 = ${JSON.stringify(off)}; applyBackupObject(d2);`);
+    eq('备份里明确关掉则尊重备份', R('S.shuffleOpts'), false);
   }
 
   report();
