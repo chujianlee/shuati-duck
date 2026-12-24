@@ -5,13 +5,13 @@
 - 主交付 = 单文件 `index.html`（CSS/JS 全内联，无构建，双击即用）。桌面版 = `chrome --app=<百分号编码 file URL>` + 快捷方式，用 `node tools/build-desktop.js` 同步。
 - **不出网**：数据全存 localStorage（主 key `shuati_duck_v1`），6 槽：`shuati_duck_v1` / `_bak` / `_snaps` / `_origin` / `_aikey` / `_wf`（错题筛选，故意不进主存档）。
 - **出题双路线并存**：有 Key「一键生成」，没 Key「提示词 + 粘贴 JSON」。删任一条都违背用户选择。
-- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1。**重部署 / 重出分享包前须征得 HP 同意**。
+- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v6`，线上 v18.20；分享包 `分享包/刷题鸭_分享版_v18.20/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
 
 ## 改代码必守
 
 - `load()` 是白名单逐行搬运：给 `S` 加顶层字段**必须在 `load()` 补一行**，否则刷新即丢。`makeBank()` 必须传 `keepId`，否则 `activeBank` 漂回第一个库。
 - **`applyBackupObject()` 重置 `S` 时也要补新字段默认值**（v18.19 踩坑）：它把 S 重置成精简对象后再 `load()`，而 `load()` 只在备份里带该字段时才覆盖；少了默认值，恢复老备份后 `shuffleOpts` 变 undefined → 选项乱序静默失效。
-- 手机端数据通路（HP 2026-12-24 选定 PWA，先自己考前用）：电脑「⬇ 导出备份 JSON」→ 微信发给自己 → 手机「⬆ 导入题库」或「📋 粘贴备份内容」自动识别为恢复备份；**恢复是覆盖式**，会替换手机上已有存档（恢复前自动留 `_bak` 快照）。
+- 手机端数据通路（HP 2026-12-24 选定 PWA，先自己考前用）：电脑「⬇ 导出备份 JSON」→ 微信发给自己 → 手机「⬆ 导入题库」或「📋 粘贴备份内容」自动识别为恢复备份；**恢复是覆盖式**，会替换手机上已有存档（恢复前自动留 `_bak` 快照，且 v18.20 起所有覆盖恢复入口都先过 `confirmBackupOverwrite()` 二次确认）。
 - `normQ()` 是题目字段白名单：新增题目字段必须补这里。
 - `save()` 写 `S.savedAt`，启动那次除外（`booting`）；**空存档绝不覆盖好备份**（写 `_bak` 前 `countQs(prev)>0`）。
 - `maybeDailyBak()` 必须在 `save()` 序列化之前，否则 day 落不进这次写入 → 重复下载；触屏跳过。
