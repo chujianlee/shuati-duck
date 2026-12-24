@@ -192,6 +192,21 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
 .expl{margin-top:12px;padding:14px 16px;background:var(--surface-2);border-left:3px solid var(--brand-2);
   border-radius:0 var(--r-sm) var(--r-sm) 0;font-size:13.5px;line-height:1.7}
 .expl b{color:var(--brand)}
+/* 解析结构化（v18.18） */
+.ex-li{position:relative;padding-left:16px;margin:3px 0}
+.ex-dot{position:absolute;left:0;top:.58em;width:6px;height:6px;border-radius:2px;background:var(--brand-2);opacity:.85}
+.expl code{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:0 4px;font-size:.92em;color:var(--brand)}
+.ex-extra{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.ex-extra .excard{background:var(--surface);border:1px dashed var(--border);border-radius:var(--r-sm);padding:10px 13px}
+.ex-extra .excard .t{font-size:12px;font-weight:700;color:var(--text-2);margin-bottom:6px}
+.ex-keys{display:flex;flex-wrap:wrap;gap:6px}
+.ex-key{display:inline-flex;align-items:center;padding:3px 10px;border-radius:99px;background:var(--brand-soft, var(--ok-soft));
+  color:var(--brand);font-size:12.5px;font-weight:600;border:1px solid rgba(0,0,0,.04)}
+.ex-hook{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-2);flex-wrap:wrap}
+.ex-hook .a{font-weight:700;color:var(--brand)}
+.ex-hook .b{color:var(--text-1)}
+.ex-hook .grp{display:inline-flex;gap:6px;flex-wrap:wrap}
+.ex-hook .grp i{font-style:normal;padding:2px 8px;border-radius:6px;background:var(--surface-2);color:var(--text-1);font-size:12px}
 /* ---------- stats ---------- */
 .stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px;box-shadow:var(--sh)}
 .stat .lb{font-size:12px;color:var(--text-3)}
@@ -1226,6 +1241,87 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nl2br = s => esc(s).replace(/\n/g, '<br>');
+
+/* ---------- 解析轻量渲染（v18.18：结构化 + 关键词高亮 + 记忆联想）----------
+   问题：解析 explanation 以前是 nl2br 平铺整段，没有重点、不便记忆（HP 反馈）。
+   方案：纯本地规则，不调 AI——离线秒开零成本，跟「顺藤摸瓜」同一理念（发动机本地）。
+   支持三件事：
+     ① `**加粗**` 关键词高亮（AI 出题 prompt 已要求用 ** ** 标关键词）；
+     ② `① ② ③` / `- ` 列表 / `；` `：` 并列 → 自动拆成要点条目，不再是一坨字；
+     ③ 本地提炼「🔑 关键词」与「💡 记忆钩子」（对比组 / 顺口溜式短句）。 */
+const mdBold = s => esc(s).replace(/\*\*([^*\n]+?)\*\*/g, '<b>$1</b>');
+const mdCode = s => s.replace(/`([^`\n]+?)`/g, '<code>$1</code>');
+function mdInline(s) {
+  return mdCode(mdBold(s));
+}
+// 纯文本场景（打印 / 拼 AI prompt）剥掉 markdown 标记，避免 ** 原样露出
+const mdPlain = s => String(s == null ? '' : s).replace(/\*\*([^*\n]+?)\*\*/g, '$1').replace(/`([^`\n]+?)`/g, '$1');
+// 解析正文 → 结构化 HTML：先按换行分段，再在每段内识别 ①②③/- /；/： 等并列标记
+function explainHTML(text) {
+  const raw = String(text == null ? '' : text).trim();
+  if (!raw) return '';
+  // 一整段拆成若干「要点」：优先换行，其次中文序号，其次分号/顿号并列
+  const segs = raw.split(/\n+/).map(s => s.trim()).filter(Boolean);
+  let items = [];
+  if (segs.length > 1) {
+    for (const sg of segs) {
+      const sub = sg.split(/(?=[①②③④⑤⑥⑦⑧⑨⑩])/).map(s => s.trim()).filter(Boolean);
+      items = items.concat(sub.length > 1 ? sub : [sg]);
+    }
+  } else {
+    const s = raw;
+    const numbered = s.split(/(?=[①②③④⑤⑥⑦⑧⑨⑩])/).map(x => x.trim()).filter(Boolean);
+    if (numbered.length > 1) items = numbered;
+    else items = [s];
+  }
+  // 单要点内部再切「；」引导的并列（如「404 未找到；503 过载」），变多行便于扫读
+  const out = [];
+  for (const it of items) {
+    if (/[；;]/.test(it)) {
+      out.push(...it.split(/[；;]\s*/).map(x => x.trim()).filter(Boolean));
+    } else out.push(it);
+  }
+  const lead = '<span class="ex-dot"></span>';
+  return out.map(x => '<div class="ex-li">' + lead + mdInline(x) + '</div>').join('');
+}
+
+/* 本地关键词提炼：从解析里抓「被加粗的」「答案同款」「冒号后短词」「逗号顿号并列术语」。
+   没抓到就退化为「无」，不硬造。 */
+function explainKeys(text) {
+  const raw = String(text == null ? '' : text);
+  const keys = [];
+  const seen = new Set();
+  const push = w => { if (w && !seen.has(w)) { seen.add(w); keys.push(w); } };
+  // 1) **加粗** 的
+  for (const m of raw.matchAll(/\*\*([^*\n]+?)\*\*/g)) push(m[1].trim());
+  // 2) 冒号后紧跟的短术语（≤8 字，不含标点/箭头）
+  for (const m of raw.matchAll(/[：:]\s*([^，。；;、,\s（）()]{1,12})/g)) {
+    const t = m[1].trim();
+    if (!/[→]/.test(t)) push(t);
+  }
+  // 3) 顿号/逗号并列的短词（术语组）；过滤掉带箭头/括号的「推导式」噪音
+  const grp = raw.match(/[^\s，。；;：:]{2,8}(?:[、,，][^\s，。；;：:]{2,8}){1,4}/g);
+  if (grp) for (const g of grp) {
+    if (g.length <= 40 && g.indexOf('，') < 0 && g.indexOf('。') < 0 && !/[→（）()]/.test(g)) push(g.trim());
+  }
+  return keys.slice(0, 6);
+}
+/* 记忆钩子：把并列术语做成「对比组」、把冒号定义做成「定义对」，帮快速联想 */
+function explainHooks(text) {
+  const raw = mdPlain(String(text == null ? '' : text));
+  const hooks = [];
+  const defs = raw.matchAll(/([^，。；;：:\s]{2,16})[：:]([^，。；;]{2,28})/g);
+  let n = 0;
+  for (const m of defs) { if (n++ >= 3) break; hooks.push({ a: m[1].trim(), b: m[2].trim() }); }
+  // 并列对比组：A、B、C 或 A/B/C（≥2 项）
+  const grp = raw.match(/[^，。；;：:\s]{2,10}(?:[、,，/][^，。；;：:\s]{2,10}){1,4}/g);
+  if (grp && grp.length) {
+    const g = grp[0];
+    const parts = g.split(/[、,，/]/).map(x => x.trim()).filter(Boolean);
+    if (parts.length >= 2) hooks.push({ group: parts.slice(0, 5) });
+  }
+  return hooks.slice(0, 3);
+}
 // 全程使用本地日历，不经过 UTC 转换：
 // 原实现 today() 取 UTC 日期、dayAdd 用本地解析却按 UTC 输出，一进一出差一个时区偏移，
 // 导致「答错 1 天后复习」实际排到今天，错题做完立刻又到期，遗忘曲线失效。
@@ -1324,9 +1420,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.17';
-const APP_VER_DATE = '12-23';
+const APP_VER = '18.18';
+const APP_VER_DATE = '12-24';
 const APP_VER_LOG = [
+  { v: '18.18', d: '12-24', t: '解析板块结构化：把平铺一大段文字拆成要点条目、关键词自动高亮加粗，并补「🔑 记这几个词」「💡 联想一下」两块本地记忆卡（离线不花钱）；AI 出题提示词也要求用 **加粗** 标关键词、① ② ③ 分要点' },
   { v: '18.17', d: '12-23', t: '防「选项肌肉记忆」：练习与模考默认打乱单选/多选的选项顺序，每轮重新洗牌；题库原顺序不动、错题与复习记账仍落在原题上；答案、快捷键、反馈、模考错题回顾和断点续刷都跟着当前展示字母走；练习设置里可随时关掉' },
   { v: '18.16', d: '12-23', t: '桌面简洁化：题库管理两张重叠的卡合成一张，高频「新建/手动加题/导入」留顶栏、低频改名/合并/排序/粘贴/导出收进「⋯ 更多」抽屉，分类总览默认收起；行尾图标淡出按需显示；知识点掌握卡默认只铺最薄弱 3 个考点' },
   { v: '18.15', d: '12-23', t: '新增「🧠 顺藤摸瓜」知识点渐进掌握：答错后按 L1 认得出 → L2 分得清 → L3 用得上分层推题，结合错因 A/B/C 调整，连对升层、答错降层换题、回原题重做；错题本与统计页显示知识点掌握卡；本地同点题不够时可双路线 AI 补题入库' },
@@ -3300,6 +3397,8 @@ function buildPrompt(src, opts) {
     '2. 难度：' + (opts.diff ? opts.diff + ' 级（1入门 2简单 3中等 4较难 5变态）' : '不限，覆盖不同层次') + '。',
     '3. 题目必须严格基于资料内容，不要编造资料中没有的信息。',
     '4. 每道题都要给出准确的答案和通俗易懂的解析。',
+    '   解析用一两句话讲清「为什么对/为什么错」，并用 **两个星号** 把关键词加粗（如「**2NF** 消除部分函数依赖」）；',
+    '   有多个要点时用 ①②③ 或分号分开，方便扫读记忆。',
     '5. 题干表述清晰，选项要有合理的干扰性（客观题）。',
     (opts.extra ? '6. 补充要求：' + opts.extra : ''),
     avoidBlock(opts.avoid, opts.bad),
@@ -3333,6 +3432,8 @@ function buildCatsPrompt(srcs, opts) {
     '2. 难度：' + (opts.diff ? opts.diff + ' 级（1入门 2简单 3中等 4较难 5变态）' : '不限，覆盖不同层次') + '。',
     '3. 题目必须严格基于对应分类的资料内容，不要编造资料中没有的信息。',
     '4. 每道题都要给出准确的答案和通俗易懂的解析。',
+    '   解析用一两句话讲清「为什么对/为什么错」，并用 **两个星号** 把关键词加粗（如「**2NF** 消除部分函数依赖」）；',
+    '   有多个要点时用 ①②③ 或分号分开，方便扫读记忆。',
     '5. 题干表述清晰，选项要有合理的干扰性（客观题）。',
     (opts.extra ? '6. 补充要求：' + opts.extra : ''),
     avoidBlock(opts.avoid, opts.bad),
@@ -4754,7 +4855,7 @@ function buildDocumentXml(b, mode) {
     }
     if (showAns) {
       P('【答案】' + fmtAnswer(q).replace(/\n/g, ' '), { ind: 420, color: 'C0392B', bold: true });
-      if (q.explanation) P('【解析】' + String(q.explanation).replace(/\n/g, ' '), { ind: 420 });
+      if (q.explanation) P('【解析】' + mdPlain(String(q.explanation)).replace(/\n/g, ' '), { ind: 420 });
     }
   };
   P(b.name + (mode === 'quiz' ? '（默写版）' : ''), { bold: true, size: 18 });
@@ -5830,12 +5931,26 @@ function bindCauseChips(box) {
 // head 可自定义首行文案（「直接看答案」时不该写「答错了」）
 function objFeedbackHTML(q, res, head, disp) {
   const rightTxt = fmtAnswer(dispView(q, disp));
+  const exp = explainHTML(q.explanation);
+  const keys = explainKeys(q.explanation);
+  const hooks = explainHooks(q.explanation);
+  const extra = (keys.length || hooks.length)
+    ? '<div class="ex-extra">' +
+      (keys.length ? '<div class="excard"><div class="t">🔑 记这几个词</div><div class="ex-keys">' +
+        keys.map(k => '<span class="ex-key">' + esc(k) + '</span>').join('') + '</div></div>' : '') +
+      (hooks.length ? '<div class="excard"><div class="t">💡 联想一下</div>' +
+        hooks.map(h => h.group
+          ? '<div class="ex-hook"><span class="grp">' + h.group.map(g => '<i>' + esc(g) + '</i>').join('') + '</span></div>'
+          : '<div class="ex-hook"><span class="a">' + esc(h.a) + '</span><span class="b">→ ' + esc(h.b) + '</span></div>'
+        ).join('') + '</div></div>' : '') +
+      '</div>' : '';
   return '<div class="feedback ' + (res.ok ? 'ok' : 'err') + '">' +
       (head || (res.ok ? '✅ 答对了！' : '❌ 答错了')) +
       '　正确答案：<span class="ans">' + nl2br(rightTxt) + '</span>' +
       (res.detail ? '<div style="margin-top:4px;font-size:12.5px">' + esc(res.detail) + '</div>' : '') +
     '</div>' +
-    (q.explanation ? '<div class="expl"><b>解析：</b>' + nl2br(q.explanation) + '</div>' : '') +
+    (q.explanation ? '<div class="expl"><b>解析：</b>' + exp + '</div>' : '') +
+    extra +
     // 答错的地方顺便问一句「为什么错」—— 那会儿人最清楚，过了就只剩一个红叉
     (res.ok ? '' : causeChipsHTML(q)) +
     // 答错就给一条「顺藤摸瓜」的出口：按三层把这个考点练透
@@ -5895,7 +6010,7 @@ function showEssayReview(q, headTxt) {
   const hasAns = !!(r && r.peek ? false : String(P.picked || '').trim());
   let html =
     '<div class="expl"><b>参考答案：</b>' + nl2br(q.answer || '（暂无，可在题库管理里补充）') + '</div>' +
-    (q.explanation ? '<div class="expl"><b>评分要点：</b>' + nl2br(q.explanation) + '</div>' : '') +
+    (q.explanation ? '<div class="expl"><b>评分要点：</b>' + explainHTML(q.explanation) + '</div>' : '') +
     (ai ? essayAIHTML(ai) : '') +
     (done
       // 回看已自评过的题：显示结论，不再给记账按钮，避免重复计数
@@ -6635,7 +6750,7 @@ function kmPrompt(topic, tier, originQ) {
   const rel = (S.sources || []).find(s => s.text &&
     (s.text.indexOf(topic) >= 0 || (s.group && s.group === topic)));
   const ctx = rel ? clipText(rel.text, 1600)
-    : (originQ && originQ.explanation ? '原题解析：' + String(originQ.explanation).slice(0, 600) : '');
+    : (originQ && originQ.explanation ? '原题解析：' + mdPlain(String(originQ.explanation)).slice(0, 600) : '');
   return [
     '你是一名经验丰富的大学教师。请围绕同一个知识点，出 3 道【层层递进】的新题，帮学生把这个点练透。',
     '【知识点】' + topic,
@@ -6806,7 +6921,7 @@ function exReviewRowHTML(q, r, disp) {
     '<div class="exmore" id="exmore-' + esc(q.id) + '" style="display:none">' +
       (opts || '') +
       (q.explanation
-        ? '<div class="expl"><b>解析：</b>' + nl2br(q.explanation) + '</div>'
+        ? '<div class="expl"><b>解析：</b>' + explainHTML(q.explanation) + '</div>'
         : '<div class="muted" style="font-size:12px;margin-top:6px">这道题还没有解析 —— 题库管理里能补一条。</div>') +
       (tags.length ? '<div class="tags">' +
         tags.map(t => '<span class="chip">🏷️ ' + esc(t) + '</span>').join('') + '</div>' : '') +
@@ -7136,7 +7251,7 @@ function examSelfHTML(s, k) {
     '<div class="st"><b>' + (k + 1) + '.</b> ' + nl2br(q.stem) + '</div>' +
     '<div class="mine">' + (mine ? nl2br(mine) : '（这题空着没写）') + '</div>' +
     '<div class="expl"><b>参考答案：</b>' + nl2br(q.answer || '（题库里还没填答案，按评分要点自己估）') + '</div>' +
-    (q.explanation ? '<div class="expl"><b>评分要点：</b>' + nl2br(q.explanation) + '</div>' : '') +
+    (q.explanation ? '<div class="expl"><b>评分要点：</b>' + explainHTML(q.explanation) + '</div>' : '') +
     '<div data-exai>' + (s.ai ? essayAIHTML(s.ai) : '') + '</div>' +
     (s.aiErr ? '<div class="muted" style="margin-top:8px;font-size:12px">⚠️ 这道没判成：' +
       esc(s.aiErr) + '　（自己评也一样）</div>' : '') +
@@ -7694,7 +7809,7 @@ function printAnsBlock(q) {
   const ans = printAnswerText(q);
   const ex = String(q.explanation || '').trim();
   return '<div class="ps-ans"><b>答案：</b>' + esc(ans)
-    + (ex ? '<br><b>解析：</b>' + esc(ex) : '') + '</div>';
+    + (ex ? '<br><b>解析：</b>' + esc(mdPlain(ex)) : '') + '</div>';
 }
 /* ansPos: 'inline' 每题下方 / 'end' 集中文末 / 'none' 不印 */
 function buildPrintSheetHTML(qs, ansPos, meta) {
@@ -7734,7 +7849,7 @@ function buildPrintSheetHTML(qs, ansPos, meta) {
     ? '<div class="ps-key"><h2>答案与解析</h2>' + qs.map((q, i) => {
         const ex = String(q.explanation || '').trim();
         return '<div class="ps-k"><b>' + (i + 1) + '.</b> ' + esc(printAnswerText(q))
-          + (ex ? '　' + esc(ex) : '') + '</div>';
+          + (ex ? '　' + esc(mdPlain(ex)) : '') + '</div>';
       }).join('') + '</div>'
     : '';
   return head + body + key

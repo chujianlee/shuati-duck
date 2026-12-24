@@ -4172,7 +4172,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.17', /const APP_VER = '18\.17'/.test(html2));
+    ok('版本号升到 18.18', /const APP_VER = '18\.18'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4320,6 +4320,45 @@ group('自动备份到文件（数据不丢）');
     R('S.shuffleOpts = true; save();');
     eq('页面 section 开合仍然成对',
       (html5.match(/<section class="view/g) || []).length, (html5.match(/<\/section>/g) || []).length);
+  }
+
+  /* ==================== v18.18 解析结构化 + 记忆卡 ==================== */
+  group('v18.18 解析结构化·渲染与提炼');
+  {
+    const R = boot({});
+    eq('mdBold 加粗关键词', R('mdBold("**2NF** 消除部分依赖")'), '<b>2NF</b> 消除部分依赖');
+    eq('mdInline 加粗 + 代码', R('mdInline("看 `index` 和 **主键**")'), '看 <code>index</code> 和 <b>主键</b>');
+    eq('mdPlain 剥掉标记', R('mdPlain("**2NF** 和 `主键`")'), '2NF 和 主键');
+    const h1 = R('explainHTML("404 未找到；503 过载")');
+    ok('explainHTML 拆分号并列', /class="ex-li"/.test(h1) && /404 未找到/.test(h1));
+    const h2 = R('explainHTML("① 定义；② 资源共享；③ TLB")');
+    ok('explainHTML 拆 ① ② ③ 序号', (h2.match(/class="ex-li"/g) || []).length >= 2);
+    ok('explainHTML 高亮加粗词', /<b>2NF<\/b>/.test(R('explainHTML("**2NF** 消除部分函数依赖")')));
+    eq('explainHTML 空串返回空', R('explainHTML("")'), '');
+    eq('explainKeys 抓加粗词', R('explainKeys("**2NF** 和 **3NF** 的区别")'), ['2NF', '3NF']);
+    ok('explainKeys 抓冒号后术语', R('explainKeys("数据库：存储数据的仓库")').indexOf('存储数据的仓库') >= 0);
+    ok('explainHooks 抓定义对', R('explainHooks("2NF：消除部分依赖").length') >= 1);
+    ok('explainHooks 抓并列组', R('explainHooks("并发、共享、虚拟、异步").some(function(x){return x.group && x.group.length >= 2;})'));
+  }
+
+  group('v18.18 解析结构化·反馈渲染集成');
+  {
+    const R = boot({});
+    R(`
+      var q = { id:'ex1', type:'single', stem:'2NF 消除什么？', options:['部分依赖','传递依赖','多值依赖','函数依赖'],
+                answer:'A', explanation:'**2NF** 消除部分依赖；3NF 消除传递依赖。记忆：2NF→部分、3NF→传递。',
+                tags:['数据库'], difficulty:3, source:'', needAnswer:false, star:false,
+                st:{seen:0,ok:0,no:0,last:0}, wrong:null, rev:null };
+      S.banks = [makeBank('库', [q], '', 'bk1')]; S.activeBank = 'bk1';
+      q = S.banks[0].questions[0];
+      P = newP([q]); P.disp = [null];
+      var html = objFeedbackHTML(q, { ok: true });
+    `);
+    ok('反馈解析是结构化条目', /class="ex-li"/.test(R('html')));
+    ok('反馈解析关键词加粗', /<b>2NF<\/b>/.test(R('html')));
+    ok('有「记这几个词」记忆卡', /🔑 记这几个词/.test(R('html')) && /class="ex-key"/.test(R('html')));
+    ok('有「联想一下」记忆卡', /💡 联想一下/.test(R('html')) && /class="ex-hook"/.test(R('html')));
+    ok('解析平铺文字不再是一整段', /class="ex-li"/.test(R('html')) && R('html').indexOf('；') < 0);
   }
 
   report();
