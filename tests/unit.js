@@ -1506,6 +1506,10 @@ group('AI 接口与密钥');
     $2('#restore-text').value = JSON.stringify(good);
     $2('#btn-paste-restore').onclick();
     $2('[data-ok]', $2('#modal-root')).onclick();
+    // v18.20：覆盖式恢复先弹二次确认，用户点「覆盖恢复」才真正落盘
+    ok('粘贴恢复先弹覆盖确认框', /要覆盖恢复吗/.test($2('#modal-root').innerHTML));
+    $2('[data-ok]', $2('#modal-root')).onclick();
+    await Promise.resolve(); await Promise.resolve();
     eq('粘贴恢复后题库数', R2('S').banks.length, 2);
     eq('粘贴恢复后题数', R2('countQs')(R2('S')), 2);
     eq('恢复到第一个库', R2('S').banks[0].name, '英语四级');
@@ -4172,7 +4176,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.19', /const APP_VER = '18\.19'/.test(html2));
+    ok('版本号升到 18.20', /const APP_VER = '18\.20'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4379,6 +4383,64 @@ group('自动备份到文件（数据不丢）');
     const off = Object.assign({}, old, { shuffleOpts: false });
     R(`var d2 = ${JSON.stringify(off)}; applyBackupObject(d2);`);
     eq('备份里明确关掉则尊重备份', R('S.shuffleOpts'), false);
+  }
+
+  /* ==================== v18.20 覆盖式恢复二次确认 ==================== */
+  group('v18.20 覆盖式恢复·先问一句再覆盖');
+  {
+    const local = { banks: [
+      { id: 'bk-local', name: '本机题库', cat: '', created: 1, questions: [
+        { id: 'q1', type: 'single', stem: '本机题1', options: ['甲', '乙'], answer: 'A',
+          st: { seen: 1, ok: 1, no: 0, last: 1 } },
+        { id: 'q2', type: 'judge', stem: '本机题2', answer: 'T' }
+      ]}
+    ], activeBank: 'bk-local', theme: 'light' };
+    const backup = { banks: [
+      { id: 'bk-bak', name: '电脑备份库', cat: '', created: 2, questions: [
+        { id: 'q9', type: 'single', stem: '备份题', options: ['甲', '乙', '丙', '丁'], answer: 'B' }
+      ]}
+    ], activeBank: 'bk-bak', theme: 'light' };
+    const R = boot({ storage: { [LS_KEY]: JSON.stringify(local) } });
+    const rawBefore = R('localStorage.getItem(LS)');
+    const root = () => R('$("#modal-root")');
+    const fireCancel = () => R('$(".mask", $("#modal-root")).onclick({ target: $(".mask", $("#modal-root")) })');
+    const fireOk = () => R('$("[data-ok]", $("#modal-root")).onclick()');
+
+    R(`var backupData = ${JSON.stringify(backup)};`);
+    R(`var pack = parseBankFile('电脑备份.json', JSON.stringify(backupData));`);
+    eq('完整备份被识别为 backup 包', R('pack.backup'), true);
+
+    // 1) 取消路径：点遮罩关掉确认框，本机数据一字节不动
+    const pCancel = R('applyBackupPack(pack, "电脑备份.json")');
+    const body = root().innerHTML;
+    ok('弹出覆盖确认框', /要覆盖恢复吗/.test(body));
+    ok('确认框标出来源文件名', /电脑备份\.json/.test(body));
+    ok('确认框显示备份内容', /1 个题库 \/ 1 道题/.test(body));
+    ok('确认框显示本机现状与已练题数', /本机当前：1 个题库 \/ 2 道题，已练 1 题/.test(body));
+    ok('确认框提示追加题库该走导入', /导入题库/.test(body));
+    ok('有「先不覆盖」与「覆盖恢复」两个明确按钮', /先不覆盖/.test(body) && /覆盖恢复/.test(body));
+    eq('弹确认框时还没落盘', R('localStorage.getItem(LS)'), rawBefore);
+    eq('弹确认框时内存也没被换掉', R('S.banks.length'), 1);
+    fireCancel();
+    eq('点取消返回 0', await pCancel, 0);
+    eq('取消后本机存档不变', R('localStorage.getItem(LS)'), rawBefore);
+    eq('取消后内存题库不变', R('S.banks[0].name'), '本机题库');
+
+    // 2) 确认路径：点「覆盖恢复」才真正落盘，且偏好仍生效
+    const pOk = R('applyBackupPack(pack, "电脑备份.json")');
+    fireOk();
+    eq('点覆盖恢复返回 1', await pOk, 1);
+    eq('确认后备份题库落地', R('S.banks.length'), 1);
+    eq('确认后题库名来自备份', R('S.banks[0].name'), '电脑备份库');
+    eq('确认后题数正确', R('S.banks[0].questions.length'), 1);
+    eq('确认后 shuffleOpts 仍默认开启', R('S.shuffleOpts'), true);
+    ok('确认后存档已更新', R('localStorage.getItem(LS)') !== rawBefore);
+
+    // 3) 非法备份不弹确认、直接报错
+    let badMsg = '';
+    try { await R('confirmBackupOverwrite({ foo: 1 }, "错.json")'); }
+    catch (e) { badMsg = e.message; }
+    ok('非法备份给出明确中文原因', /缺少 banks 字段/.test(badMsg), badMsg);
   }
 
   report();

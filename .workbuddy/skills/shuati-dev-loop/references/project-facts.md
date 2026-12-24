@@ -61,4 +61,8 @@ State = { banks[], activeBank, ai{}, log{}, theme, sources[], sync, examLog[]（
 - 改中文 `.txt` 别用 Python text-mode 重写（会把 CRLF 折成 LF），用 `rb/wb` + 显式 `\r\n`。
 - `.bat` 必须 ASCII + CRLF + 无 BOM；`.ps1` 必须 UTF-8 带 BOM。
 - 解析结构化（v18.18）：`explainHTML` 分号切分**别加长度阈值**；`explainKeys` 过滤 `→` 推导式；`explainHooks` 先 `mdPlain` 剥 `**` 再匹配。
+- 恢复备份（v18.19/v18.20）：`applyBackupObject()` 重置 `S` 必须补 `shuffleOpts: true` 等新偏好默认值；**所有覆盖式恢复入口**都要过 `confirmBackupOverwrite()`（粘贴题库/拖入备份/`#restore-file`/`#btn-paste-restore`），「🛟 找回数据」本身已有确认不重复弹。
+- `modal()` 的 `onOk` 里再开新弹窗（如「粘贴备份 → 覆盖确认」）时，靠 `root.innerHTML === before` 判断才不会把新弹窗顺手关掉；DOM stub 的 querySelector 按 selector 缓存，复用 `$('[data-ok]', root)` 重绑 `onclick` 即可测两步弹窗。
+- `<input type=file>` 的 `e.target.value = ''` 务必放 `finally`，否则用户点「先不覆盖」后重选同一个文件不触发 `onchange`。
+- 手机端路线（HP 2026-12-24）：先自己考前用 → PWA + 备份导入/粘贴恢复；暂不做小程序/原生 APP、不买服务器、不注册账号。`小程序版/` 与 `同步服务/` 保留备选。
 - 线上直连 curl 根路径 403（sharecode 门禁），要带 `?sharecode=…`；取 `sw.js` 等子资源先 `-c/-b` 存 cookie。

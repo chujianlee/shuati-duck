@@ -1384,7 +1384,8 @@ function toast(msg, type) {
   setTimeout(() => el.remove(), type === 'long' ? 5000 : 2400);
 }
 // cancelText 可选：模考交卷确认里「取消」其实是「继续答题」，说清楚比说「取消」有用
-function modal(title, bodyHTML, onOk, okText, cancelText) {
+// onCancel 可选：取消 / 点 ✕ / 点遮罩都走这个出口，覆盖前确认靠它知道用户放弃了
+function modal(title, bodyHTML, onOk, okText, cancelText, onCancel) {
   const root = $('#modal-root');
   root.innerHTML = '<div class="mask"><div class="modal"><div class="hd"><h4>' + esc(title) +
     '</h4><button class="iconbtn" data-close>✕</button></div><div class="bd">' + bodyHTML +
@@ -1392,8 +1393,9 @@ function modal(title, bodyHTML, onOk, okText, cancelText) {
     '</button><button class="btn primary" data-ok>' +
     esc(okText || '确定') + '</button></div></div></div>';
   const close = () => (root.innerHTML = '');
-  $$('[data-close]', root).forEach(b => b.onclick = close);
-  $('.mask', root).onclick = e => { if (e.target === $('.mask', root)) close(); };
+  const cancel = () => { if (onCancel) { try { onCancel(); } catch (e) {} } close(); };
+  $$('[data-close]', root).forEach(b => b.onclick = cancel);
+  $('.mask', root).onclick = e => { if (e.target === $('.mask', root)) cancel(); };
   // 「确定」回调里再开一个弹窗（粘贴题库 → 导入确认框）时，不能顺手 close()：
   // close() 会把刚开好的新弹窗一起清空，表现是「点确定后什么都没有」。
   // 比对 innerHTML 判断回调期间弹窗层有没有被换掉，被换掉了就别关。
@@ -1420,9 +1422,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.19';
+const APP_VER = '18.20';
 const APP_VER_DATE = '12-24';
 const APP_VER_LOG = [
+  { v: '18.20', d: '12-24', t: '覆盖式恢复加二次确认：手机上把完整备份当题库粘贴/拖进来时，先摆出「本机现状 vs 备份内容」再问一句，点「先不覆盖」本机题库与错题进度一字节不动' },
   { v: '18.19', d: '12-24', t: '修「恢复备份后选项乱序失效」：applyBackupObject 重置 S 时补回 shuffleOpts 默认 true，手机导入电脑备份后打乱选项继续生效' },
   { v: '18.18', d: '12-24', t: '解析板块结构化：把平铺一大段文字拆成要点条目、关键词自动高亮加粗，并补「🔑 记这几个词」「💡 联想一下」两块本地记忆卡（离线不花钱）；AI 出题提示词也要求用 **加粗** 标关键词、① ② ③ 分要点' },
   { v: '18.17', d: '12-23', t: '防「选项肌肉记忆」：练习与模考默认打乱单选/多选的选项顺序，每轮重新洗牌；题库原顺序不动、错题与复习记账仍落在原题上；答案、快捷键、反馈、模考错题回顾和断点续刷都跟着当前展示字母走；练习设置里可随时关掉' },
@@ -5003,14 +5006,38 @@ function applyBackupObject(d) {
   refreshBankUI();
   return v;
 }
+/* 覆盖前确认：手机上「粘贴题库」/「拖入文件」经常其实粘的是整份备份，
+   直接 applyBackupObject 会把手机上已经做过的错题进度整块替换掉。
+   先把「本机现状 vs 备份内容」摆出来，用户点「覆盖恢复」才落盘。 */
+function confirmBackupOverwrite(d, fname) {
+  const v = validateBackup(d);
+  if (!v.ok) return Promise.reject(new Error(v.err));
+  const curBanks = S.banks.length, curQs = countQs(S);
+  const curDone = S.banks.reduce((a, b) => a + (b.questions || []).filter(q => q.st && q.st.seen).length, 0);
+  const body = '<p>检测到这是<b>完整备份</b>' + (fname ? '（' + esc(fname) + '）' : '') +
+    '：' + v.banks + ' 个题库 / ' + v.questions + ' 道题。恢复会<b>覆盖</b>本机现有数据。</p>' +
+    '<div class="mg-hintbox">本机当前：' + curBanks + ' 个题库 / ' + curQs + ' 道题' +
+    (curDone ? '，已练 ' + curDone + ' 题' : '') +
+    '。恢复前会自动留一份到「🛟 找回数据」，误覆盖也能捞回来。</div>' +
+    '<p class="muted" style="font-size:11.5px;margin:8px 0 0">' +
+    '只是想<b>追加</b>题库，请点「先不覆盖」，改用「📥 导入题库」。</p>';
+  return new Promise(resolve => {
+    let settled = false;
+    const done = ok => { if (!settled) { settled = true; resolve(ok); } };
+    modal('⚠ 这是备份，要覆盖恢复吗？', body,
+      () => { done(true); return true; }, '覆盖恢复', '先不覆盖', () => done(false));
+  });
+}
 $('#restore-file').onchange = async e => {
   pickArmedAt = 0;
   const f = e.target.files[0]; if (!f) return;
   try {
-    const v = applyBackupObject(JSON.parse(await f.text()));
+    const d = JSON.parse(await f.text());
+    if (!(await confirmBackupOverwrite(d, f.name))) { toast('已取消覆盖，本机数据没动'); return; }
+    const v = applyBackupObject(d);
     toast('✅ 备份已恢复：' + v.banks + ' 个题库 / ' + v.questions + ' 道题', 'long');
   } catch (err) { toast('恢复失败：' + err.message, 'long'); }
-  e.target.value = '';
+  finally { e.target.value = ''; }
 };
 /* 手机搬家专用：手机上从微信里选 .json 文件很绕，复制一段文本反而最快。
    电脑上导出 → 复制内容 → 微信发给自己 → 手机上长按粘贴 → 点这里恢复。 */
@@ -5031,8 +5058,17 @@ $('#btn-paste-restore').onclick = () => modal('粘贴备份内容（手机搬家
       toast('这段不是完整的 JSON：' + err.message + '，请重新完整复制一遍', 'long'); return false;
     }
     try {
-      const v = applyBackupObject(d);
-      toast('✅ 已恢复 ' + v.banks + ' 个题库 / ' + v.questions + ' 道题', 'long');
+      const v = validateBackup(d);
+      if (!v.ok) { toast('恢复失败：' + v.err, 'long'); return false; }
+      // 确认弹窗会顶掉粘贴弹窗，所以这里返回 true 让粘贴框让位
+      confirmBackupOverwrite(d, '粘贴的备份').then(ok => {
+        if (!ok) { toast('已取消覆盖，本机数据没动'); return; }
+        try {
+          const r = applyBackupObject(d);
+          toast('✅ 已恢复 ' + r.banks + ' 个题库 / ' + r.questions + ' 道题', 'long');
+        } catch (err) { toast('恢复失败：' + err.message, 'long'); }
+      });
+      return true;
     } catch (err) { toast('恢复失败：' + err.message, 'long'); return false; }
   }, '恢复这份');
 $('#btn-wipe').onclick = () => modal('清空所有数据',
@@ -5345,8 +5381,8 @@ function openPasteBank() {
         toast('这段内容没解析出题目：' + err.message + '。确认整段复制完整了吗？', 'long');
         return false;
       }
-      // 粘的是整份备份（{"banks":[...]}）→ 直接走恢复流程
-      if (pack.backup) { applyBackupPack(pack, '粘贴的备份'); return; }
+      // 粘的是整份备份（{"banks":[...]}）→ 走「覆盖前确认」再恢复
+      if (pack.backup) { applyBackupPack(pack, '粘贴的备份'); return true; }
       if (!pack.questions.length) { toast('这段内容里没有题目，检查一下是不是复制少了', 'long'); return false; }
       openImportModal(pack, '粘贴的题库');
     }, '导入这些题');
@@ -5355,7 +5391,10 @@ $$('.js-paste-bank').forEach(b => { b.onclick = () => openPasteBank(); });
 
 // 备份文件（{"banks":[...]}）混在题库导入里：直接按「恢复备份」落地。
 // 手机上用户分不清「题库 JSON」和「备份 JSON」，拿到哪个都得能用。
-function applyBackupPack(pack, fname) {
+async function applyBackupPack(pack, fname) {
+  if (!(await confirmBackupOverwrite(pack.data, fname || '粘贴内容'))) {
+    toast('已取消覆盖，本机数据没动'); return 0;
+  }
   const v = applyBackupObject(pack.data);
   filters.cat = '';
   save(); refreshBankUI();
@@ -5371,7 +5410,7 @@ async function importBankFiles(items) {
     const it = items[0];
     try {
       const pack = parseBankFile(it.file.name, await it.file.text());
-      if (pack.backup) return applyBackupPack(pack, it.file.name);
+      if (pack.backup) return await applyBackupPack(pack, it.file.name);
       if (!pack.questions.length) { toast('这个文件里没解析出题目'); return 0; }
       openImportModal(pack, it.file.name);
       return 1;
@@ -5392,12 +5431,15 @@ async function importBankFiles(items) {
   if (backups.length) {
     packs.forEach(p => { if (p.pack && p.pack.backup) p.pack = null; });
     let bi = 0, bq = 0;
-    backups.forEach(p => {
+    for (const p of backups) {
       try {
+        if (!(await confirmBackupOverwrite(p.pack.data, p.it.file.name))) {
+          toast('已跳过 ' + p.it.file.name + '，本机数据没动'); continue;
+        }
         const v = applyBackupObject(p.pack.data);
         bi += v.banks; bq += v.questions;
       } catch (err) { toast('恢复失败：' + p.it.file.name + '（' + err.message + '）', 'long'); }
-    });
+    }
     if (bi) {
       filters.cat = ''; save(); refreshBankUI(); gotoLibraryAfterImport();
       toast('✅ 检测到 ' + backups.length + ' 个备份文件，已按「恢复备份」处理：' +
