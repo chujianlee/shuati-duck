@@ -24,7 +24,7 @@ agent_created: true
 按顺序执行，每步不可跳过：
 
 1. **锁定一个问题**：用一句话写清「改前 → 改后」与验收标准。若用户未指定下一个问题，从 `.workbuddy/memory/DEV_PROGRESS.md` 的待办里选一个，或先问用户。
-2. **定位与改动**：先 Grep/Read 定位相关函数，再做最小必要改动。涉及 `S` 顶层字段必须同步补 `load()` 白名单；涉及 `APP_VER` 必须 +1 并更新 `APP_VER_LOG`；改 HTML 大块后必看实机截图（单测测不到 HTML 结构）。
+2. **定位与改动**：先 Grep/Read 定位相关函数，再做最小必要改动。涉及 `S` 顶层字段必须同步补 `load()` 白名单**和 `applyBackupObject()` 的重置对象**；涉及 `APP_VER` 必须 +1 并更新 `APP_VER_LOG`；改 HTML 大块后必看实机截图（单测测不到 HTML 结构）。
 3. **加有效测试**：
    - 主程序改动 → 在 `tests/unit.js` 末尾新增对应 group，断言具体行为；
    - 流程/仓库/记忆/skill 改动 → 在 `tests/dev-loop.js` 新增断言。

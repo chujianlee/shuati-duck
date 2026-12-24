@@ -26,7 +26,7 @@
 | 12-23 | 体验 | 记住「这题选 B」的选项肌肉记忆 | 会话层 `P.disp` 展示映射打乱选项，canonical 不动 | 单测 1363 + `v1817-e2e` 21/21 | `fb37c74` |
 | 12-24 | 体验 | 解析平铺一大段、没重点不便记忆 | 要点拆分 + `**加粗**` + 本地「记这几个词 / 联想一下」记忆卡 | 单测 1379 + `v1818-e2e` 8/8 | `c0b443f` |
 | 12-24 | 工程化 | 建立单问题闭环流程、进度记忆与 skill | `DEV_PROGRESS.md` + `shuati-dev-loop` skill + `tests/dev-loop.js` + `.gitignore` 例外 | `dev-loop.js` 19 项 / `unit.js` 1379 项 | `d78dbf2` |
-| 12-24 | 手机端·修 bug | 恢复备份后选项乱序静默失效 | `applyBackupObject` 重置 S 补 `shuffleOpts: true`；`dev-loop.js` 门禁失败优雅报告 | `unit.js` 1384 项 / `mobile-flow-e2e` 12/12 | 待提交 |
+| 12-24 | 手机端·修 bug | 恢复备份后选项乱序静默失效 | `applyBackupObject` 重置 S 补 `shuffleOpts: true`；`dev-loop.js` 门禁失败优雅报告 | `unit.js` 1384 项 / `mobile-flow-e2e` 12/12 | `bd79514` |
 
 ## 手机端路线共识（HP 2026-12-24）
 - **先自己考前用，用顺了再给别人** → 走 PWA（网页版加壳），暂不做小程序/原生 APP、不买服务器、不注册账号。
