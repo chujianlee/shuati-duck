@@ -4176,7 +4176,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.22', /const APP_VER = '18\.22'/.test(html2));
+    ok('版本号升到 18.23', /const APP_VER = '18\.23'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4566,6 +4566,41 @@ group('自动备份到文件（数据不丢）');
     eq('点更多展开抽屉', R('$("#dm-more-box")').style.display, '');
     R('$("#dm-more")').onclick();
     eq('再点收起抽屉', R('$("#dm-more-box")').style.display, 'none');
+  }
+
+  /* ==================== v18.23 错题本首屏瘦身 ==================== */
+  group('v18.23 错题本·只留今日到期，筛选与掌握卡按需展开');
+  {
+    const fs5 = require('fs'), p5 = require('path');
+    const html5 = fs5.readFileSync(p5.join(ROOT, 'index.html'), 'utf8');
+    const m = html5.match(/<section class="view[^>]*id="view-wrong"[^>]*>/);
+    const wr = html5.slice(m.index, html5.indexOf('</section>', m.index));
+    ok('今日到期排在复习与全部错题之前',
+      wr.indexOf('id="w-due-list"') < wr.indexOf('id="w-rev-list"') &&
+      wr.indexOf('id="w-rev-list"') < wr.indexOf('id="w-list"'));
+    ok('掌握卡移到最后且默认收起', wr.indexOf('id="w-km-card"') > wr.indexOf('id="w-list"') &&
+      /id="w-km-list" style="display:none/.test(wr));
+    ok('筛选条默认收起', /id="w-flt-body" style="display:none/.test(wr));
+    ok('打印按钮并入全部错题卡', /id="w-list"/.test(wr.slice(wr.indexOf('id="btn-print-sheet"'))));
+
+    const R = boot({});
+    ok('筛选与掌握卡折叠按钮已挂事件',
+      typeof R('$("#w-flt-toggle")').onclick === 'function' &&
+      typeof R('$("#w-km-toggle")').onclick === 'function');
+    eq('筛选默认文案', R('$("#w-flt-toggle")').textContent, '筛选 ▾');
+    R('$("#w-flt-toggle")').onclick();
+    eq('点筛选展开', R('$("#w-flt-body")').style.display, '');
+    eq('展开后文案', R('$("#w-flt-toggle")').textContent, '收起 ▴');
+    R('$("#w-flt-toggle")').onclick();
+    eq('再点收起', R('$("#w-flt-body")').style.display, 'none');
+    R('$("#w-km-toggle")').onclick();
+    eq('点掌握卡展开', R('$("#w-km-list")').style.display, '');
+    eq('掌握卡展开文案', R('$("#w-km-toggle")').textContent, '收起 ▴');
+
+    // 已有筛选条件时，刷新/重绘自动展开筛选条
+    const R2 = boot({});
+    R2('WF.type = "single"; renderWrong();');
+    eq('已有筛选条件时自动展开筛选条', R2('$("#w-flt-body")').style.display, '');
   }
 
   report();
