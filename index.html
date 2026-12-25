@@ -1440,9 +1440,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.26';
+const APP_VER = '18.27';
 const APP_VER_DATE = '12-25';
 const APP_VER_LOG = [
+  { v: '18.27', d: '12-25', t: '修选项乱序后解析里的字母不跟着变：新增 explainDispText，把「选 B / B 项 /（A 错）/ A、D 是…」这类解析中的选项字母引用按展示映射换算，答错反馈与结算页错题回顾的解析、记忆卡都跟「正确答案」对齐；英文词与公式不受影响' },
   { v: '18.26', d: '12-25', t: '修「顺藤摸瓜」丢答题记忆：答错点它时先挂起原练习会话（断点带 suspended 书签），练完结算页「↩️ 回到刚才的练习」或刷新后「继续刷」都能回到原断点接着答，不再从头重答' },
   { v: '18.25', d: '12-25', t: '界面瘦身第四刀：练习设置默认只留「题库范围 / 题目顺序 / 开始刷题」，题型、题量、打乱选项、模考模式与时长收进「更多设置 ▾」；题库行内补 ↑↓ 排序（桌面悬停浮现、触屏常显），删掉抽屉里重复的排序按钮' },
   { v: '18.24', d: '12-25', t: '界面瘦身第三刀：导入页 ③「手动导入」折成一行按需展开，首屏少一整张卡；点「生成提示词」自动展开并聚焦粘贴框；① 明确为资料/题库/备份通吃的智能入口' },
@@ -5735,6 +5736,28 @@ function dispAnswer(q, map) {
 function dispView(q, map) {
   return map ? Object.assign({}, q, { options: dispOptions(q, map), answer: dispAnswer(q, map) }) : q;
 }
+/* 解析正文里的选项字母引用，在选项乱序后也要跟着换成展示字母：
+   「选 B」「B 项」「（A 错）」「→ B 对、A 错」「A、D 是…」都是原始字母，
+   不换就会出现「正确答案：A」和解析里「（B 对）」自相矛盾。
+   只在明确的「选项引用」上下文替换，AUTO_INCREMENT / NULL / 80(C)5X / β(F) 这类
+   英文词、芯片型号、公式一律不碰；map 为空（判断/填空/简答/没开乱序）时原样返回。 */
+function explainDispText(text, map) {
+  const raw = String(text == null ? '' : text);
+  if (!map) return raw;
+  const inv = {};
+  for (let i = 0; i < map.length; i++) inv[map[i]] = 'ABCDEF'[i];
+  const conv = L => inv[L] || L;
+  return raw
+    // 选 A / 选项 A
+    .replace(/(选(?:项)?\s*)([A-F])(?![A-Za-z0-9_])/g, (m, a, L) => a + conv(L))
+    // A 项 / A项
+    .replace(/(^|[^A-Za-z0-9_])([A-F])(?=\s*项)/g, (m, a, L) => a + conv(L))
+    // A 错 / B 对 /（A 错）/ → B 对、A 错
+    .replace(/(^|[^A-Za-z0-9_])([A-F])(?=\s*[对错](?![A-Za-z]))/g, (m, a, L) => a + conv(L))
+    // 并列组：A、D 是… / A、B、C 都…（整组一起换，别只换头一个）
+    .replace(/(^|[^A-Za-z0-9_])([A-F](?:\s*[、,，/]\s*[A-F]){1,5})(?=\s*(?:是|都|均|为|不|等|项|这|两|三))/g,
+      (m, a, grp) => a + grp.replace(/[A-F]/g, conv));
+}
 // 按展示字母判分（gradeChoice 本体保持纯函数，单测口径不变）
 function gradeChoiceView(q, picked, idx) {
   return gradeChoice(dispView(q, dispOf(q, idx)), picked);
@@ -6190,9 +6213,11 @@ function bindCauseChips(box) {
 // head 可自定义首行文案（「直接看答案」时不该写「答错了」）
 function objFeedbackHTML(q, res, head, disp) {
   const rightTxt = fmtAnswer(dispView(q, disp));
-  const exp = explainHTML(q.explanation);
-  const keys = explainKeys(q.explanation);
-  const hooks = explainHooks(q.explanation);
+  // 解析/记忆卡统一用「展示字母」版本的文本，别让解析还停在原题的 A/B/C/D
+  const expText = explainDispText(q.explanation, disp);
+  const exp = explainHTML(expText);
+  const keys = explainKeys(expText);
+  const hooks = explainHooks(expText);
   const extra = (keys.length || hooks.length)
     ? '<div class="ex-extra">' +
       (keys.length ? '<div class="excard"><div class="t">🔑 记这几个词</div><div class="ex-keys">' +
@@ -7195,7 +7220,7 @@ function exReviewRowHTML(q, r, disp) {
     '<div class="exmore" id="exmore-' + esc(q.id) + '" style="display:none">' +
       (opts || '') +
       (q.explanation
-        ? '<div class="expl"><b>解析：</b>' + explainHTML(q.explanation) + '</div>'
+        ? '<div class="expl"><b>解析：</b>' + explainHTML(explainDispText(q.explanation, disp)) + '</div>'
         : '<div class="muted" style="font-size:12px;margin-top:6px">这道题还没有解析 —— 题库管理里能补一条。</div>') +
       (tags.length ? '<div class="tags">' +
         tags.map(t => '<span class="chip">🏷️ ' + esc(t) + '</span>').join('') + '</div>' : '') +

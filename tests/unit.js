@@ -4178,7 +4178,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.26', /const APP_VER = '18\.26'/.test(html2));
+    ok('版本号升到 18.27', /const APP_VER = '18\.27'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4738,6 +4738,57 @@ group('自动备份到文件（数据不丢）');
     eq('直接恢复也在原断点', R('P.idx'), 2);
     R('clearSuspended()');
     ok('clearSuspended 清干净', R('KM.saved') === null && R('!!(S.practice && S.practice.suspended)') === false);
+  }
+
+  /* ==================== v18.27 解析里的选项字母跟着乱序 ==================== */
+  group('v18.27 选项乱序·解析字母与展示字母对齐');
+  {
+    const fs9 = require('fs'), p9 = require('path');
+    const html9 = fs9.readFileSync(p9.join(ROOT, 'index.html'), 'utf8');
+    ok('新增 explainDispText', /function explainDispText\(text, map\)/.test(html9));
+    ok('答错反馈用换算后的解析文本', /const expText = explainDispText\(q\.explanation, disp\)/.test(html9));
+    ok('记忆卡也用换算后的文本', /explainKeys\(expText\)/.test(html9) && /explainHooks\(expText\)/.test(html9));
+    ok('错题回顾展开解析也换算', /explainHTML\(explainDispText\(q\.explanation, disp\)\)/.test(html9));
+
+    const R = boot({});
+    // map='BCDA'：原 B→展示 A，原 C→B，原 D→C，原 A→D
+    const T = t => R('explainDispText(' + JSON.stringify(t) + ', "BCDA")');
+    ok('map 为空时原样返回', R('explainDispText("选 B", null)') === '选 B');
+    eq('选 B → 选 A', T('关键是代入，选 B。'), '关键是代入，选 A。');
+    eq('选项 B', T('正确选项是选项 B'), '正确选项是选项 A');
+    eq('B 项', T('B 项 E=∫|f(t)|²dt 有限'), 'A 项 E=∫|f(t)|²dt 有限');
+    eq('（A 错）→（D 错）', T('主键不能为 NULL（A 错）'), '主键不能为 NULL（D 错）');
+    eq('（B 对）→（A 对）', T('UNIQUE 允许多个 NULL（B 对）'), 'UNIQUE 允许多个 NULL（A 对）');
+    eq('B 对、A 错 两个都换', T('→ B 对、A 错。'), '→ A 对、D 错。');
+    eq('并列组 A、D 是…', T('A、D 是等幅周期振荡'), 'D、C 是等幅周期振荡');
+    eq('多个并列 A、B、C 都…', T('A、B、C 都不对'), 'D、A、B 都不对');
+    // 英文词 / 型号 / 公式绝不能被误伤
+    eq('AUTO_INCREMENT 不动', T('AUTO_INCREMENT 字段必须是键（D 错）'), 'AUTO_INCREMENT 字段必须是键（C 错）');
+    eq('NULL 不动', T('主键不能为 NULL'), '主键不能为 NULL');
+    eq('芯片型号 80(C)5X 不动', T('80(C)5X 是片内掩模 ROM 型'), '80(C)5X 是片内掩模 ROM 型');
+    eq('公式 β(F)=F−(F⊖B) 不动', T('边界提取公式为 β(F)=F−(F⊖B)。'), '边界提取公式为 β(F)=F−(F⊖B)。');
+    eq('小写 f(t) 不动', T('用冲激取样性质 ∫f(t)δ(t−t₀)dt'), '用冲激取样性质 ∫f(t)δ(t−t₀)dt');
+
+    // 反馈区：正确答案与解析字母必须自洽（截图里那个矛盾）
+    const fb = R('objFeedbackHTML')({
+      id: 'x1', type: 'single', stem: '下面关于约束的说法，正确的是（）。',
+      options: ['UNIQUE 字段可以有多个 NULL 值', '一个表可以有多个主键约束',
+                '主键字段可以为 NULL，只是不能重复', 'AUTO_INCREMENT 字段可以不是键'],
+      answer: 'B', tags: ['约束'],
+      explanation: '主键不能为 NULL（A 错）；UNIQUE 允许 NULL 且多个 NULL 不算重复（B 对）。'
+    }, { ok: false, detail: '' }, null, 'BCDA');
+    ok('反馈显示展示后的正确答案 A', /正确答案：<span class="ans">A<\/span>/.test(fb));
+    ok('解析里也变成（A 对）', /（A 对）/.test(fb));
+    ok('解析里不再出现（B 对）', !/（B 对）/.test(fb));
+    ok('解析里的错项字母也跟着换', /（D 错）/.test(fb) && !/（A 错）/.test(fb));
+
+    // 结算页错题回顾展开的解析同样换算
+    const row = R('exReviewRowHTML')({
+      id: 'x1', type: 'single', stem: '题干', options: ['甲', '乙', '丙', '丁'],
+      answer: 'B', tags: [], explanation: '关键是代入，选 B。'
+    }, { ok: false, picked: 'D' }, 'BCDA');
+    ok('错题回顾解析用展示字母', /选 A/.test(row) && !/选 B/.test(row));
+    ok('错题回顾正确答案按展示字母', /正确答案/.test(row));
   }
 
   report();
