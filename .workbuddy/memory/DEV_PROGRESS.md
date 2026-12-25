@@ -36,7 +36,7 @@
 | 12-25 | 界面瘦身③ | 导入页 ③ 粘贴 JSON 大卡占一整屏、手动导入要点两下 | ① 明确为资料/题库/备份自动识别的智能入口；③「没 Key？手动导入」折成一行 `#manual-box` 默认收起；点「生成提示词」自动展开并聚焦粘贴框；不删任何文件选择器与绑定（十几套既有 e2e 与手机内置浏览器兼容依赖） | `unit.js` 1468 项 / `v1824-e2e` 13/13 | `8cbf86b` |
 | 12-25 | 界面瘦身④ | 练习设置四个表单挤一屏、题库排序要进抽屉点两次 | 练习设置默认只留「范围 / 顺序 / 开始」，题型/题量/打乱选项/模考模式+时长收进 `#p-more-box`「更多设置 ▾」；题库行内补 ↑↓ 排序（桌面 hover 浮现、当前行与触屏常显），删抽屉里重复的 `bank-up/bank-down` 及绑定；同步修 3 套老 e2e 的过期断言与折叠后 `page.check` 可见性 | `unit.js` 1481 项 / `v1825-e2e` 18/18 + 8 套老 e2e 回归全绿 | `2ab9db5` |
 | 12-25 | 部署 | 界面瘦身四刀后线上与分享包落后本地四轮 | HP 同意后统一上线 v18.25（SW `v7`→`v8`）、重出 `分享包/刷题鸭_分享版_v18.25` + zip | 线上 curl 核验 v18.25 / SW v8；密钥扫描干净；四线一致 | `6f76d0b` |
-| 12-25 | 修 bug | 答错点「顺藤摸瓜」练完 3 道后「继续答题」从头重答，原练习的答题记忆丢失 | `startList` 整体替换 `P`/`S.practice` 前用 `practiceSnapshot()` 挂起原会话（`KM.saved` + `S.practice.suspended`）；`persistPractice/clearPractice/hasResume/renderResumeCard/resumePractice` 支持挂起书签；结算页「结束」变「↩️ 回到刚才的练习」直接回断点；非顺藤摸瓜入口 `clearSuspended()` | `unit.js` 1509 项 / `v1826-e2e` 15/15 + 6 套回归全绿 | 待提交 |
+| 12-25 | 修 bug | 答错点「顺藤摸瓜」练完 3 道后「继续答题」从头重答，原练习的答题记忆丢失 | `startList` 整体替换 `P`/`S.practice` 前用 `practiceSnapshot()` 挂起原会话（`KM.saved` + `S.practice.suspended`）；`persistPractice/clearPractice/hasResume/renderResumeCard/resumePractice` 支持挂起书签；结算页「结束」变「↩️ 回到刚才的练习」直接回断点；非顺藤摸瓜入口 `clearSuspended()` | `unit.js` 1509 项 / `v1826-e2e` 15/15 + 6 套回归全绿 | `774bc0c` |
 
 ## 手机端路线共识（HP 2026-12-24）
 - **先自己考前用，用顺了再给别人** → 走 PWA（网页版加壳），暂不做小程序/原生 APP、不买服务器、不注册账号。
