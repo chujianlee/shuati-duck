@@ -4178,7 +4178,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.25', /const APP_VER = '18\.25'/.test(html2));
+    ok('版本号升到 18.26', /const APP_VER = '18\.26'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4678,6 +4678,66 @@ group('自动备份到文件（数据不丢）');
     R('$("#p-more-toggle")').onclick();
     eq('再点收起', R('$("#p-more-box")').style.display, 'none');
     ok('setPracticeMore 可直接调用', typeof R('setPracticeMore') === 'function');
+  }
+
+  /* ==================== v18.26 顺藤摸瓜不丢答题记忆 ==================== */
+  group('v18.26 顺藤摸瓜·挂起并恢复原练习会话');
+  {
+    const fs8 = require('fs'), p8 = require('path');
+    const html8 = fs8.readFileSync(p8.join(ROOT, 'index.html'), 'utf8');
+    ok('KM 增加 saved 挂起位', /const KM = \{[^}]*saved: null/.test(html8));
+    ok('kmStart 首次进入先挂起原会话', /if \(!KM\.active\) KM\.saved = practiceSnapshot\(P\);/.test(html8));
+    ok('断点带 suspended 书签', /\.\.\.\(suspended \? \{ suspended: suspended \} : \{\}\)/.test(html8));
+    ok('结束按钮变成「回到刚才的练习」', /回到刚才的练习/.test(html8) &&
+      /restorePracticeSnapshot\(snap\)/.test(html8));
+    ok('非顺藤摸瓜入口起新练习会清挂起', /if \(!KM\.active\) clearSuspended\(\);/.test(html8));
+    ok('续刷优先挂起书签', /suspendedSnap\(\) \|\| S\.practice/.test(html8));
+
+    const R = boot({});
+    const S8 = R('S');
+    const qs = S8.banks[0].questions.slice();
+    eq('示例题库够测', qs.length >= 6, true);
+    // 造一轮进行中的原练习：前两题已答，停在第 3 题
+    R('P = newP(S.banks[0].questions.slice()); P.results[0]={picked:"A",ok:true};' +
+      ' P.results[1]={picked:"B",ok:false}; P.ok=1; P.no=1; P.done=2; P.idx=2;');
+    const beforeIds = R('P.list.map(q=>q.id)');
+    R('KM.active=false; KM.saved = practiceSnapshot(P); KM.active=true;');
+    eq('挂起书签名单与原题一致', R('KM.saved.ids.length'), beforeIds.length);
+    eq('挂起书签停在第 3 题', R('KM.saved.idx'), 2);
+    ok('挂起书签带作答结果', R('KM.saved.results[0].ok') === true && R('KM.saved.results[1].ok') === false);
+    ok('practiceSnapshot 拒绝模考', R('practiceSnapshot({examMode:true,list:[{}]})') === null);
+
+    // 顺藤摸瓜起新会话并落断点（原 P / S.practice 被换掉）
+    R('P = newP(S.banks[0].questions.slice(3,6)); persistPractice();');
+    eq('断点指向顺藤摸瓜 3 题', R('S.practice.ids.length'), 3);
+    ok('断点里带着原练习书签', R('!!S.practice.suspended') === true &&
+      R('S.practice.suspended.ids.length') === beforeIds.length);
+    eq('suspendedSnap 取到原断点', R('suspendedSnap() && suspendedSnap().idx'), 2);
+    ok('续刷卡片认挂起书签', R('hasResume()') === true);
+    R('renderResumeCard()');
+    ok('续刷卡片说明是「刚才的练习」', /刚才的练习/.test(R('$("#p-resume-info")').textContent));
+
+    // 顺藤摸瓜正常结束（clearPractice）不能把挂起书签弄丢
+    R('clearPractice()');
+    ok('结算后仍能续刷原练习', R('hasResume()') === true);
+    ok('结算后断点仍带 suspended', R('!!(S.practice && S.practice.suspended)') === true);
+    eq('结算后自己的断点已清空', R('S.practice.ids.length'), 0);
+
+    // 「继续刷」优先恢复原练习，而不是顺藤摸瓜那 3 道
+    R('P = newP([]); resumePractice();');
+    eq('恢复到原练习名单', R('P.list.length'), beforeIds.length);
+    eq('恢复到原断点 idx', R('P.idx'), 2);
+    ok('已答记忆还在', R('P.results[0].ok') === true && R('P.results[1].ok') === false);
+    ok('恢复到的是原题不是顺藤摸瓜题', R('P.list.map(q=>q.id).join()') === beforeIds.join());
+    ok('挂起书签功成身退', R('KM.saved') === null && R('!!(S.practice && S.practice.suspended)') === false);
+    ok('恢复后断点重新指向原练习', R('S.practice.ids.length') === beforeIds.length);
+
+    // 「结束」按钮那条路：直接拿 KM.saved 恢复
+    R('KM.active=false; KM.saved = practiceSnapshot(P);');
+    ok('restorePracticeSnapshot 可直接恢复', R('restorePracticeSnapshot(KM.saved)') === true);
+    eq('直接恢复也在原断点', R('P.idx'), 2);
+    R('clearSuspended()');
+    ok('clearSuspended 清干净', R('KM.saved') === null && R('!!(S.practice && S.practice.suspended)') === false);
   }
 
   report();

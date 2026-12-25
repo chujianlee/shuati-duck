@@ -5,7 +5,7 @@
 - 主交付 = 单文件 `index.html`（CSS/JS 全内联，无构建，双击即用）。桌面版 = `chrome --app=<百分号编码 file URL>` + 快捷方式，用 `node tools/build-desktop.js` 同步。
 - **不出网**：数据全存 localStorage（主 key `shuati_duck_v1`），6 槽：`shuati_duck_v1` / `_bak` / `_snaps` / `_origin` / `_aikey` / `_wf`（错题筛选，故意不进主存档）。
 - **出题双路线并存**：有 Key「一键生成」，没 Key「提示词 + 粘贴 JSON」。删任一条都违背用户选择。
-- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v8`；线上 / 分享包 / 本地 / 桌面版四线一致 v18.25；分享包 `分享包/刷题鸭_分享版_v18.25/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
+- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v8`；线上 / 分享包 v18.25，本地 / 桌面版 v18.26 待上线；分享包 `分享包/刷题鸭_分享版_v18.25/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
 
 ## 改代码必守
 
@@ -76,3 +76,6 @@ State = { banks[], activeBank, ai{}, log{}, theme, sources[], sync, examLog[]（
 - **把控件折进 `display:none` 区前先扫 `.workbuddy/tmp/*e2e.js`**：`page.evaluate` 里直接设值的不受影响，但 `page.check/click('#id')` 要求可见（v18.25 只有 `exam-e2e` 3 处、`v1817-e2e` 1 处 `#p-exam` 要补幂等展开）。补法：`if (b && b.style.display === 'none') toggle.click()`，别无条件 click（会二次收起）。
 - 老 e2e 里的**硬编码版本号断言**会随版本推进变红：`v189-e2e` 原用 `/^18\.(9|1[0-9])$/` 正则（18.25 不匹配）、`v1817-e2e` 原写死 `APP_VER === '18.18'`。改成分段转数字比较或当前基线，**别用 parseFloat**（18.10 会读成 18.1 < 18.9）。
 - `#p-bank` 被 `mountBankPicker()` 设成 `display:none`，真实可见的是 `#p-bank-pick`；e2e 断言首屏控件别拿 `#p-bank` 的 `getBoundingClientRect()`。
+- **会话嵌套（v18.26）**：`startList()` 会 `P = newP(qs)` + `persistPractice()`，任何「从答题中途再开一轮练习」的功能（顺藤摸瓜、再练同考点、错过中再练）都会**把原会话 P 和断点一起冲掉**。挂起方案：进新会话前 `practiceSnapshot(P)` 存到 `KM.saved`，并让 `S.practice.suspended` 带着这张书签落盘；`clearPractice()` 清自己断点时别把 suspended 清掉；`resumePractice()` 优先 `suspendedSnap()`；恢复后 `S.practice = null; clearSuspended(); persistPractice()`，否则断点会一直优先跳回旧书签。
+- 写「刷新后恢复」类 e2e 时，`addInitScript` 的播种必须写成 `if (!localStorage.getItem(key)) ...`：**reload 也会重跑 initScript**，无条件 setItem 会把刚落盘的存档覆盖掉，假红成「数据丢了」。
+- e2e 里的版本号断言别写死当前版（每轮 +1 就红），写成「分段转数字 ≥ 该特性版本」，如 v1817 用 `p[0]>18 || (p[0]===18 && p[1]>=17)`。

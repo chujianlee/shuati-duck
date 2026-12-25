@@ -1440,9 +1440,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.25';
+const APP_VER = '18.26';
 const APP_VER_DATE = '12-25';
 const APP_VER_LOG = [
+  { v: '18.26', d: '12-25', t: '修「顺藤摸瓜」丢答题记忆：答错点它时先挂起原练习会话（断点带 suspended 书签），练完结算页「↩️ 回到刚才的练习」或刷新后「继续刷」都能回到原断点接着答，不再从头重答' },
   { v: '18.25', d: '12-25', t: '界面瘦身第四刀：练习设置默认只留「题库范围 / 题目顺序 / 开始刷题」，题型、题量、打乱选项、模考模式与时长收进「更多设置 ▾」；题库行内补 ↑↓ 排序（桌面悬停浮现、触屏常显），删掉抽屉里重复的排序按钮' },
   { v: '18.24', d: '12-25', t: '界面瘦身第三刀：导入页 ③「手动导入」折成一行按需展开，首屏少一整张卡；点「生成提示词」自动展开并聚焦粘贴框；① 明确为资料/题库/备份通吃的智能入口' },
   { v: '18.23', d: '12-25', t: '界面瘦身第二刀：错题本首屏只留「一键复习今天 + 今日到期」，筛选条与知识点掌握卡默认收起按需展开（已有筛选条件时自动展开筛选）；打印按钮并入「全部错题」卡，不再单独占一行' },
@@ -5749,7 +5750,10 @@ function newP(list, extra) {
 /* ---------- 断点续刷 ----------
    练习运行态 P 完全不落盘：刷到一半关掉网页 / 误触切走，进度就丢了。
    S.practice 是一张「书签」：只存题目 id 名单 + 当前进度 + 作答结果，不存题目副本，
-   恢复时按 id 现查。模考不进续刷（go() 里按「中途切走=放弃这一轮」处理）。 */
+   恢复时按 id 现查。模考不进续刷（go() 里按「中途切走=放弃这一轮」处理）。
+   v18.26：答错点「顺藤摸瓜」会用 startList 整体换掉 P 和断点，原会话无处保存。
+   进入前把原会话拍成书签挂到 S.practice.suspended（内存也留一份 KM.saved），
+   顺藤摸瓜结束后「↩️ 回到刚才的练习」/「继续刷」都从这张书签恢复。 */
 function findQById(id) {
   for (const b of S.banks) {
     const q = b.questions.find(x => x.id === id);
@@ -5757,37 +5761,63 @@ function findQById(id) {
   }
   return null;
 }
+/* 给一轮练习拍书签：和断点同构，只存 id 名单，不存题目副本。 */
+function practiceSnapshot(p) {
+  if (!p || p.examMode || !p.list || !p.list.length) return null;
+  return {
+    ids: p.list.map(q => q.id), idx: p.idx,
+    ok: p.ok, no: p.no, done: p.done,
+    results: p.results, disp: p.disp || []
+  };
+}
+function suspendedSnap() {
+  const b = S.practice && S.practice.suspended;
+  return (b && Array.isArray(b.ids) && b.ids.length) ? b : null;
+}
 function persistPractice() {
   if (P.examMode || !P.list || !P.list.length) return;  // 模考不进续刷
+  const suspended = (KM.saved && KM.saved.ids && KM.saved.ids.length) ? KM.saved : suspendedSnap();
   S.practice = {
     ids: P.list.map(q => q.id),
     idx: P.idx,
     ok: P.ok, no: P.no, done: P.done,
     results: P.results,
-    disp: P.disp || []   // 记下每道题的展示映射，续刷时选项顺序和已存的展示字母才对得上
+    disp: P.disp || [],   // 记下每道题的展示映射，续刷时选项顺序和已存的展示字母才对得上
+    ...(suspended ? { suspended: suspended } : {})
   };
   save();
 }
 function clearPractice() {
-  if (S.practice) { S.practice = null; save(); }
+  if (!S.practice) return;
+  // 顺藤摸瓜这一轮结束，自己的断点清空；但挂起的原练习书签要留着，刷新后「继续刷」还能回去
+  const b = (KM.saved && KM.saved.ids && KM.saved.ids.length) ? KM.saved : suspendedSnap();
+  S.practice = b ? { ids: [], idx: 0, ok: 0, no: 0, done: 0, results: {}, disp: [], suspended: b } : null;
+  save();
+}
+/* 从顺藤摸瓜以外的入口起新练习 = 明确放弃挂起的那一轮 */
+function clearSuspended() {
+  KM.saved = null;
+  if (S.practice && S.practice.suspended) { delete S.practice.suspended; save(); }
 }
 function hasResume() {
-  return !!(S.practice && Array.isArray(S.practice.ids) && S.practice.ids.length);
+  return !!(S.practice && ((Array.isArray(S.practice.ids) && S.practice.ids.length) || suspendedSnap()));
 }
 function renderResumeCard() {
   const card = $('#p-resume');
   if (!card) return;
   if (!hasResume()) { card.style.display = 'none'; return; }
-  const bm = S.practice;
+  const sus = suspendedSnap();
+  const bm = sus || S.practice;
   const done = bm.results ? Object.keys(bm.results).length : 0;
   $('#p-resume-info').textContent =
-    '上次刷到一半：共 ' + bm.ids.length + ' 题，已答 ' + done + ' 题（✓' + (bm.ok || 0) + ' ✗' + (bm.no || 0) +
-    '）。重开页面或切走也没关系，点「继续刷」从断点接着来。';
+    (sus ? '刚才的练习（顺藤摸瓜前那轮）' : '上次刷到一半') +
+    '：共 ' + bm.ids.length + ' 题，已答 ' + done + ' 题（✓' + (bm.ok || 0) + ' ✗' + (bm.no || 0) +
+    '）。点「继续刷」从断点接着来。';
   card.style.display = '';
 }
-function resumePractice() {
-  const bm = S.practice;
-  if (!bm || !Array.isArray(bm.ids)) return;
+/* 按书签重建运行态；返回是否成功（题被删光了就失败） */
+function restorePracticeSnapshot(bm) {
+  if (!bm || !Array.isArray(bm.ids)) return false;
   // 按 id 重建名单；被删掉的题直接丢掉（不阻断续刷）
   const list = [], disp = [];
   const savedDisp = Array.isArray(bm.disp) ? bm.disp : null;
@@ -5795,7 +5825,7 @@ function resumePractice() {
     const q = findQById(bm.ids[i]);
     if (q) { list.push(q); disp.push(savedDisp ? savedDisp[i] : null); }
   }
-  if (!list.length) { clearPractice(); renderResumeCard(); return toast('上次的题都找不到了，已清空断点'); }
+  if (!list.length) return false;
   // 把断点指向的题，在新名单里重新定位（被删的题会让下标前移）
   let idx = 0;
   if (typeof bm.idx === 'number' && bm.idx >= 0 && bm.idx < bm.ids.length) {
@@ -5822,6 +5852,18 @@ function resumePractice() {
     }
   }
   syncJump();
+  return true;
+}
+function resumePractice() {
+  const bm = suspendedSnap() || S.practice;   // 有挂起的原练习就优先回它
+  if (!restorePracticeSnapshot(bm)) {
+    S.practice = null; clearSuspended(); save(); renderResumeCard();
+    return toast('上次的题都找不到了，已清空断点');
+  }
+  // 恢复后把断点重新指向这一轮，挂起书签功成身退
+  S.practice = null;
+  clearSuspended();
+  persistPractice();
 }
 
 $('#btn-start').onclick = () => {
@@ -5831,6 +5873,7 @@ $('#btn-start').onclick = () => {
     type: $('#p-type').value, limit: +$('#p-limit').value || 0
   });
   if (!qs.length) return toast('这个条件下没有可刷的题，换个筛选试试');
+  clearSuspended(); // 开新的一轮 = 放弃挂起的那一轮
   clearPractice();  // 开新的一轮：先把旧的断点清掉，避免和这次混在一起
   P = newP(qs);
   $('#p-setup').style.display = 'none';
@@ -5839,7 +5882,9 @@ $('#btn-start').onclick = () => {
   syncJump();
 };
 $('#btn-resume').onclick = resumePractice;
-$('#btn-resume-discard').onclick = () => { clearPractice(); renderResumeCard(); toast('已丢弃上次的进度'); };
+$('#btn-resume-discard').onclick = () => {
+  clearSuspended(); clearPractice(); renderResumeCard(); toast('已丢弃上次的进度');
+};
 $('#btn-quit').onclick = () => { if (P.examMode) return askSubmitExam('时间没到，还能回去补'); finishPractice(); };
 $('#btn-skip').onclick = () => { if (P.examMode) return next(); if (!P.answered) skipQ(); next(); };
 $('#btn-next').onclick = () => {
@@ -6808,7 +6853,7 @@ function sameTopicQs(q, max) {
 const TIERS = { 1: 'L1 认得出', 2: 'L2 分得清', 3: 'L3 用得上' };
 const TIER_HINT = { 1: '概念识别 · 先把定义记牢', 2: '易混对比 · 专治记岔', 3: '情境应用 · 专治推不出' };
 const TIER_TYPES = { 1: ['single', 'judge'], 2: ['single', 'multiple', 'blank'], 3: ['single', 'multiple', 'blank'] };
-const KM = { active: false, topic: '', tier: 1, cause: '', origin: null, served: [], step: 0, batch: 0 };
+const KM = { active: false, topic: '', tier: 1, cause: '', origin: null, served: [], step: 0, batch: 0, saved: null };
 
 // 一个知识点 = 题目 tags 里的第一个；没标签时兜底用题库分类
 function topicOf(q) {
@@ -6902,6 +6947,9 @@ function kmStart(topic, tier, opts) {
   if (opts.origin && opts.origin.id) exclude.push(opts.origin.id);
   const qs = topicPick(topic, tier, { max: 3, exclude: exclude, cause: opts.cause || '' });
   if (!qs.length) return false;
+  // 第一次进入（不是「继续下一层 / 再来一轮」）：把正在答的原练习挂起，
+  // 否则 startList 会把 P 和 S.practice 一起换掉，练完就回不去了。
+  if (!KM.active) KM.saved = practiceSnapshot(P);
   KM.active = true;
   KM.topic = topic;
   KM.tier = tier;
@@ -6939,7 +6987,8 @@ function kmNextCard() {
     '<div class="grow"></div>' +
     '<button class="btn primary sm" id="btn-km-next">' + btnTxt + '</button>' +
     '<button class="btn sm" id="btn-km-ai">🤖 题不够？补 3 道</button>' +
-    '<button class="btn sm ghost" id="btn-km-stop">结束</button></div>';
+    '<button class="btn sm ghost" id="btn-km-stop">' +
+    (KM.saved && KM.saved.ids && KM.saved.ids.length ? '↩️ 回到刚才的练习' : '结束') + '</button></div>';
   box.appendChild(wrap);
   const bn = $('#btn-km-next');
   if (bn) bn.onclick = () => {
@@ -6954,7 +7003,18 @@ function kmNextCard() {
   const ba = $('#btn-km-ai');
   if (ba) ba.onclick = () => kmSupplement(KM.topic, nextTier, KM.origin);
   const bs = $('#btn-km-stop');
-  if (bs) bs.onclick = () => { KM.active = false; wrap.remove(); };
+  if (bs) bs.onclick = () => {
+    KM.active = false;
+    const snap = KM.saved;
+    KM.saved = null;
+    // 有挂起的原练习就直接回到断点，不用再点「继续刷」重新答一遍
+    if (snap && restorePracticeSnapshot(snap)) {
+      S.practice = null;
+      clearSuspended();
+      persistPractice();
+      toast('已回到刚才的练习，从断点接着答', 'long');
+    } else wrap.remove();
+  };
 }
 // AI 补题提示词：紧扣考点 + 本轮层级 + 已有题避重，双路线都能用
 function kmPrompt(topic, tier, originQ) {
@@ -8133,6 +8193,9 @@ try {
 function startList(qs, msg) {
   qs = shuffle(qs || []);
   if (!qs.length) return false;
+  // 顺藤摸瓜自己继续下一层时 KM.active 已 true，挂起要留着；
+  // 其它入口（错题重练 / 复习 / 回原题重做）起新练习 = 放弃挂起的那一轮。
+  if (!KM.active) clearSuspended();
   go('practice'); // 会重置到设置页并隐藏 p-run / p-done
   P = newP(qs, { review: true });
   $('#p-setup').style.display = 'none';
