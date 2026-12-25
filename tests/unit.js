@@ -4176,7 +4176,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.23', /const APP_VER = '18\.23'/.test(html2));
+    ok('版本号升到 18.24', /const APP_VER = '18\.24'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4601,6 +4601,43 @@ group('自动备份到文件（数据不丢）');
     const R2 = boot({});
     R2('WF.type = "single"; renderWrong();');
     eq('已有筛选条件时自动展开筛选条', R2('$("#w-flt-body")').style.display, '');
+  }
+
+  /* ==================== v18.24 导入页瘦身 ==================== */
+  group('v18.24 导入页·手动导入折成一行，提示词自动展开');
+  {
+    const fs6 = require('fs'), p6 = require('path');
+    const html6 = fs6.readFileSync(p6.join(ROOT, 'index.html'), 'utf8');
+    const m6 = html6.match(/<section class="view[^>]*id="view-import"[^>]*>/);
+    const im = html6.slice(m6.index, html6.indexOf('</section>', m6.index));
+    ok('① 明确为自动识别的智能入口', /一个入口导入（资料 \/ 题库 \/ 备份自动识别）/.test(im));
+    ok('③ 折成一行且默认收起', /id="manual-box" style="display:none/.test(im) &&
+      /id="manual-toggle"/.test(im) && /③ 没 Key\？手动导入/.test(im));
+    ok('③ 内容都还在折叠区里（不删功能）',
+      ['paste-json', 'paste-bank', 'btn-bankfile', 'btn-parse', 'btn-add', 'parse-out']
+        .every(id => im.indexOf('id="' + id + '"') > im.indexOf('id="manual-box"')));
+    ok('原有文件选择器与绑定未被误删',
+      /id="import-bank-file"/.test(html6) && /\$\('#btn-bankfile'\)\.onclick/.test(html6) &&
+      /\$\('#btn-import-bank'\)\.onclick/.test(html6));
+    // 没 Key 走提示词时，复制完自动展开粘贴区再聚焦，少点一次
+    const prompt = html6.slice(html6.indexOf("$('#btn-prompt').onclick"),
+      html6.indexOf("$('#btn-gen').onclick"));
+    ok('提示词复制后自动展开再聚焦',
+      prompt.indexOf('setManualImport(true)') > 0 &&
+      prompt.indexOf('setManualImport(true)') < prompt.indexOf("$('#paste-json').focus()"));
+
+    const R = boot({});
+    ok('手动导入折叠按钮已挂事件', typeof R('$("#manual-toggle")').onclick === 'function');
+    eq('手动导入默认文案', R('$("#manual-toggle")').textContent, '展开 ▾');
+    R('$("#manual-toggle")').onclick();
+    eq('点展开', R('$("#manual-box")').style.display, '');
+    eq('展开后文案', R('$("#manual-toggle")').textContent, '收起 ▴');
+    R('$("#manual-toggle")').onclick();
+    eq('再点收起', R('$("#manual-box")').style.display, 'none');
+    ok('setManualImport 可直接调用（供提示词联动）',
+      typeof R('setManualImport') === 'function');
+    R('setManualImport(true)');
+    eq('联动展开生效', R('$("#manual-box")').style.display, '');
   }
 
   report();

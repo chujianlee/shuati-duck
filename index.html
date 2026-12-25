@@ -709,11 +709,11 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
         <p>把 PDF / PPT / 讲义 丢进来，一键变成可刷的题</p></div>
 
       <div class="card">
-        <h3>① 选择资料文件 / 整个文件夹</h3>
+        <h3>① 一个入口导入（资料 / 题库 / 备份自动识别）</h3>
         <div class="drop" id="drop">
           <div class="big">📂</div>
           <div style="font-size:13.5px">点击选文件，或把<b>文件夹</b>拖进来</div>
-          <div class="muted" style="font-size:12px;margin-top:4px">PDF / PPTX / DOCX / TXT / MD / 题库 JSON / CSV · 文件夹按子目录自动分类</div>
+          <div class="muted" style="font-size:12px;margin-top:4px">PDF / PPTX / DOCX / TXT / MD / 题库 JSON / CSV · 备份 JSON 也直接拖回来 · 文件夹按子目录自动分类</div>
         </div>
         <input type="file" id="file" class="file-hidden" multiple
           accept=".pdf,.pptx,.docx,.txt,.md,.markdown,.json,.csv,application/pdf,application/json,text/plain,text/csv,text/markdown" />
@@ -782,21 +782,29 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
         </div>
       </div>
 
-      <div class="card">
-        <h3>③ 导入题目（粘贴 AI 返回的 JSON，或选题库文件）</h3>
-        <textarea id="paste-json" rows="6" placeholder='粘贴 AI 返回的 JSON，例如：
+      <!-- ③ 手动导入默认收起：有 Key 直接「一键生成」；点「生成提示词」会自动展开并聚焦粘贴框 -->
+      <div class="card" id="manual-card">
+        <div class="row">
+          <h3 style="margin:0">③ 没 Key？手动导入</h3>
+          <div class="grow"></div>
+          <span class="muted desk-only" style="font-size:12px">粘贴 AI 返回的 JSON，或选题库文件</span>
+          <button class="btn sm" id="manual-toggle">展开 ▾</button>
+        </div>
+        <div id="manual-box" style="display:none">
+          <textarea id="paste-json" rows="6" placeholder='粘贴 AI 返回的 JSON，例如：
 {"questions":[{"type":"single","stem":"...","options":["A项","B项","C项","D项"],"answer":"B","explanation":"...","tags":["第一章"],"difficulty":3}]}'></textarea>
-        <div class="row" style="margin-top:10px">
-          <label class="fld" style="margin-bottom:0">归属题库</label>
-          <select id="paste-bank" style="width:auto;min-width:220px"></select>
-          <span class="muted" style="font-size:11.5px">「按分类自动归档」会按题目所属分类分别入库</span>
+          <div class="row" style="margin-top:10px">
+            <label class="fld" style="margin-bottom:0">归属题库</label>
+            <select id="paste-bank" style="width:auto;min-width:220px"></select>
+            <span class="muted" style="font-size:11.5px">「按分类自动归档」会按题目所属分类分别入库</span>
+          </div>
+          <div class="row end" style="margin-top:10px">
+            <button class="btn" id="btn-bankfile">📂 从文件导入（JSON/CSV）</button>
+            <button class="btn" id="btn-parse">解析预览</button>
+            <button class="btn primary" id="btn-add">确认加入题库</button>
+          </div>
+          <div id="parse-out" style="margin-top:12px"></div>
         </div>
-        <div class="row end" style="margin-top:10px">
-          <button class="btn" id="btn-bankfile">📂 从文件导入（JSON/CSV）</button>
-          <button class="btn" id="btn-parse">解析预览</button>
-          <button class="btn primary" id="btn-add">确认加入题库</button>
-        </div>
-        <div id="parse-out" style="margin-top:12px"></div>
       </div>
     </section>
 
@@ -1419,9 +1427,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.23';
+const APP_VER = '18.24';
 const APP_VER_DATE = '12-25';
 const APP_VER_LOG = [
+  { v: '18.24', d: '12-25', t: '界面瘦身第三刀：导入页 ③「手动导入」折成一行按需展开，首屏少一整张卡；点「生成提示词」自动展开并聚焦粘贴框；① 明确为资料/题库/备份通吃的智能入口' },
   { v: '18.23', d: '12-25', t: '界面瘦身第二刀：错题本首屏只留「一键复习今天 + 今日到期」，筛选条与知识点掌握卡默认收起按需展开（已有筛选条件时自动展开筛选）；打印按钮并入「全部错题」卡，不再单独占一行' },
   { v: '18.22', d: '12-25', t: '界面瘦身第一刀：删掉未部署的「多设备同步」整卡；设置页数据管理只留「导出 / 导入」两个主按钮，低频操作收进「⋯ 更多」；每页只留一句页头说明，去掉重复小字，视觉不再压迫' },
   { v: '18.21', d: '12-25', t: '新增「🔀 合并留进度」恢复：手机导入电脑备份时可选按题合并——题干/选项/答案/解析以备份为准，已练次数、错题复习、收藏、错因、知识点掌握度与模考成绩取并集，不再整块冲掉手机上刷出来的进度' },
@@ -3631,6 +3640,7 @@ $('#btn-prompt').onclick = async () => {
     modal('复制下面的提示词（Ctrl+A 全选复制）',
       '<textarea rows="16" style="font-size:12px">' + esc(all) + '</textarea>', null, '关闭');
   }
+  setManualImport(true);   // 没 Key 的那条路：提示词复制完，粘贴框已经展开好
   $('#paste-json').focus();
 };
 
@@ -3728,6 +3738,18 @@ function getGenOpts() {
     extra: $('#q-extra').value.trim()
   };
 }
+
+/* 导入页 ③ 手动导入默认收起：有 Key 走「一键生成」不用看这块；
+   没 Key 点「生成提示词」时自动展开并聚焦粘贴框，少一次点击。
+   显式初始化一次——DOM stub 不解析 inline style，onclick 才读得到 'none'。 */
+function setManualImport(open) {
+  const b = $('#manual-toggle'), box = $('#manual-box');
+  if (!b || !box) return;
+  box.style.display = open ? '' : 'none';
+  b.textContent = open ? '收起 ▴' : '展开 ▾';
+}
+$('#manual-toggle').onclick = () => setManualImport($('#manual-box').style.display === 'none');
+setManualImport(false);
 
 $('#btn-parse').onclick = () => {
   const raw = $('#paste-json').value.trim();

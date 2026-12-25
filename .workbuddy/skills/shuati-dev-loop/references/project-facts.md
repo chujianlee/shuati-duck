@@ -5,7 +5,7 @@
 - 主交付 = 单文件 `index.html`（CSS/JS 全内联，无构建，双击即用）。桌面版 = `chrome --app=<百分号编码 file URL>` + 快捷方式，用 `node tools/build-desktop.js` 同步。
 - **不出网**：数据全存 localStorage（主 key `shuati_duck_v1`），6 槽：`shuati_duck_v1` / `_bak` / `_snaps` / `_origin` / `_aikey` / `_wf`（错题筛选，故意不进主存档）。
 - **出题双路线并存**：有 Key「一键生成」，没 Key「提示词 + 粘贴 JSON」。删任一条都违背用户选择。
-- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v7`，线上与分享包 v18.21；本地/桌面版 v18.23 未部署，v18.22+v18.23 两轮界面瘦身待批次做完统一上线；分享包 `分享包/刷题鸭_分享版_v18.21/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
+- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v7`，线上与分享包 v18.21；本地/桌面版 v18.24 未部署，v18.22~v18.24 三轮界面瘦身待批次做完统一上线；分享包 `分享包/刷题鸭_分享版_v18.21/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
 
 ## 改代码必守
 
@@ -71,3 +71,5 @@ State = { banks[], activeBank, ai{}, log{}, theme, sources[], sync, examLog[]（
 - 单测里按 `<section class="view" id="view-X">` 切片时，导入页是 `<section class="view on" id="view-import">`，正则要允许 `on` 类：`/<section class="view[^>]*id="view-X"[^>]*>/`。
 - 折叠/抽屉初态（v18.23）：DOM stub **不解析 HTML 里的 inline `style="display:none"`**，只认 JS 赋过的 `el.style.display`。所以每个折叠区都要有 `setXFold(bool)` 并在启动时显式调一次 `setXFold(false)`；否则 onclick 里读 `display === 'none'` 恒假，真浏览器正常而单测红。渲染函数只改 `innerHTML` 不会覆盖 display。
 - e2e 空存档下「题库 / 错因」筛选栏本就没有可筛内容（`renderWF()` 留空、高度 0），断言别要求四行筛选条都 > 0，只查该出现的分类/题型栏 + 文案。
+- 界面瘦身别硬删 `#import-bank-file` / `#btn-bankfile` / `#btn-import-bank`：`.workbuddy/tmp/` 下十几套既有 e2e 用 `setInputFiles('#import-bank-file', …)` 播题库，`mobimp-e2e` 还断言它在内置浏览器里不能 `display:none`。折叠 UI 可以，删选择器会连锁打挂回归。
+- 折叠区联动（v18.24）：`btn-prompt` 原本收尾 `$('#paste-json').focus()`，把粘贴区折叠后必须在其前面调 `setManualImport(true)`，否则 focus 一个隐藏 textarea 等于没展开。
