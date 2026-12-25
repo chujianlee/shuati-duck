@@ -37,7 +37,7 @@
 | 12-25 | 界面瘦身④ | 练习设置四个表单挤一屏、题库排序要进抽屉点两次 | 练习设置默认只留「范围 / 顺序 / 开始」，题型/题量/打乱选项/模考模式+时长收进 `#p-more-box`「更多设置 ▾」；题库行内补 ↑↓ 排序（桌面 hover 浮现、当前行与触屏常显），删抽屉里重复的 `bank-up/bank-down` 及绑定；同步修 3 套老 e2e 的过期断言与折叠后 `page.check` 可见性 | `unit.js` 1481 项 / `v1825-e2e` 18/18 + 8 套老 e2e 回归全绿 | `2ab9db5` |
 | 12-25 | 部署 | 界面瘦身四刀后线上与分享包落后本地四轮 | HP 同意后统一上线 v18.25（SW `v7`→`v8`）、重出 `分享包/刷题鸭_分享版_v18.25` + zip | 线上 curl 核验 v18.25 / SW v8；密钥扫描干净；四线一致 | `6f76d0b` |
 | 12-25 | 修 bug | 答错点「顺藤摸瓜」练完 3 道后「继续答题」从头重答，原练习的答题记忆丢失 | `startList` 整体替换 `P`/`S.practice` 前用 `practiceSnapshot()` 挂起原会话（`KM.saved` + `S.practice.suspended`）；`persistPractice/clearPractice/hasResume/renderResumeCard/resumePractice` 支持挂起书签；结算页「结束」变「↩️ 回到刚才的练习」直接回断点；非顺藤摸瓜入口 `clearSuspended()` | `unit.js` 1509 项 / `v1826-e2e` 15/15 + 6 套回归全绿 | `774bc0c` |
-| 12-25 | 修 bug | 选项乱序成功后，解析里的选项字母（如「（B 对）」）不跟着变，与「正确答案：A」自相矛盾 | 新增 `explainDispText(text, map)`：按展示映射换算「选 B / B 项 /（A 错）/ B 对、A 错 / A、D 是…」等明确引用，英文词、芯片型号、公式不碰；`objFeedbackHTML` 的解析与记忆卡、`exReviewRowHTML` 展开解析统一改用换算后文本 | `unit.js` 1533 项 / `v1827-e2e` 10/10 + 6 套回归全绿 | 待提交 |
+| 12-25 | 修 bug | 选项乱序成功后，解析里的选项字母（如「（B 对）」）不跟着变，与「正确答案：A」自相矛盾 | 新增 `explainDispText(text, map)`：按展示映射换算「选 B / B 项 /（A 错）/ B 对、A 错 / A、D 是…」等明确引用，英文词、芯片型号、公式不碰；`objFeedbackHTML` 的解析与记忆卡、`exReviewRowHTML` 展开解析统一改用换算后文本 | `unit.js` 1533 项 / `v1827-e2e` 10/10 + 6 套回归全绿 | `69ab073` |
 
 ## 手机端路线共识（HP 2026-12-24）
 - **先自己考前用，用顺了再给别人** → 走 PWA（网页版加壳），暂不做小程序/原生 APP、不买服务器、不注册账号。
