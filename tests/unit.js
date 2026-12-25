@@ -2776,7 +2776,7 @@ group('自动备份到文件（数据不丢）');
     const R0 = boot({});
     R0('renderAutoBak()');
     eq('不支持时开启按钮隐藏', R0('$("#btn-autobak").style.display'), 'none');
-    ok('不支持时指路导出/同步', /导出备份文件/.test(R0('$("#autobak-status").innerHTML')));
+    ok('不支持时指路导出备份', /导出备份/.test(R0('$("#autobak-status").innerHTML')));
     ok('没开时 maybeAutoBak 是空转', (R0('maybeAutoBak("{}")'), true));
 
     // --- 完整开启流程：选文件 → 立刻写一份 → 状态落档 ---
@@ -4176,7 +4176,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.21', /const APP_VER = '18\.21'/.test(html2));
+    ok('版本号升到 18.22', /const APP_VER = '18\.22'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4528,6 +4528,44 @@ group('自动备份到文件（数据不丢）');
     eq('统计取较大值', mQ.st.seen, 2);
     ok('合并提示报合并后实际题数', /2 个题库 \/ 4 道题（合并后）/.test(R('backupDoneMsg')('merge', { banks: 2, questions: 3 })));
     ok('覆盖提示报备份题数', /已恢复：2 个题库 \/ 3 道题/.test(R('backupDoneMsg')('overwrite', { banks: 2, questions: 3 })));
+  }
+
+  /* ==================== v18.22 界面瘦身第一刀 ==================== */
+  group('v18.22 界面瘦身·删同步卡与说明去重');
+  {
+    const fs4 = require('fs'), p4 = require('path');
+    const html4 = fs4.readFileSync(p4.join(ROOT, 'index.html'), 'utf8');
+    const secOf = id => {
+      const m = html4.match(new RegExp('<section class="view[^>]*id="view-' + id + '"[^>]*>'));
+      const a = m ? m.index : -1;
+      const b = a < 0 ? -1 : html4.indexOf('</section>', a);
+      return a < 0 || b < 0 ? '' : html4.slice(a, b);
+    };
+    const st = secOf('settings'), wr = secOf('wrong'), im = secOf('import'), pr = secOf('practice');
+    ok('设置页已删除未部署的多设备同步卡', st.indexOf('多设备同步') < 0 && st.indexOf('btn-sync-now') < 0);
+    ok('全页不再出现「配一次服务器」的误导提示', html4.indexOf('配一次服务器') < 0);
+    ok('设置页各视图 section 仍成对',
+      (html4.match(/<section class="view/g) || []).length === (html4.match(/<\/section>/g) || []).length);
+    const dmMain = st.slice(st.indexOf('💾 数据管理'), st.indexOf('id="dm-more-box"'));
+    ok('数据管理主行只留导出/导入/更多', /btn-backup/.test(dmMain) && /btn-restore/.test(dmMain) &&
+      /id="dm-more"/.test(dmMain) && !/btn-wipe/.test(dmMain) && !/btn-paste-restore/.test(dmMain));
+    const dmBox = st.slice(st.indexOf('id="dm-more-box"'));
+    ok('低频数据操作收进更多抽屉', ['btn-paste-restore', 'btn-recover', 'btn-slim', 'btn-reorg', 'btn-autobak', 'btn-wipe']
+      .every(id => dmBox.indexOf('id="' + id + '"') > 0));
+    ok('错题本重复小字说明已精简', (wr.match(/class="muted"/g) || []).length <= 3);
+    ok('导入页不再重复三行说明', !/lb-full/.test(im) && !/lb-mini/.test(im));
+    ok('练习页长解释改为悬停提示', !/防记住「这题选 B」的肌肉记忆；每轮重新洗牌/.test(pr) &&
+      /title="每轮重新洗牌/.test(pr));
+    ok('关键容器仍在正确页里', st.indexOf('id="card-entry"') > 0 && wr.indexOf('id="w-km-list"') > 0 &&
+      pr.indexOf('id="btn-start"') > 0 && im.indexOf('id="drop"') > 0);
+
+    const R = boot({});
+    ok('更多抽屉按钮已挂事件', typeof R('$("#dm-more")').onclick === 'function');
+    R('$("#dm-more-box")').style.display = 'none';
+    R('$("#dm-more")').onclick();
+    eq('点更多展开抽屉', R('$("#dm-more-box")').style.display, '');
+    R('$("#dm-more")').onclick();
+    eq('再点收起抽屉', R('$("#dm-more-box")').style.display, 'none');
   }
 
   report();

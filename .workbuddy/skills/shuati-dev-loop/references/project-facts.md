@@ -5,7 +5,7 @@
 - 主交付 = 单文件 `index.html`（CSS/JS 全内联，无构建，双击即用）。桌面版 = `chrome --app=<百分号编码 file URL>` + 快捷方式，用 `node tools/build-desktop.js` 同步。
 - **不出网**：数据全存 localStorage（主 key `shuati_duck_v1`），6 槽：`shuati_duck_v1` / `_bak` / `_snaps` / `_origin` / `_aikey` / `_wf`（错题筛选，故意不进主存档）。
 - **出题双路线并存**：有 Key「一键生成」，没 Key「提示词 + 粘贴 JSON」。删任一条都违背用户选择。
-- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v7`，四线一致 v18.21；分享包 `分享包/刷题鸭_分享版_v18.21/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
+- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v7`，线上与分享包 v18.21；本地/桌面版 v18.22 未部署；分享包 `分享包/刷题鸭_分享版_v18.21/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
 
 ## 改代码必守
 
@@ -67,3 +67,5 @@ State = { banks[], activeBank, ai{}, log{}, theme, sources[], sync, examLog[]（
 - `<input type=file>` 的 `e.target.value = ''` 务必放 `finally`，否则用户点「先不覆盖」后重选同一个文件不触发 `onchange`。
 - 手机端路线（HP 2026-12-24）：先自己考前用 → PWA + 备份导入/粘贴恢复；暂不做小程序/原生 APP、不买服务器、不注册账号。`小程序版/` 与 `同步服务/` 保留备选。
 - 线上直连 curl 根路径 403（sharecode 门禁），要带 `?sharecode=…`；取 `sw.js` 等子资源先 `-c/-b` 存 cookie。
+- 删界面卡片（v18.22）：必须同时删掉 `$('#btn-x').onclick = ...` 这类直接绑定，否则 `$` 返回 null 在启动时抛错；底层纯函数（如同步合并）保留供单测与将来备选。还要搜一遍其它文案里指向已删入口的提示（如「开启下方多设备同步」）。
+- 单测里按 `<section class="view" id="view-X">` 切片时，导入页是 `<section class="view on" id="view-import">`，正则要允许 `on` 类：`/<section class="view[^>]*id="view-X"[^>]*>/`。
