@@ -2390,6 +2390,8 @@ group('便携性：题库一览、错题分组、一键复习今天');
   eq('题库总数角标', R('$("#bm-n").textContent'), 4);
   ok('当前题库那一行高亮', /class="bm-row cur" data-row="bm1"/.test(list()));
   ok('每行都有改名和删除', /data-ren="bm1"/.test(list()) && /data-del="bm1"/.test(list()));
+  ok('每行补上行内排序 ↑↓（v18.25）', /class="iconbtn mv" data-up="bm1"/.test(list()) &&
+    /class="iconbtn mv" data-down="bm1"/.test(list()));
   ok('每行有勾选框', /class="bm-pick" data-pick="bm1"/.test(list()));
   ok('分组头能「删这类」', /data-delcat=/.test(list()));
   // 行上顺带显示错题数，删库前能看见「这份里还压着几道错题」
@@ -4176,7 +4178,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.24', /const APP_VER = '18\.24'/.test(html2));
+    ok('版本号升到 18.25', /const APP_VER = '18\.25'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4638,6 +4640,44 @@ group('自动备份到文件（数据不丢）');
       typeof R('setManualImport') === 'function');
     R('setManualImport(true)');
     eq('联动展开生效', R('$("#manual-box")').style.display, '');
+  }
+
+  /* ==================== v18.25 练习设置精简 + 题库行内排序 ==================== */
+  group('v18.25 练习设置·默认三项，更多设置按需展开');
+  {
+    const fs7 = require('fs'), p7 = require('path');
+    const html7 = fs7.readFileSync(p7.join(ROOT, 'index.html'), 'utf8');
+    const m7 = html7.match(/<section class="view[^>]*id="view-practice"[^>]*>/);
+    const pr = html7.slice(m7.index, html7.indexOf('</section>', m7.index));
+    ok('更多设置默认收起', /id="p-more-box" style="display:none/.test(pr) &&
+      /id="p-more-toggle"/.test(pr));
+    ok('默认区只留范围 / 顺序 / 开始',
+      pr.indexOf('id="p-bank"') < pr.indexOf('id="p-more-box"') &&
+      pr.indexOf('id="p-order"') < pr.indexOf('id="p-more-box"') &&
+      pr.lastIndexOf('id="btn-start"') > pr.indexOf('id="p-more-box"'));
+    ok('低频设置都进了折叠区',
+      ['p-type', 'p-limit', 'p-shuffle-opts', 'p-exam', 'p-exam-min'].every(id => {
+        const at = pr.indexOf('id="' + id + '"'), more = pr.indexOf('id="p-more-box"');
+        const end = pr.indexOf('id="btn-start"', more);
+        return at > more && at < end;
+      }));
+    ok('抽屉里重复的排序按钮已删',
+      !/id="bank-up"/.test(html7) && !/id="bank-down"/.test(html7) &&
+      !/\$\('#bank-up'\)\.onclick/.test(html7));
+    ok('行内排序绑定走 moveBank',
+      /\$\$\('\[data-up\],\[data-down\]'/.test(html7) && /moveBank\(id, dir\)/.test(html7));
+    ok('排序图标桌面悬停才出现', /\.bm-row \.iconbtn\.mv\{display:none\}/.test(html7) &&
+      /@media\(hover:none\)\{\.bm-row \.iconbtn\.mv\{display:inline-block\}\}/.test(html7));
+
+    const R = boot({});
+    ok('更多设置按钮已挂事件', typeof R('$("#p-more-toggle")').onclick === 'function');
+    eq('更多设置默认文案', R('$("#p-more-toggle")').textContent, '更多设置 ▾');
+    R('$("#p-more-toggle")').onclick();
+    eq('点开更多设置', R('$("#p-more-box")').style.display, '');
+    eq('展开后文案', R('$("#p-more-toggle")').textContent, '收起 ▴');
+    R('$("#p-more-toggle")').onclick();
+    eq('再点收起', R('$("#p-more-box")').style.display, 'none');
+    ok('setPracticeMore 可直接调用', typeof R('setPracticeMore') === 'function');
   }
 
   report();

@@ -5,7 +5,7 @@
 - 主交付 = 单文件 `index.html`（CSS/JS 全内联，无构建，双击即用）。桌面版 = `chrome --app=<百分号编码 file URL>` + 快捷方式，用 `node tools/build-desktop.js` 同步。
 - **不出网**：数据全存 localStorage（主 key `shuati_duck_v1`），6 槽：`shuati_duck_v1` / `_bak` / `_snaps` / `_origin` / `_aikey` / `_wf`（错题筛选，故意不进主存档）。
 - **出题双路线并存**：有 Key「一键生成」，没 Key「提示词 + 粘贴 JSON」。删任一条都违背用户选择。
-- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v7`，线上与分享包 v18.21；本地/桌面版 v18.24 未部署，v18.22~v18.24 三轮界面瘦身待批次做完统一上线；分享包 `分享包/刷题鸭_分享版_v18.21/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
+- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v7`，线上与分享包 v18.21；本地/桌面版 v18.25 未部署，v18.22~v18.25 四轮界面瘦身已做完、待 HP 点头统一上线；分享包 `分享包/刷题鸭_分享版_v18.21/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
 
 ## 改代码必守
 
@@ -73,3 +73,6 @@ State = { banks[], activeBank, ai{}, log{}, theme, sources[], sync, examLog[]（
 - e2e 空存档下「题库 / 错因」筛选栏本就没有可筛内容（`renderWF()` 留空、高度 0），断言别要求四行筛选条都 > 0，只查该出现的分类/题型栏 + 文案。
 - 界面瘦身别硬删 `#import-bank-file` / `#btn-bankfile` / `#btn-import-bank`：`.workbuddy/tmp/` 下十几套既有 e2e 用 `setInputFiles('#import-bank-file', …)` 播题库，`mobimp-e2e` 还断言它在内置浏览器里不能 `display:none`。折叠 UI 可以，删选择器会连锁打挂回归。
 - 折叠区联动（v18.24）：`btn-prompt` 原本收尾 `$('#paste-json').focus()`，把粘贴区折叠后必须在其前面调 `setManualImport(true)`，否则 focus 一个隐藏 textarea 等于没展开。
+- **把控件折进 `display:none` 区前先扫 `.workbuddy/tmp/*e2e.js`**：`page.evaluate` 里直接设值的不受影响，但 `page.check/click('#id')` 要求可见（v18.25 只有 `exam-e2e` 3 处、`v1817-e2e` 1 处 `#p-exam` 要补幂等展开）。补法：`if (b && b.style.display === 'none') toggle.click()`，别无条件 click（会二次收起）。
+- 老 e2e 里的**硬编码版本号断言**会随版本推进变红：`v189-e2e` 原用 `/^18\.(9|1[0-9])$/` 正则（18.25 不匹配）、`v1817-e2e` 原写死 `APP_VER === '18.18'`。改成分段转数字比较或当前基线，**别用 parseFloat**（18.10 会读成 18.1 < 18.9）。
+- `#p-bank` 被 `mountBankPicker()` 设成 `display:none`，真实可见的是 `#p-bank-pick`；e2e 断言首屏控件别拿 `#p-bank` 的 `getBoundingClientRect()`。

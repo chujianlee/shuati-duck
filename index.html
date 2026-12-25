@@ -463,6 +463,10 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
 @media(hover:none){.bm-row .iconbtn{opacity:1}}
 .bm-row .iconbtn:hover{color:var(--text);background:var(--surface-3);opacity:1}
 .bm-row [data-del]:hover{color:#dc2626;border-color:#fca5a5}
+/* 排序是低频动作：桌面悬停才浮出来，别让每行常年挂 4 个图标；触屏没有 hover 就常显 */
+.bm-row .iconbtn.mv{display:none}
+.bm-row:hover .iconbtn.mv,.bm-row.cur .iconbtn.mv{display:inline-block}
+@media(hover:none){.bm-row .iconbtn.mv{display:inline-block}}
 .more-box{margin-top:10px;padding:11px 12px;border:1px dashed var(--border);border-radius:var(--r-sm);background:var(--surface-2)}
 .more-lab{flex:none;font-size:11.5px;color:var(--text-3)}
 .bm-undo{display:flex;align-items:center;gap:10px;margin-top:10px;padding:9px 12px;border-radius:10px;
@@ -830,8 +834,6 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
             <button class="btn sm" id="bank-rename">✎ 重命名</button>
             <button class="btn sm" id="btn-merge" title="勾选多个题库合并成一个，可自己起名">⇄ 合并</button>
             <button class="btn sm danger" id="bank-del">🗑️ 删除</button>
-            <button class="btn sm" id="bank-up" title="上移">↑</button>
-            <button class="btn sm" id="bank-down" title="下移">↓</button>
           </div>
           <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">
             <span class="more-lab">导入导出</span>
@@ -897,31 +899,42 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
           </div>
         </div>
         <div class="card">
-          <h3>练习设置</h3>
-          <div class="grid2">
+          <div class="row">
+            <h3 style="margin:0">练习设置</h3>
+            <div class="grow"></div>
+            <button class="btn sm" id="p-more-toggle">更多设置 ▾</button>
+          </div>
+          <div class="grid2" style="margin-top:10px">
             <div><label class="fld">题库范围</label>
               <select id="p-bank"><option value="__all">全部题库</option></select></div>
             <div><label class="fld">题目顺序</label>
               <select id="p-order"><option value="random">随机乱序</option><option value="seq">按顺序</option>
                 <option value="new">只做没做过的</option><option value="weak">只做易错题</option>
                 <option value="rev">只做到复习期的</option></select></div>
-            <div><label class="fld">题型</label>
-              <select id="p-type"><option value="">全部题型</option><option value="single">单选</option>
-                <option value="multiple">多选</option><option value="judge">判断</option>
-                <option value="blank">填空</option><option value="essay">简答</option></select></div>
-            <div><label class="fld">题量（0 = 全部）</label>
-              <input type="number" id="p-limit" value="0" min="0" /></div>
           </div>
-          <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer;margin-top:12px"
-            title="每轮重新洗牌，防记住「这题选 B」；题库原顺序不动">
-            <input type="checkbox" id="p-shuffle-opts" /> 🔀 打乱选项顺序
-          </label>
+          <!-- 低频设置默认收起：开刷前只过「范围 / 顺序 / 开始」三个动作 -->
+          <div id="p-more-box" style="display:none">
+            <div class="grid2" style="margin-top:12px">
+              <div><label class="fld">题型</label>
+                <select id="p-type"><option value="">全部题型</option><option value="single">单选</option>
+                  <option value="multiple">多选</option><option value="judge">判断</option>
+                  <option value="blank">填空</option><option value="essay">简答</option></select></div>
+              <div><label class="fld">题量（0 = 全部）</label>
+                <input type="number" id="p-limit" value="0" min="0" /></div>
+            </div>
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer;margin-top:12px"
+              title="每轮重新洗牌，防记住「这题选 B」；题库原顺序不动">
+              <input type="checkbox" id="p-shuffle-opts" /> 🔀 打乱选项顺序
+            </label>
+            <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:10px">
+              <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer">
+                <input type="checkbox" id="p-exam" /> 🎯 模考模式</label>
+              <select id="p-exam-min" style="width:auto" title="模考时长">
+                <option value="15">15 分钟</option><option value="30" selected>30 分钟</option>
+                <option value="45">45 分钟</option><option value="60">60 分钟</option></select>
+            </div>
+          </div>
           <div class="row" style="margin-top:16px;flex-wrap:wrap;gap:10px">
-            <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer">
-              <input type="checkbox" id="p-exam" /> 🎯 模考模式</label>
-            <select id="p-exam-min" style="width:auto" title="模考时长">
-              <option value="15">15 分钟</option><option value="30" selected>30 分钟</option>
-              <option value="45">45 分钟</option><option value="60">60 分钟</option></select>
             <div class="grow"></div>
             <button class="btn primary" id="btn-start">开始刷题 →</button>
           </div>
@@ -1427,9 +1440,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.24';
+const APP_VER = '18.25';
 const APP_VER_DATE = '12-25';
 const APP_VER_LOG = [
+  { v: '18.25', d: '12-25', t: '界面瘦身第四刀：练习设置默认只留「题库范围 / 题目顺序 / 开始刷题」，题型、题量、打乱选项、模考模式与时长收进「更多设置 ▾」；题库行内补 ↑↓ 排序（桌面悬停浮现、触屏常显），删掉抽屉里重复的排序按钮' },
   { v: '18.24', d: '12-25', t: '界面瘦身第三刀：导入页 ③「手动导入」折成一行按需展开，首屏少一整张卡；点「生成提示词」自动展开并聚焦粘贴框；① 明确为资料/题库/备份通吃的智能入口' },
   { v: '18.23', d: '12-25', t: '界面瘦身第二刀：错题本首屏只留「一键复习今天 + 今日到期」，筛选条与知识点掌握卡默认收起按需展开（已有筛选条件时自动展开筛选）；打印按钮并入「全部错题」卡，不再单独占一行' },
   { v: '18.22', d: '12-25', t: '界面瘦身第一刀：删掉未部署的「多设备同步」整卡；设置页数据管理只留「导出 / 导入」两个主按钮，低频操作收进「⋯ 更多」；每页只留一句页头说明，去掉重复小字，视觉不再压迫' },
@@ -4008,6 +4022,17 @@ function renderArchBanks() {
 }
 $('#q-arch').onchange = () => renderArchBanks();
 
+/* 练习设置「更多设置」默认收起：开刷前只过范围 / 顺序 / 开始。
+   显式初始化一次——DOM stub 不解析 inline style，onclick 才读得到 'none'。 */
+function setPracticeMore(open) {
+  const b = $('#p-more-toggle'), box = $('#p-more-box');
+  if (!b || !box) return;
+  box.style.display = open ? '' : 'none';
+  b.textContent = open ? '收起 ▴' : '更多设置 ▾';
+}
+$('#p-more-toggle').onclick = () => setPracticeMore($('#p-more-box').style.display === 'none');
+setPracticeMore(false);
+
 /* 模考时长只在勾了「🎯 模考模式」时才有意义：不勾就灰掉。
    以前它一直亮着 —— 改完时长点「开始刷题」，进的却是普通练习，白改一场。 */
 function syncExamMin() {
@@ -4278,12 +4303,6 @@ document.addEventListener('change', e => {
   const isDst = t.id === 'mg-dst';
   if (isSrc || isMode || isDst) syncMergePreview();
 });
-$('#bank-up').onclick = () => {
-  if (moveBank(S.activeBank, -1)) refreshBankUI(); else toast('已经在最前面');
-};
-$('#bank-down').onclick = () => {
-  if (moveBank(S.activeBank, 1)) refreshBankUI(); else toast('已经在最后面');
-};
 $('#bank-rename').onclick = () => { clearBmUndo(); renameBank(S.activeBank); };
 $('#bank-del').onclick = () => {
   if (S.banks.length <= 1) return toast('至少保留一个题库');
@@ -4424,6 +4443,8 @@ function renderBankMgr() {
         '<input type="checkbox" class="bm-pick" data-pick="' + esc(b.id) + '"' + (BM.pick.has(b.id) ? ' checked' : '') + ' />' +
         '<span class="nm" data-open="' + esc(b.id) + '" title="点一下切到这个题库">' + esc(b.name) + '</span>' +
         '<span class="meta">' + b.questions.length + ' 题' + (wr ? ' · 错 ' + wr : '') + '</span>' +
+        '<button class="iconbtn mv" data-up="' + esc(b.id) + '" title="上移">↑</button>' +
+        '<button class="iconbtn mv" data-down="' + esc(b.id) + '" title="下移">↓</button>' +
         '<button class="iconbtn" data-ren="' + esc(b.id) + '" title="重命名">✎</button>' +
         '<button class="iconbtn" data-del="' + esc(b.id) + '" title="删除这份题库">🗑️</button>' +
         '</div>';
@@ -4468,6 +4489,14 @@ function renderBankMgr() {
   $$('[data-ren]', box).forEach(el => el.onclick = e => {
     if (e && e.stopPropagation) e.stopPropagation();
     renameBank(el.dataset.ren);
+  });
+  // ↑↓ 行内排序：不用再进「⋯ 更多」抽屉找当前库
+  $$('[data-up],[data-down]', box).forEach(el => el.onclick = e => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    const id = el.dataset.up || el.dataset.down;
+    const dir = el.dataset.up ? -1 : 1;
+    if (moveBank(id, dir)) refreshBankUI();
+    else toast(dir < 0 ? '已经在最前面' : '已经在最后面');
   });
   // 删整类
   $$('[data-delcat]', box).forEach(el => el.onclick = e => {
