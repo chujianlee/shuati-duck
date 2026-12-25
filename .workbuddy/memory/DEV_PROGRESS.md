@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | 本地版本 | v18.27（`index.html` + `桌面版/刷题鸭.html`） |
-| Git | 本地 `main`，纯本地仓库无 remote；最近提交 `ebeebf3` |
+| Git | 本地 `main`，纯本地仓库无 remote；最近提交 `f32e303` |
 | 单测 | `node tests/unit.js` → 1533 项全绿 |
 | 闭环验收 | `node tests/dev-loop.js` → 全绿；`v1827-e2e.js` 10/10；回归 `v1817-e2e` 21/21 / `v1826-e2e` 15/15 / `v1815-e2e` 17/17 / `exam-e2e` 全绿 / `v1825-e2e` 18/18 / `mobile-flow-e2e` 15/15 |
 | 线上 | v18.27，SW `shuati-duck-v9`（2026-12-25 统一上线 v18.26 + v18.27，链接 `?sharecode=IHSDFXOMZA` 不变） |
@@ -38,7 +38,7 @@
 | 12-25 | 部署 | 界面瘦身四刀后线上与分享包落后本地四轮 | HP 同意后统一上线 v18.25（SW `v7`→`v8`）、重出 `分享包/刷题鸭_分享版_v18.25` + zip | 线上 curl 核验 v18.25 / SW v8；密钥扫描干净；四线一致 | `6f76d0b` |
 | 12-25 | 修 bug | 答错点「顺藤摸瓜」练完 3 道后「继续答题」从头重答，原练习的答题记忆丢失 | `startList` 整体替换 `P`/`S.practice` 前用 `practiceSnapshot()` 挂起原会话（`KM.saved` + `S.practice.suspended`）；`persistPractice/clearPractice/hasResume/renderResumeCard/resumePractice` 支持挂起书签；结算页「结束」变「↩️ 回到刚才的练习」直接回断点；非顺藤摸瓜入口 `clearSuspended()` | `unit.js` 1509 项 / `v1826-e2e` 15/15 + 6 套回归全绿 | `774bc0c` |
 | 12-25 | 修 bug | 选项乱序成功后，解析里的选项字母（如「（B 对）」）不跟着变，与「正确答案：A」自相矛盾 | 新增 `explainDispText(text, map)`：按展示映射换算「选 B / B 项 /（A 错）/ B 对、A 错 / A、D 是…」等明确引用，英文词、芯片型号、公式不碰；`objFeedbackHTML` 的解析与记忆卡、`exReviewRowHTML` 展开解析统一改用换算后文本 | `unit.js` 1533 项 / `v1827-e2e` 10/10 + 6 套回归全绿 | `69ab073` |
-| 12-25 | 部署 | v18.26 + v18.27 本地/桌面版验证完，线上与分享包落后两轮 | HP 同意后统一上线 v18.27（`.publish/index.html` 同步、SW `v8`→`v9`）、重出 `分享包/刷题鸭_分享版_v18.27` + zip（9 文件 / UTF-8 名标志 / 顶层文件夹）；`share-pkg-e2e` 改为自动挑最新 zip 并按包内版本断言 | 线上 curl 核验 v18.27 / SW v9 / `explainDispText` 在位；密钥扫描干净；`share-pkg-e2e` 13/13；`dev-loop.js` 19/19；四线一致 | 待提交 |
+| 12-25 | 部署 | v18.26 + v18.27 本地/桌面版验证完，线上与分享包落后两轮 | HP 同意后统一上线 v18.27（`.publish/index.html` 同步、SW `v8`→`v9`）、重出 `分享包/刷题鸭_分享版_v18.27` + zip（9 文件 / UTF-8 名标志 / 顶层文件夹）；`share-pkg-e2e` 改为自动挑最新 zip 并按包内版本断言 | 线上 curl 核验 v18.27 / SW v9 / `explainDispText` 在位；密钥扫描干净；`share-pkg-e2e` 13/13；`dev-loop.js` 19/19；四线一致 | `f32e303` |
 
 ## 手机端路线共识（HP 2026-12-24）
 - **先自己考前用，用顺了再给别人** → 走 PWA（网页版加壳），暂不做小程序/原生 APP、不买服务器、不注册账号。
