@@ -1385,12 +1385,14 @@ function toast(msg, type) {
 }
 // cancelText 可选：模考交卷确认里「取消」其实是「继续答题」，说清楚比说「取消」有用
 // onCancel 可选：取消 / 点 ✕ / 点遮罩都走这个出口，覆盖前确认靠它知道用户放弃了
-function modal(title, bodyHTML, onOk, okText, cancelText, onCancel) {
+// extraBtn 可选：{ text, onClick } 第三个按钮（如「🔀 合并留进度」），排在取消和确定之间
+function modal(title, bodyHTML, onOk, okText, cancelText, onCancel, extraBtn) {
   const root = $('#modal-root');
   root.innerHTML = '<div class="mask"><div class="modal"><div class="hd"><h4>' + esc(title) +
     '</h4><button class="iconbtn" data-close>✕</button></div><div class="bd">' + bodyHTML +
     '</div><div class="ft"><button class="btn" data-close>' + esc(cancelText || '取消') +
-    '</button><button class="btn primary" data-ok>' +
+    '</button>' + (extraBtn ? '<button class="btn" data-extra>' + esc(extraBtn.text) + '</button>' : '') +
+    '<button class="btn primary" data-ok>' +
     esc(okText || '确定') + '</button></div></div></div>';
   const close = () => (root.innerHTML = '');
   const cancel = () => { if (onCancel) { try { onCancel(); } catch (e) {} } close(); };
@@ -1405,6 +1407,15 @@ function modal(title, bodyHTML, onOk, okText, cancelText, onCancel) {
     try { r = onOk ? onOk() : true; } catch (err) { console.error(err); r = true; }
     if (r !== false && root.innerHTML === before) close();
   };
+  if (extraBtn) {
+    const eb = $('[data-extra]', root);
+    if (eb) eb.onclick = () => {
+      const before = root.innerHTML;
+      let r = true;
+      try { r = extraBtn.onClick ? extraBtn.onClick() : true; } catch (err) { console.error(err); r = true; }
+      if (r !== false && root.innerHTML === before) close();
+    };
+  }
 }
 function loadScript(src) {
   return new Promise((res, rej) => {
@@ -1422,9 +1433,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.20';
-const APP_VER_DATE = '12-24';
+const APP_VER = '18.21';
+const APP_VER_DATE = '12-25';
 const APP_VER_LOG = [
+  { v: '18.21', d: '12-25', t: '新增「🔀 合并留进度」恢复：手机导入电脑备份时可选按题合并——题干/选项/答案/解析以备份为准，已练次数、错题复习、收藏、错因、知识点掌握度与模考成绩取并集，不再整块冲掉手机上刷出来的进度' },
   { v: '18.20', d: '12-24', t: '覆盖式恢复加二次确认：手机上把完整备份当题库粘贴/拖进来时，先摆出「本机现状 vs 备份内容」再问一句，点「先不覆盖」本机题库与错题进度一字节不动' },
   { v: '18.19', d: '12-24', t: '修「恢复备份后选项乱序失效」：applyBackupObject 重置 S 时补回 shuffleOpts 默认 true，手机导入电脑备份后打乱选项继续生效' },
   { v: '18.18', d: '12-24', t: '解析板块结构化：把平铺一大段文字拆成要点条目、关键词自动高亮加粗，并补「🔑 记这几个词」「💡 联想一下」两块本地记忆卡（离线不花钱）；AI 出题提示词也要求用 **加粗** 标关键词、① ② ③ 分要点' },
@@ -5006,26 +5018,149 @@ function applyBackupObject(d) {
   refreshBankUI();
   return v;
 }
-/* 覆盖前确认：手机上「粘贴题库」/「拖入文件」经常其实粘的是整份备份，
-   直接 applyBackupObject 会把手机上已经做过的错题进度整块替换掉。
-   先把「本机现状 vs 备份内容」摆出来，用户点「覆盖恢复」才落盘。 */
-function confirmBackupOverwrite(d, fname) {
+/* ---------- 合并式恢复（v18.21）：手机导入电脑备份不丢已刷进度 ----------
+   题干 / 选项 / 答案 / 解析以备份为准（电脑是题库主本），
+   练习次数 / 错题复习 / 收藏 / 错因 / 知识点掌握度取两边并集。 */
+function mergeBackupQ(localQ, bakQ) {
+  if (!localQ) return bakQ;
+  if (!bakQ) return localQ;
+  const a = localQ, b = bakQ;
+  const out = Object.assign({}, b);   // 内容听备份
+  const sa = a.st || {}, sb = b.st || {}, wa = a.wrong || {}, wb = b.wrong || {};
+  const ra = a.rev || {}, rb = b.rev || {};
+  const hasWrong = !!(a.wrong || b.wrong), hasRev = !!(a.rev || b.rev);
+  out.st = {
+    seen: Math.max(num(sa.seen), num(sb.seen)),
+    ok: Math.max(num(sa.ok), num(sb.ok)),
+    no: Math.max(num(sa.no), num(sb.no)),
+    last: Math.max(num(sa.last), num(sb.last))
+  };
+  // wrong / rev 互斥：任一边有错题调度就只留 wrong，别把另一边的 rev 也并进来
+  // （两边都没有时必须是 null，不能造空对象，否则错题本会被灌满）
+  out.wrong = hasWrong ? {
+    level: Math.max(num(wa.level), num(wb.level)),
+    nextAt: Math.max(num(wa.nextAt), num(wb.nextAt)),
+    cnt: Math.max(num(wa.cnt), num(wb.cnt)),
+    last: Math.max(num(wa.last), num(wb.last))
+  } : null;
+  out.rev = out.wrong ? null : (hasRev ? {
+    level: Math.max(num(ra.level), num(rb.level)),
+    nextAt: Math.max(num(ra.nextAt), num(rb.nextAt))
+  } : null);
+  out.star = !!(a.star || b.star);
+  out.bad = !!(a.bad || b.bad);
+  out.needAnswer = !!(a.needAnswer || b.needAnswer);
+  const ka = a.km || {}, kb = b.km || {};
+  out.km = (ka.lv || kb.lv) ? {
+    lv: Math.max(num(ka.lv), num(kb.lv)),
+    streak: Math.max(num(ka.streak), num(kb.streak)),
+    last: Math.max(num(ka.last), num(kb.last)) || null
+  } : null;
+  out.cause = a.cause || b.cause || '';
+  return out;
+}
+function mergeBackupQuestions(localQs, bakQs) {
+  const out = [], byId = {}, byStem = {};
+  (localQs || []).forEach(q => {
+    if (!q) return;
+    out.push(q);
+    if (q.id) byId[q.id] = q;
+    const k = stemKey(q.stem);
+    if (k && !byStem[k]) byStem[k] = q;
+  });
+  const used = new Set(), result = [];
+  (bakQs || []).forEach(q => {
+    if (!q) return;
+    const k = stemKey(q.stem);
+    const local = (q.id && byId[q.id]) || (k && byStem[k]) || null;
+    result.push(mergeBackupQ(local, q));
+    if (local) used.add(local);
+  });
+  out.forEach(q => { if (!used.has(q)) result.push(q); });
+  return result;
+}
+function mergeBackupBanks(localBanks, bakBanks) {
+  const out = [], byId = {}, byName = {};
+  (localBanks || []).forEach(bk => {
+    if (!bk) return;
+    const n = Object.assign({}, bk, { questions: (bk.questions || []).slice() });
+    if (bk.id) byId[bk.id] = n;
+    if (bk.name && !byName[bk.name]) byName[bk.name] = n;
+    out.push(n);
+  });
+  (bakBanks || []).forEach(bk => {
+    if (!bk) return;
+    const t = (bk.id && byId[bk.id]) || (bk.name && byName[bk.name]) || null;
+    if (!t) {
+      const n = Object.assign({}, bk, { questions: (bk.questions || []).slice() });
+      if (bk.id) byId[bk.id] = n;
+      if (bk.name) byName[bk.name] = n;
+      out.push(n);
+      return;
+    }
+    if (!t.name && bk.name) t.name = bk.name;
+    if (!t.cat && bk.cat) t.cat = bk.cat;
+    t.questions = mergeBackupQuestions(t.questions, bk.questions);
+  });
+  return out;
+}
+function mergeExamLogs(a, b) {
+  const seen = {}, out = [];
+  (Array.isArray(a) ? a : []).concat(Array.isArray(b) ? b : []).forEach(r => {
+    if (!r || typeof r !== 'object') return;
+    const k = String(r.at || '') + '|' + String(r.name || '') + '|' + String(r.acc || '');
+    if (seen[k]) return;
+    seen[k] = 1; out.push(r);
+  });
+  out.sort((x, y) => num(x.at) - num(y.at));
+  return out.slice(-EXAM_LOG_CAP);
+}
+/* 合并恢复落盘：以当前 S 为底（本机偏好/断点/考试计划都不动），只换题库与统计；
+   恢复前同样留 _bak 与快照，万一合错了还能从「🛟 找回数据」回退。 */
+function applyBackupMerge(d) {
+  const v = validateBackup(d);
+  if (!v.ok) throw new Error(v.err);
+  try { if (countQs(S) > 0) { storage.setItem(LS_BAK, JSON.stringify(S)); pushSnap(S); } } catch (e) {}
+  const merged = Object.assign({}, S, {
+    banks: mergeBackupBanks(S.banks, d.banks || []),
+    log: syncMergeLog(S.log, d.log),
+    examLog: mergeExamLogs(S.examLog, d.examLog),
+    activeBank: S.activeBank || d.activeBank || ''
+  });
+  if (d.theme === 'dark' || d.theme === 'light') merged.theme = d.theme;
+  storage.setItem(LS, JSON.stringify(merged));
+  S = { banks: [], activeBank: null, ai: S.ai, log: {}, theme: merged.theme, sources: [], shuffleOpts: true };
+  load(); refreshBankUI();
+  return v;
+}
+// 恢复成功提示：合并模式报「合并后的实际题数」，别只报备份文件里的题数（会让人以为本机题被吞了）
+function backupDoneMsg(act, v) {
+  return '✅ ' + (act === 'merge' ? '已合并（保留本机进度）：'
+    : '已恢复：') + (act === 'merge'
+      ? S.banks.length + ' 个题库 / ' + countQs(S) + ' 道题（合并后）'
+      : v.banks + ' 个题库 / ' + v.questions + ' 道题');
+}
+/* 恢复前确认：手机上「粘贴题库」/「拖入文件」经常其实粘的是整份备份，
+   先把「本机现状 vs 备份内容」摆出来，给「🔀 合并留进度 / 覆盖恢复 / 先不覆盖」三个明确出口。 */
+function confirmBackupRestore(d, fname) {
   const v = validateBackup(d);
   if (!v.ok) return Promise.reject(new Error(v.err));
   const curBanks = S.banks.length, curQs = countQs(S);
   const curDone = S.banks.reduce((a, b) => a + (b.questions || []).filter(q => q.st && q.st.seen).length, 0);
   const body = '<p>检测到这是<b>完整备份</b>' + (fname ? '（' + esc(fname) + '）' : '') +
-    '：' + v.banks + ' 个题库 / ' + v.questions + ' 道题。恢复会<b>覆盖</b>本机现有数据。</p>' +
+    '：' + v.banks + ' 个题库 / ' + v.questions + ' 道题。</p>' +
     '<div class="mg-hintbox">本机当前：' + curBanks + ' 个题库 / ' + curQs + ' 道题' +
-    (curDone ? '，已练 ' + curDone + ' 题' : '') +
-    '。恢复前会自动留一份到「🛟 找回数据」，误覆盖也能捞回来。</div>' +
-    '<p class="muted" style="font-size:11.5px;margin:8px 0 0">' +
-    '只是想<b>追加</b>题库，请点「先不覆盖」，改用「📥 导入题库」。</p>';
+    (curDone ? '，已练 ' + curDone + ' 题' : '') + '。</div>' +
+    '<p class="muted" style="font-size:11.5px;margin:8px 0 0;line-height:1.7">' +
+    '<b>🔀 合并留进度</b>：题目内容听备份，保留本机已练、错题复习、收藏、错因与掌握度（手机推荐）；' +
+    '<b>覆盖恢复</b>：整份替换为本机这份。两种都会先自动留快照到「🛟 找回数据」。<br>' +
+    '只是想<b>追加</b>题库请点「先不覆盖」，改用「📥 导入题库」。</p>';
   return new Promise(resolve => {
     let settled = false;
-    const done = ok => { if (!settled) { settled = true; resolve(ok); } };
-    modal('⚠ 这是备份，要覆盖恢复吗？', body,
-      () => { done(true); return true; }, '覆盖恢复', '先不覆盖', () => done(false));
+    const done = act => { if (!settled) { settled = true; resolve(act); } };
+    modal('⚠ 这是备份，怎么恢复？', body,
+      () => { done('overwrite'); return true; }, '覆盖恢复', '先不覆盖', () => done('cancel'),
+      { text: '🔀 合并留进度', onClick: () => { done('merge'); return true; } });
   });
 }
 $('#restore-file').onchange = async e => {
@@ -5033,9 +5168,10 @@ $('#restore-file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
     const d = JSON.parse(await f.text());
-    if (!(await confirmBackupOverwrite(d, f.name))) { toast('已取消覆盖，本机数据没动'); return; }
-    const v = applyBackupObject(d);
-    toast('✅ 备份已恢复：' + v.banks + ' 个题库 / ' + v.questions + ' 道题', 'long');
+    const act = await confirmBackupRestore(d, f.name);
+    if (act === 'cancel') { toast('已取消恢复，本机数据没动'); return; }
+    const v = act === 'merge' ? applyBackupMerge(d) : applyBackupObject(d);
+    toast(backupDoneMsg(act, v), 'long');
   } catch (err) { toast('恢复失败：' + err.message, 'long'); }
   finally { e.target.value = ''; }
 };
@@ -5061,11 +5197,11 @@ $('#btn-paste-restore').onclick = () => modal('粘贴备份内容（手机搬家
       const v = validateBackup(d);
       if (!v.ok) { toast('恢复失败：' + v.err, 'long'); return false; }
       // 确认弹窗会顶掉粘贴弹窗，所以这里返回 true 让粘贴框让位
-      confirmBackupOverwrite(d, '粘贴的备份').then(ok => {
-        if (!ok) { toast('已取消覆盖，本机数据没动'); return; }
+      confirmBackupRestore(d, '粘贴的备份').then(act => {
+        if (act === 'cancel') { toast('已取消恢复，本机数据没动'); return; }
         try {
-          const r = applyBackupObject(d);
-          toast('✅ 已恢复 ' + r.banks + ' 个题库 / ' + r.questions + ' 道题', 'long');
+          const r = act === 'merge' ? applyBackupMerge(d) : applyBackupObject(d);
+          toast(backupDoneMsg(act, r), 'long');
         } catch (err) { toast('恢复失败：' + err.message, 'long'); }
       });
       return true;
@@ -5392,15 +5528,13 @@ $$('.js-paste-bank').forEach(b => { b.onclick = () => openPasteBank(); });
 // 备份文件（{"banks":[...]}）混在题库导入里：直接按「恢复备份」落地。
 // 手机上用户分不清「题库 JSON」和「备份 JSON」，拿到哪个都得能用。
 async function applyBackupPack(pack, fname) {
-  if (!(await confirmBackupOverwrite(pack.data, fname || '粘贴内容'))) {
-    toast('已取消覆盖，本机数据没动'); return 0;
-  }
-  const v = applyBackupObject(pack.data);
+  const act = await confirmBackupRestore(pack.data, fname || '粘贴内容');
+  if (act === 'cancel') { toast('已取消恢复，本机数据没动'); return 0; }
+  const v = act === 'merge' ? applyBackupMerge(pack.data) : applyBackupObject(pack.data);
   filters.cat = '';
   save(); refreshBankUI();
   gotoLibraryAfterImport();
-  toast('✅ 这是备份文件，已按「恢复备份」处理：' + v.banks + ' 个题库 / ' +
-    v.questions + ' 道题（来自 ' + (fname || '粘贴内容') + '）', 'long');
+  toast(backupDoneMsg(act, v) + '（来自 ' + (fname || '粘贴内容') + '）', 'long');
   return 1;
 }
 
@@ -5433,10 +5567,9 @@ async function importBankFiles(items) {
     let bi = 0, bq = 0;
     for (const p of backups) {
       try {
-        if (!(await confirmBackupOverwrite(p.pack.data, p.it.file.name))) {
-          toast('已跳过 ' + p.it.file.name + '，本机数据没动'); continue;
-        }
-        const v = applyBackupObject(p.pack.data);
+        const act = await confirmBackupRestore(p.pack.data, p.it.file.name);
+        if (act === 'cancel') { toast('已跳过 ' + p.it.file.name + '，本机数据没动'); continue; }
+        const v = act === 'merge' ? applyBackupMerge(p.pack.data) : applyBackupObject(p.pack.data);
         bi += v.banks; bq += v.questions;
       } catch (err) { toast('恢复失败：' + p.it.file.name + '（' + err.message + '）', 'long'); }
     }

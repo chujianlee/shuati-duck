@@ -1507,7 +1507,7 @@ group('AI 接口与密钥');
     $2('#btn-paste-restore').onclick();
     $2('[data-ok]', $2('#modal-root')).onclick();
     // v18.20：覆盖式恢复先弹二次确认，用户点「覆盖恢复」才真正落盘
-    ok('粘贴恢复先弹覆盖确认框', /要覆盖恢复吗/.test($2('#modal-root').innerHTML));
+    ok('粘贴恢复先弹覆盖确认框', /怎么恢复/.test($2('#modal-root').innerHTML));
     $2('[data-ok]', $2('#modal-root')).onclick();
     await Promise.resolve(); await Promise.resolve();
     eq('粘贴恢复后题库数', R2('S').banks.length, 2);
@@ -4176,7 +4176,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.20', /const APP_VER = '18\.20'/.test(html2));
+    ok('版本号升到 18.21', /const APP_VER = '18\.21'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4413,12 +4413,12 @@ group('自动备份到文件（数据不丢）');
     // 1) 取消路径：点遮罩关掉确认框，本机数据一字节不动
     const pCancel = R('applyBackupPack(pack, "电脑备份.json")');
     const body = root().innerHTML;
-    ok('弹出覆盖确认框', /要覆盖恢复吗/.test(body));
+    ok('弹出覆盖确认框', /怎么恢复/.test(body));
     ok('确认框标出来源文件名', /电脑备份\.json/.test(body));
     ok('确认框显示备份内容', /1 个题库 \/ 1 道题/.test(body));
     ok('确认框显示本机现状与已练题数', /本机当前：1 个题库 \/ 2 道题，已练 1 题/.test(body));
     ok('确认框提示追加题库该走导入', /导入题库/.test(body));
-    ok('有「先不覆盖」与「覆盖恢复」两个明确按钮', /先不覆盖/.test(body) && /覆盖恢复/.test(body));
+    ok('三个明确出口都在', /先不覆盖/.test(body) && /覆盖恢复/.test(body) && /合并留进度/.test(body));
     eq('弹确认框时还没落盘', R('localStorage.getItem(LS)'), rawBefore);
     eq('弹确认框时内存也没被换掉', R('S.banks.length'), 1);
     fireCancel();
@@ -4438,9 +4438,96 @@ group('自动备份到文件（数据不丢）');
 
     // 3) 非法备份不弹确认、直接报错
     let badMsg = '';
-    try { await R('confirmBackupOverwrite({ foo: 1 }, "错.json")'); }
+    try { await R('confirmBackupRestore({ foo: 1 }, "错.json")'); }
     catch (e) { badMsg = e.message; }
     ok('非法备份给出明确中文原因', /缺少 banks 字段/.test(badMsg), badMsg);
+  }
+
+  /* ==================== v18.21 合并式恢复（保留本机进度） ==================== */
+  group('v18.21 合并留进度·内容听备份、进度取并集');
+  {
+    const local = {
+      banks: [{ id: 'bk1', name: '数据库', cat: '', created: 1, questions: [
+        { id: 'q1', type: 'single', stem: '2NF 消除什么？', options: ['部分依赖', '传递依赖', '多值依赖', '函数依赖'],
+          answer: 'A', explanation: '旧解析', tags: ['数据库'], difficulty: 3, source: '', needAnswer: false,
+          star: true, bad: false, cause: 'B', km: { lv: 2, streak: 1, last: 100 },
+          st: { seen: 5, ok: 3, no: 2, last: 100 },
+          wrong: { level: 1, nextAt: '2026-01-01', cnt: 2, last: 100 }, rev: null },
+        { id: 'q2', type: 'judge', stem: '本机独有题', answer: 'T', explanation: '本机解析',
+          st: { seen: 2, ok: 2, no: 0, last: 90 }, wrong: null, rev: null }
+      ]}],
+      activeBank: 'bk1', theme: 'light', examName: '数据库期末',
+      log: { '2026-12-20': { n: 10, ok: 8 } },
+      examLog: [{ at: 100, name: '数据库期末', acc: 70 }]
+    };
+    const backup = {
+      banks: [
+        { id: 'bk1', name: '数据库', cat: '专业课', created: 1, questions: [
+          { id: 'q1', type: 'single', stem: '2NF 消除什么？', options: ['传递依赖', '部分依赖', '多值依赖', '函数依赖'],
+            answer: 'B', explanation: '新解析：**2NF** 消除部分依赖', tags: ['数据库'], difficulty: 3, source: '',
+            needAnswer: false, star: false, bad: false, cause: '',
+            st: { seen: 1, ok: 1, no: 0, last: 50 }, wrong: null, rev: { level: 0, nextAt: '2026-02-01' } },
+          { id: 'q9', type: 'single', stem: '备份新增题', options: ['甲', '乙'], answer: 'A', explanation: '新题解析' }
+        ]},
+        { id: 'bk2', name: '教育学', cat: '教育学', created: 2, questions: [
+          { id: 'q10', type: 'judge', stem: '教育学新增题', answer: 'T' }
+        ]}
+      ],
+      activeBank: 'bk1', theme: 'dark',
+      log: { '2026-12-21': { n: 5, ok: 4 } },
+      examLog: [{ at: 100, name: '数据库期末', acc: 70 }, { at: 200, name: '数据库期末', acc: 85 }]
+    };
+    const R = boot({ storage: { [LS_KEY]: JSON.stringify(local) } });
+    R(`var bak = ${JSON.stringify(backup)};`);
+    R('localStorage').removeItem(LS_KEY + '_snaps');
+    const rawBefore = R('localStorage.getItem(LS)');
+    const root = () => R('$("#modal-root")');
+    const fireExtra = () => R('$("[data-extra]", $("#modal-root")).onclick()');
+
+    // 三个出口都齐全，点「🔀 合并留进度」返回 'merge' 且未落盘
+    const p = R('confirmBackupRestore(bak, "电脑备份.json")');
+    ok('确认框给出合并按钮', /合并留进度/.test(root().innerHTML));
+    fireExtra();
+    eq('点合并返回 merge', await p, 'merge');
+    eq('弹确认框时还没落盘', R('localStorage.getItem(LS)'), rawBefore);
+
+    // 走真实入口 applyBackupPack → 合并分支
+    R(`var pack = parseBankFile('电脑备份.json', JSON.stringify(bak));`);
+    const pr = R('applyBackupPack(pack, "电脑备份.json")');
+    fireExtra();
+    eq('合并入口返回 1', await pr, 1);
+
+    const banks = R('S.banks');
+    const q1 = banks[0].questions.find(q => q.id === 'q1');
+    eq('合并后题库数 = 本机 + 备份新增库', banks.length, 2);
+    eq('备份的分类补齐到已有题库', banks[0].cat, '专业课');
+    eq('题目内容以备份为准（解析）', q1.explanation, '新解析：**2NF** 消除部分依赖');
+    eq('题目内容以备份为准（答案）', q1.answer, 'B');
+    eq('本机练习次数不丢', q1.st.seen, 5);
+    eq('本机答对次数不丢', q1.st.ok, 3);
+    ok('本机错题调度不丢', q1.wrong && q1.wrong.cnt === 2);
+    eq('wrong 与 rev 仍互斥（不被备份 rev 污染）', q1.rev, null);
+    eq('本机收藏保留', q1.star, true);
+    eq('本机错因标签保留', q1.cause, 'B');
+    eq('本机掌握度保留', q1.km.lv, 2);
+    ok('本机独有题保留', banks[0].questions.some(q => q.id === 'q2'));
+    ok('备份新增题合入', banks[0].questions.some(q => q.id === 'q9'));
+    ok('备份新增题库合入', banks[1].name === '教育学' && banks[1].questions[0].id === 'q10');
+    eq('本机考试计划等偏好不丢', R('S.examName'), '数据库期末');
+    eq('每日统计合并', Object.keys(R('S.log')).sort(), ['2026-12-20', '2026-12-21']);
+    eq('模考成绩去重且按时间排序', R('S.examLog').length, 2);
+    eq('模考成绩最新一次来自备份', R('S.examLog')[1].acc, 85);
+    eq('合并前留了快照可回退', R('readSnaps')().length, 1);
+
+    // 纯函数级：两边都没有错题时不会凭空造出 wrong / rev
+    const mQ = R('mergeBackupQ')(
+      { id: 'x', stem: 'x', st: { seen: 1, ok: 1, no: 0, last: 1 }, wrong: null, rev: null },
+      { id: 'x', stem: 'x', st: { seen: 2, ok: 1, no: 1, last: 2 }, wrong: null, rev: null });
+    eq('无错题不造空 wrong', mQ.wrong, null);
+    eq('无复习不造空 rev', mQ.rev, null);
+    eq('统计取较大值', mQ.st.seen, 2);
+    ok('合并提示报合并后实际题数', /2 个题库 \/ 4 道题（合并后）/.test(R('backupDoneMsg')('merge', { banks: 2, questions: 3 })));
+    ok('覆盖提示报备份题数', /已恢复：2 个题库 \/ 3 道题/.test(R('backupDoneMsg')('overwrite', { banks: 2, questions: 3 })));
   }
 
   report();

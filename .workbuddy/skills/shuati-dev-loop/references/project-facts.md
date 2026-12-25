@@ -5,13 +5,13 @@
 - 主交付 = 单文件 `index.html`（CSS/JS 全内联，无构建，双击即用）。桌面版 = `chrome --app=<百分号编码 file URL>` + 快捷方式，用 `node tools/build-desktop.js` 同步。
 - **不出网**：数据全存 localStorage（主 key `shuati_duck_v1`），6 槽：`shuati_duck_v1` / `_bak` / `_snaps` / `_origin` / `_aikey` / `_wf`（错题筛选，故意不进主存档）。
 - **出题双路线并存**：有 Key「一键生成」，没 Key「提示词 + 粘贴 JSON」。删任一条都违背用户选择。
-- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v6`，线上 v18.20；分享包 `分享包/刷题鸭_分享版_v18.20/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
+- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v6`，线上与分享包 v18.20；本地/桌面版 v18.21 待上线；分享包 `分享包/刷题鸭_分享版_v18.20/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
 
 ## 改代码必守
 
 - `load()` 是白名单逐行搬运：给 `S` 加顶层字段**必须在 `load()` 补一行**，否则刷新即丢。`makeBank()` 必须传 `keepId`，否则 `activeBank` 漂回第一个库。
 - **`applyBackupObject()` 重置 `S` 时也要补新字段默认值**（v18.19 踩坑）：它把 S 重置成精简对象后再 `load()`，而 `load()` 只在备份里带该字段时才覆盖；少了默认值，恢复老备份后 `shuffleOpts` 变 undefined → 选项乱序静默失效。
-- 手机端数据通路（HP 2026-12-24 选定 PWA，先自己考前用）：电脑「⬇ 导出备份 JSON」→ 微信发给自己 → 手机「⬆ 导入题库」或「📋 粘贴备份内容」自动识别为恢复备份；**恢复是覆盖式**，会替换手机上已有存档（恢复前自动留 `_bak` 快照，且 v18.20 起所有覆盖恢复入口都先过 `confirmBackupOverwrite()` 二次确认）。
+- 手机端数据通路（HP 2026-12-24 选定 PWA，先自己考前用）：电脑「⬇ 导出备份 JSON」→ 微信发给自己 → 手机「⬆ 导入题库」或「📋 粘贴备份内容」自动识别为恢复备份；默认覆盖式（会替换手机上已有存档，恢复前自动留 `_bak` 快照），v18.20 起先过 `confirmBackupRestore()` 二次确认，v18.21 起可选「🔀 合并留进度」保留手机上已刷的错题/掌握度进度。
 - `normQ()` 是题目字段白名单：新增题目字段必须补这里。
 - `save()` 写 `S.savedAt`，启动那次除外（`booting`）；**空存档绝不覆盖好备份**（写 `_bak` 前 `countQs(prev)>0`）。
 - `maybeDailyBak()` 必须在 `save()` 序列化之前，否则 day 落不进这次写入 → 重复下载；触屏跳过。
@@ -61,7 +61,8 @@ State = { banks[], activeBank, ai{}, log{}, theme, sources[], sync, examLog[]（
 - 改中文 `.txt` 别用 Python text-mode 重写（会把 CRLF 折成 LF），用 `rb/wb` + 显式 `\r\n`。
 - `.bat` 必须 ASCII + CRLF + 无 BOM；`.ps1` 必须 UTF-8 带 BOM。
 - 解析结构化（v18.18）：`explainHTML` 分号切分**别加长度阈值**；`explainKeys` 过滤 `→` 推导式；`explainHooks` 先 `mdPlain` 剥 `**` 再匹配。
-- 恢复备份（v18.19/v18.20）：`applyBackupObject()` 重置 `S` 必须补 `shuffleOpts: true` 等新偏好默认值；**所有覆盖式恢复入口**都要过 `confirmBackupOverwrite()`（粘贴题库/拖入备份/`#restore-file`/`#btn-paste-restore`），「🛟 找回数据」本身已有确认不重复弹。
+- 恢复备份（v18.19/v18.20/v18.21）：`applyBackupObject()` 重置 `S` 必须补 `shuffleOpts: true` 等新偏好默认值；**所有覆盖式恢复入口**都要过 `confirmBackupRestore()`（粘贴题库/拖入备份/`#restore-file`/`#btn-paste-restore`），「🛟 找回数据」本身已有确认不重复弹。三选一出口：`'overwrite' | 'merge' | 'cancel'`；合并走 `applyBackupMerge()`（内容听备份、进度取并集）。
+- 合并题记录两个坑：① `const wa = a.wrong || {}` 之后不能用 `wa || wb` 判有无错题（恒真，会造空 `wrong` 灌满错题本），要先 `hasWrong = !!(a.wrong || b.wrong)`；② `wrong` 与 `rev` 互斥，有 `wrong` 时不并进另一边的 `rev`。
 - `modal()` 的 `onOk` 里再开新弹窗（如「粘贴备份 → 覆盖确认」）时，靠 `root.innerHTML === before` 判断才不会把新弹窗顺手关掉；DOM stub 的 querySelector 按 selector 缓存，复用 `$('[data-ok]', root)` 重绑 `onclick` 即可测两步弹窗。
 - `<input type=file>` 的 `e.target.value = ''` 务必放 `finally`，否则用户点「先不覆盖」后重选同一个文件不触发 `onchange`。
 - 手机端路线（HP 2026-12-24）：先自己考前用 → PWA + 备份导入/粘贴恢复；暂不做小程序/原生 APP、不买服务器、不注册账号。`小程序版/` 与 `同步服务/` 保留备选。
