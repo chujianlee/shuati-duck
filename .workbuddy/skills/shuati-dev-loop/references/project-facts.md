@@ -5,7 +5,7 @@
 - 主交付 = 单文件 `index.html`（CSS/JS 全内联，无构建，双击即用）。桌面版 = `chrome --app=<百分号编码 file URL>` + 快捷方式，用 `node tools/build-desktop.js` 同步。
 - **不出网**：数据全存 localStorage（主 key `shuati_duck_v1`），6 槽：`shuati_duck_v1` / `_bak` / `_snaps` / `_origin` / `_aikey` / `_wf`（错题筛选，故意不进主存档）。
 - **出题双路线并存**：有 Key「一键生成」，没 Key「提示词 + 粘贴 JSON」。删任一条都违背用户选择。
-- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v6`，线上与分享包 v18.20；本地/桌面版 v18.21 待上线；分享包 `分享包/刷题鸭_分享版_v18.20/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
+- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v7`，四线一致 v18.21；分享包 `分享包/刷题鸭_分享版_v18.21/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
 
 ## 改代码必守
 
