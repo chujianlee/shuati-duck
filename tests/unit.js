@@ -4178,7 +4178,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.28', /const APP_VER = '18\.28'/.test(html2));
+    ok('版本号升到 18.29', /const APP_VER = '18\.29'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4796,7 +4796,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsB = require('fs'), pB = require('path');
     const htmlB = fsB.readFileSync(pB.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.28', /const APP_VER = '18\.28'/.test(htmlB));
+    ok('版本号升到 18.29', /const APP_VER = '18\.29'/.test(htmlB));
     ok('新增 pickerSyncExpand', /function pickerSyncExpand\(selId, groups, val, lastVal, expanded\)/.test(htmlB));
     ok('选中值变化时只同步一次自动展开', /if \(pickerSyncExpand\(selId, groups, val, box\._lastVal, PICKER_STATE\.expanded\)\) box\._lastVal = val;/.test(htmlB));
     ok('渲染只认 expanded，不再强制展开当前分类', /const open = !!PICKER_STATE\.expanded\[key\];/.test(htmlB));
@@ -4835,6 +4835,64 @@ group('自动备份到文件（数据不丢）');
     e['p-bank|数据库期末复习'] = false;
     eq('重开后手动收起不被覆盖', S('p-bank', groups, 'cat:数据库期末复习', 'cat:数据库期末复习', e), false);
     eq('重开后收起生效', e['p-bank|数据库期末复习'], false);
+  }
+
+  /* ==================== v18.29 共享题库包 ==================== */
+  group('v18.29 共享题库包·干净导出与按科目勾选载入');
+  {
+    const fsC = require('fs'), pC = require('path');
+    const htmlC = fsC.readFileSync(pC.join(ROOT, 'index.html'), 'utf8');
+    ok('版本号升到 18.29', /const APP_VER = '18\.29'/.test(htmlC));
+    const secOfC = id => {
+      const m = htmlC.match(new RegExp('<section class="view(?: on)?" id="view-' + id + '">'));
+      const a = m ? m.index : -1;
+      const b = htmlC.indexOf('</section>', a);
+      return a < 0 || b < 0 ? '' : htmlC.slice(a, b);
+    };
+    const imp = secOfC('import'), set = secOfC('settings');
+    ok('导出共享题库包按钮在设置页', /id="btn-export-share"/.test(set));
+    ok('共享链接折叠入口在导入页', /id="share-pull-toggle"/.test(imp) && /id="share-pull-box"/.test(imp));
+    ok('共享网址输入与拉取按钮在导入页', /id="share-url"/.test(imp) && /id="btn-share-pull"/.test(imp));
+    ok('折叠区显式初始化', /setSharePull\(false\);/.test(htmlC));
+
+    const R = boot({});
+    const S = R('S');
+    S.ai = { key: 'sk-TESTSECRET0123456789', endpoint: 'https://example.com/v1' };
+    S.examLog = [{ score: 99 }];
+    S.banks = [
+      { id: 'b1', name: '数据库期末题库', cat: '数据库原理与应用', questions: [
+        { id: 'q1', type: 'single', stem: '主键能否为 NULL？', options: ['能', '不能'], answer: 'B',
+          explanation: '不能', tags: ['约束'], difficulty: 3, source: '', needAnswer: false,
+          st: { seen: 5, ok: 1, no: 4 }, wrong: { level: 2, cnt: 4 }, rev: null, cause: 'A',
+          star: true, bad: true, km: 3 }
+      ]},
+      { id: 'b2', name: '信号与系统题库', cat: '信号与系统', questions: [
+        { id: 'q2', type: 'judge', stem: '卷积满足交换律', answer: 'T', explanation: '满足', tags: [],
+          difficulty: 2, source: '', needAnswer: false, st: { seen: 1 }, wrong: null, rev: { level: 1 } }
+      ]}
+    ];
+    const pack = R('buildSharePack')();
+    eq('sharepack 标记 = 1', pack.sharepack, 1);
+    eq('按科目分成 2 组', pack.cats.length, 2);
+    eq('第一组科目名', pack.cats[0].cat, '数据库原理与应用');
+    eq('第一组题库名', pack.cats[0].banks[0].name, '数据库期末题库');
+    eq('题目内容保留', pack.cats[0].banks[0].questions[0].stem, '主键能否为 NULL？');
+    eq('选项与答案保留', pack.cats[0].banks[0].questions[0].answer, 'B');
+    ok('顶层不用 banks（避免被误判成备份）', !Object.prototype.hasOwnProperty.call(pack, 'banks'));
+    const txt = JSON.stringify(pack);
+    ok('不含 API Key', !/sk-TESTSECRET/.test(txt));
+    ok('不含 examLog', !/examLog/.test(txt));
+    ok('不含个人作答状态', !/"st"|"wrong"|"rev"|"cause"|"km"|"star"|"bad"/.test(txt));
+    ok('不含题目 id（让对方生成新 id）', !/"id"/.test(txt));
+
+    const items = R('sharePackToItems')(pack, [0]);
+    eq('只勾 1 个科目 → 1 个虚拟文件', items.length, 1);
+    const data = JSON.parse(await items[0].file.text());
+    eq('虚拟文件 cat = 科目', data.cat, '数据库原理与应用');
+    eq('虚拟文件 name = 题库名', data.name, '数据库期末题库');
+    eq('虚拟文件题数', data.questions.length, 1);
+    ok('虚拟文件题目同样干净', !/"st"|"wrong"|"ai"/.test(JSON.stringify(data)));
+    eq('全选 → 2 个虚拟文件', R('sharePackToItems')(pack, [0, 1]).length, 2);
   }
 
   report();

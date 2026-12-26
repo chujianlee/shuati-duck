@@ -732,6 +732,19 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
           <button class="btn sm js-paste-bank">📋 粘贴题库文本</button>
         </div>
         <div id="src-list" style="display:flex;flex-direction:column;gap:10px;margin-top:12px"></div>
+        <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
+          <button class="btn sm" id="share-pull-toggle">📥 从共享链接载入题库 ▾</button>
+        </div>
+        <div id="share-pull-box" style="display:none;margin-top:10px">
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            <input id="share-url" class="inp" style="flex:1;min-width:220px"
+              placeholder="https://你的服务器/banks.json" />
+            <button class="btn sm primary" id="btn-share-pull">拉取并按科目勾选</button>
+          </div>
+          <div class="muted" style="font-size:11.5px;margin-top:6px">
+            地址由题库提供者给；只导入题目与科目分类，不动本机进度和 API Key。
+          </div>
+        </div>
       </div>
 
       <div class="card">
@@ -1193,6 +1206,11 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
             <button class="btn sm" id="btn-recover" title="从自动备份 / 快照里找回">🛟 找回数据</button>
           </div>
           <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">
+            <span class="more-lab">共享给他人</span>
+            <button class="btn sm" id="btn-export-share"
+              title="只导出题目与科目分类，不含 API Key、错题和做题进度">📤 导出共享题库包</button>
+          </div>
+          <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">
             <span class="more-lab">自动留存</span>
             <button class="btn sm" id="btn-autobak" title="选一个文件，之后每次保存都自动写一份完整备份，和浏览器缓存彻底分开">🔒 自动备份到文件</button>
             <button class="btn sm" id="btn-autobak-now" style="display:none">立即备份一次</button>
@@ -1440,9 +1458,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.28';
+const APP_VER = '18.29';
 const APP_VER_DATE = '12-26';
 const APP_VER_LOG = [
+  { v: '18.29', d: '12-26', t: '题库共享给他人：设置里新增「📤 导出共享题库包」，只导题目与科目分类（自动剔除 API Key、做题记录、错题、收藏与统计）；导入页新增「📥 从共享链接载入题库」，填服务器上的 banks.json 地址即可按科目勾选载入，按题干去重、不覆盖本机进度' },
   { v: '18.28', d: '12-26', t: '修「题库范围」下拉分类折叠箭头有时点不动：选中「整类刷」或当前分类下题库后，该分类曾被强制恒展开、手动收起无效；改为选中值变化时自动展开一次，之后点箭头随时可收起/展开，刷完题退出回来也一样' },
   { v: '18.27', d: '12-25', t: '修选项乱序后解析里的字母不跟着变：新增 explainDispText，把「选 B / B 项 /（A 错）/ A、D 是…」这类解析中的选项字母引用按展示映射换算，答错反馈与结算页错题回顾的解析、记忆卡都跟「正确答案」对齐；英文词与公式不受影响' },
   { v: '18.26', d: '12-25', t: '修「顺藤摸瓜」丢答题记忆：答错点它时先挂起原练习会话（断点带 suspended 书签），练完结算页「↩️ 回到刚才的练习」或刷新后「继续刷」都能回到原断点接着答，不再从头重答' },
@@ -4996,6 +5015,106 @@ $('#btn-backup').onclick = () => {
   save();
   toast('已导出，出题量变化时记得再导一份');
 };
+
+/* ---------- 📤 共享题库包：只导题目与科目分类，绝不带 Key 和做题进度 ----------
+   刻意用顶层 cats（不是 banks）：banks 会被 parseBankFile 误判成「备份」，
+   别人拖进导入页就会弹覆盖确认；cats[].banks 是嵌套的，安全。 */
+const SHARE_Q_KEYS = ['type', 'stem', 'options', 'answer', 'explanation',
+  'tags', 'difficulty', 'source', 'needAnswer'];
+function cleanShareQ(q) {
+  const o = {};
+  SHARE_Q_KEYS.forEach(k => { if (q && q[k] !== undefined && q[k] !== null) o[k] = q[k]; });
+  return o;
+}
+function buildSharePack() {
+  const cats = new Map();
+  (S.banks || []).forEach(b => {
+    const cat = String(b.cat || DEFAULT_CAT || '未分类');
+    if (!cats.has(cat)) cats.set(cat, []);
+    cats.get(cat).push({
+      name: String(b.name || '题库'),
+      questions: (b.questions || []).map(cleanShareQ)
+    });
+  });
+  return {
+    sharepack: 1, v: APP_VER, exportedAt: today(),
+    cats: Array.from(cats, ([cat, banks]) => ({ cat: cat, banks: banks }))
+  };
+}
+function exportSharePack() {
+  const pack = buildSharePack();
+  const n = pack.cats.reduce((a, c) => a + c.banks.reduce((x, b) => x + b.questions.length, 0), 0);
+  download('刷题鸭共享题库_' + today() + '.json', JSON.stringify(pack, null, 2));
+  toast('📤 已导出 ' + pack.cats.length + ' 个科目 / ' + n + ' 道题（不含 Key 与做题进度）', 'long');
+}
+$('#btn-export-share').onclick = exportSharePack;
+
+/* 把共享包里选中的科目转成 importBankFiles 的 items：每个题库一份虚拟文件，
+   复用现有「按题干去重 + 按科目建分类 + 不弹覆盖确认」整套导入逻辑。 */
+function sharePackToItems(pack, pickedCats) {
+  const items = [];
+  (pack && Array.isArray(pack.cats) ? pack.cats : []).forEach((c, ci) => {
+    if (pickedCats && !pickedCats.includes(ci)) return;
+    const cat = String((c && (c.cat || c.name)) || DEFAULT_CAT || '未分类');
+    (c && Array.isArray(c.banks) ? c.banks : []).forEach((b, bi) => {
+      const qs = (b && Array.isArray(b.questions) ? b.questions : []).map(cleanShareQ).filter(q => q.stem);
+      if (!qs.length) return;
+      items.push({
+        file: {
+          name: cat + '_' + (bi + 1) + '.json',
+          text: async () => JSON.stringify({ name: String((b && b.name) || cat), cat: cat, questions: qs })
+        },
+        path: '', group: ''
+      });
+    });
+  });
+  return items;
+}
+const SHARE_URL_KEY = 'shuati_duck_v1_shareurl';
+function setSharePull(open) {
+  const b = $('#share-pull-toggle'), box = $('#share-pull-box');
+  if (!b || !box) return;
+  box.style.display = open ? '' : 'none';
+  b.textContent = open ? '收起 ▴' : '📥 从共享链接载入题库 ▾';
+}
+$('#share-pull-toggle').onclick = () => setSharePull($('#share-pull-box').style.display === 'none');
+setSharePull(false);
+try { const u = $('#share-url'); if (u) u.value = String(storage.getItem(SHARE_URL_KEY) || ''); } catch (e) {}
+
+async function pullSharePack() {
+  const inp = $('#share-url');
+  const url = String((inp && inp.value) || '').trim();
+  if (!/^https?:\/\//i.test(url)) return toast('请填 http:// 或 https:// 开头的共享题库地址', 'long');
+  let pack;
+  try {
+    const r = await fetch(url, { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    pack = await r.json();
+  } catch (e) {
+    return toast('拉取失败：' + e.message + '（检查地址，或让提供者在服务器开 CORS）', 'long');
+  }
+  if (!pack || pack.sharepack !== 1 || !Array.isArray(pack.cats) || !pack.cats.length) {
+    return toast('这个地址不是刷题鸭共享题库包（缺少 sharepack / cats）', 'long');
+  }
+  try { storage.setItem(SHARE_URL_KEY, url); } catch (e) {}
+  const rows = pack.cats.map((c, i) => {
+    const n = (c.banks || []).reduce((a, b) => a + (b.questions || []).length, 0);
+    return '<label class="mg-row"><input type="checkbox" name="sp-cat" value="' + i + '" checked />' +
+      '<span class="mg-name">' + esc(c.cat || '未分类') +
+      '<span class="mg-meta">' + (c.banks || []).length + ' 个题库 · ' + n + ' 题</span></span></label>';
+  }).join('');
+  const total = pack.cats.reduce((a, c) => a + (c.banks || []).reduce((x, b) => x + (b.questions || []).length, 0), 0);
+  modal('📥 共享题库包（v' + esc(pack.v || '?') + ' · ' + total + ' 题）',
+    '<p class="muted" style="font-size:12.5px;margin-bottom:10px">勾选要载入的科目；已存在的题按题干自动跳过，不会覆盖你的进度。</p>' +
+    rows,
+    async () => {
+      const root = document.querySelector('#modal-root');
+      const picked = $$('[name=sp-cat]', root).filter(x => x.checked).map(x => +x.value);
+      if (!picked.length) return toast('一个科目都没勾');
+      await importBankFiles(sharePackToItems(pack, picked));
+    }, '载入选中科目');
+}
+$('#btn-share-pull').onclick = pullSharePack;
 
 /* ---------- 🛟 找回数据：从自动备份 / 快照 / 历史存档里选一份恢复 ---------- */
 function recoverListHTML() {
