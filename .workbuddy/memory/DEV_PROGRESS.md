@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | 本地版本 | v18.28（`index.html` + `桌面版/刷题鸭.html`） |
-| Git | 本地 `main`，纯本地仓库无 remote；最近提交 `abc0f15` |
+| Git | 本地 `main`，纯本地仓库无 remote；最近提交 `2a6a9f3` |
 | 单测 | `node tests/unit.js` → 1553 项全绿 |
 | 闭环验收 | `node tests/dev-loop.js` → 全绿；`v1828-e2e.js` 20/20；回归 `v1825-e2e` 18/18 / `v1827-e2e` 10/10 / `v1826-e2e` 15/15 / `v1817-e2e` 21/21 / `exam-e2e` 全绿 / `mobile-flow-e2e` 15/15 |
 | 线上 | v18.28，SW `shuati-duck-v10`（2026-12-26 统一上线，链接 `?sharecode=IHSDFXOMZA` 不变） |
@@ -40,7 +40,7 @@
 | 12-25 | 修 bug | 选项乱序成功后，解析里的选项字母（如「（B 对）」）不跟着变，与「正确答案：A」自相矛盾 | 新增 `explainDispText(text, map)`：按展示映射换算「选 B / B 项 /（A 错）/ B 对、A 错 / A、D 是…」等明确引用，英文词、芯片型号、公式不碰；`objFeedbackHTML` 的解析与记忆卡、`exReviewRowHTML` 展开解析统一改用换算后文本 | `unit.js` 1533 项 / `v1827-e2e` 10/10 + 6 套回归全绿 | `69ab073` |
 | 12-25 | 部署 | v18.26 + v18.27 本地/桌面版验证完，线上与分享包落后两轮 | HP 同意后统一上线 v18.27（`.publish/index.html` 同步、SW `v8`→`v9`）、重出 `分享包/刷题鸭_分享版_v18.27` + zip（9 文件 / UTF-8 名标志 / 顶层文件夹）；`share-pkg-e2e` 改为自动挑最新 zip 并按包内版本断言 | 线上 curl 核验 v18.27 / SW v9 / `explainDispText` 在位；密钥扫描干净；`share-pkg-e2e` 13/13；`dev-loop.js` 19/19；四线一致 | `f32e303` |
 | 12-26 | 修 bug | 「题库范围」下拉的分类折叠箭头有时点不动：初始能点，选了「整类刷」或刷完题退出回来就按不动 | 根因 `mountBankPicker` 渲染时把「当前选中分类」（`expanded[key]` 或 `arr.some(...)` 或 `val==='cat:'+cat`）恒展开，盖掉手动折叠；拆出 `pickerSyncExpand(selId, groups, val, lastVal, expanded)`，只在选中值变化时自动展开所在分类一次，渲染只认 `PICKER_STATE.expanded[key]`，之后随时可手动收起/展开 | `unit.js` 1553 项 / `v1828-e2e` 20/20 + 6 套回归全绿 | `abc0f15` |
-| 12-26 | 部署 | v18.28 本地/桌面版验证完，线上与分享包落后一轮 | HP 同意后统一上线 v18.28（`.publish/index.html` 同步、SW `v9`→`v10`）、重出 `分享包/刷题鸭_分享版_v18.28` + zip（9 文件 / UTF-8 名标志 / 顶层文件夹）；`zip-share.py` 改为命令行传版本号 | 线上 curl 核验 v18.28 / SW v10 / `pickerSyncExpand` 在位；密钥扫描干净；`share-pkg-e2e` 13/13；`dev-loop.js` 19/19；四线一致 | 待提交 |
+| 12-26 | 部署 | v18.28 本地/桌面版验证完，线上与分享包落后一轮 | HP 同意后统一上线 v18.28（`.publish/index.html` 同步、SW `v9`→`v10`）、重出 `分享包/刷题鸭_分享版_v18.28` + zip（9 文件 / UTF-8 名标志 / 顶层文件夹）；`zip-share.py` 改为命令行传版本号 | 线上 curl 核验 v18.28 / SW v10 / `pickerSyncExpand` 在位；密钥扫描干净；`share-pkg-e2e` 13/13；`dev-loop.js` 19/19；四线一致 | `2a6a9f3` |
 
 ## 手机端路线共识（HP 2026-12-24）
 - **先自己考前用，用顺了再给别人** → 走 PWA（网页版加壳），暂不做小程序/原生 APP、不买服务器、不注册账号。
