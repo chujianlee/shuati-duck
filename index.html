@@ -1440,9 +1440,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.27';
-const APP_VER_DATE = '12-25';
+const APP_VER = '18.28';
+const APP_VER_DATE = '12-26';
 const APP_VER_LOG = [
+  { v: '18.28', d: '12-26', t: '修「题库范围」下拉分类折叠箭头有时点不动：选中「整类刷」或当前分类下题库后，该分类曾被强制恒展开、手动收起无效；改为选中值变化时自动展开一次，之后点箭头随时可收起/展开，刷完题退出回来也一样' },
   { v: '18.27', d: '12-25', t: '修选项乱序后解析里的字母不跟着变：新增 explainDispText，把「选 B / B 项 /（A 错）/ A、D 是…」这类解析中的选项字母引用按展示映射换算，答错反馈与结算页错题回顾的解析、记忆卡都跟「正确答案」对齐；英文词与公式不受影响' },
   { v: '18.26', d: '12-25', t: '修「顺藤摸瓜」丢答题记忆：答错点它时先挂起原练习会话（断点带 suspended 书签），练完结算页「↩️ 回到刚才的练习」或刷新后「继续刷」都能回到原断点接着答，不再从头重答' },
   { v: '18.25', d: '12-25', t: '界面瘦身第四刀：练习设置默认只留「题库范围 / 题目顺序 / 开始刷题」，题型、题量、打乱选项、模考模式与时长收进「更多设置 ▾」；题库行内补 ↑↓ 排序（桌面悬停浮现、触屏常显），删掉抽屉里重复的排序按钮' },
@@ -3899,6 +3900,16 @@ function renderBankSel() {
    冗余的「单库同名分类」（如 📁 第1章 绪论 里只有 第1章 绪论 一个库）直接扁平化不套壳。
    沙箱单测的 DOM stub 没有这些 DOM 能力，自动跳过、只填隐藏 select。 —— */
 const PICKER_STATE = { expanded: {}, cssDone: false };
+/* 选中值变化时，把当前选中项所在分类自动展开一次；值没变就不动 expanded，
+   这样用户点分类箭头手动收起后，不会被「当前选中」强制重新展开（v18.28）。 */
+function pickerSyncExpand(selId, groups, val, lastVal, expanded) {
+  if (lastVal === val) return false;
+  groups.forEach(([cat, arr]) => {
+    if (!cat) return;
+    if (val === 'cat:' + cat || arr.some(b => b.id === val)) expanded[selId + '|' + cat] = true;
+  });
+  return true;
+}
 const PICKER_CSS =
   '.pick{position:relative}' +
   '.pick-cur{width:100%;text-align:left;padding:9px 12px;border:1px solid var(--border);border-radius:10px;' +
@@ -3976,6 +3987,7 @@ function mountBankPicker(selId, groups, withCatOpt) {
 
   const isOpen = box.classList && box.classList.contains('open');
   const val = sel.value;
+  if (pickerSyncExpand(selId, groups, val, box._lastVal, PICKER_STATE.expanded)) box._lastVal = val;
   let curT = '选择题库';
   try { const o = Array.from(sel.options).find(x => x.value === val); if (o) curT = o.textContent; } catch (e) {}
   let h = '<button type="button" class="pick-cur"><span>' + esc(curT) + '</span><span class="pick-tw">' +
@@ -3992,7 +4004,7 @@ function mountBankPicker(selId, groups, withCatOpt) {
     grp.forEach(([cat, arr]) => {
       const n = arr.reduce((a, b) => a + b.questions.length, 0);
       const key = selId + '|' + cat;
-      const open = PICKER_STATE.expanded[key] || arr.some(b => b.id === val) || val === 'cat:' + cat;
+      const open = !!PICKER_STATE.expanded[key];
       h += '<div class="pick-h" data-k="' + esc(cat) + '"><span class="pick-tw">' + (open ? '▾' : '▸') +
         '</span><span>📁 ' + esc(cat) + '</span><span class="pick-n">' + n + '</span>' +
         (withCatOpt ? '<span class="pick-all" data-v="cat:' + esc(cat) + '">整类刷</span>' : '') + '</div>';

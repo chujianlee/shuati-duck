@@ -4178,7 +4178,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.27', /const APP_VER = '18\.27'/.test(html2));
+    ok('版本号升到 18.28', /const APP_VER = '18\.28'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4789,6 +4789,52 @@ group('自动备份到文件（数据不丢）');
     }, { ok: false, picked: 'D' }, 'BCDA');
     ok('错题回顾解析用展示字母', /选 A/.test(row) && !/选 B/.test(row));
     ok('错题回顾正确答案按展示字母', /正确答案/.test(row));
+  }
+
+  /* ==================== v18.28 题库下拉分类折叠箭头 ==================== */
+  group('v18.28 题库范围下拉·选中分类仍可手动折叠');
+  {
+    const fsB = require('fs'), pB = require('path');
+    const htmlB = fsB.readFileSync(pB.join(ROOT, 'index.html'), 'utf8');
+    ok('版本号升到 18.28', /const APP_VER = '18\.28'/.test(htmlB));
+    ok('新增 pickerSyncExpand', /function pickerSyncExpand\(selId, groups, val, lastVal, expanded\)/.test(htmlB));
+    ok('选中值变化时只同步一次自动展开', /if \(pickerSyncExpand\(selId, groups, val, box\._lastVal, PICKER_STATE\.expanded\)\) box\._lastVal = val;/.test(htmlB));
+    ok('渲染只认 expanded，不再强制展开当前分类', /const open = !!PICKER_STATE\.expanded\[key\];/.test(htmlB));
+    ok('旧恒真展开条件已移除', !/PICKER_STATE\.expanded\[key\] \|\| arr\.some/.test(htmlB));
+
+    const R = boot({});
+    const S = R('pickerSyncExpand');
+    const groups = [['数据库期末复习', [
+      { id: 'b0', name: '第1章', questions: [1, 2] },
+      { id: 'b1', name: '第2章', questions: [1] }
+    ]], ['信号与系统', [{ id: 'b2', name: '第1章', questions: [1] }]]];
+    const EXP = () => ({});
+    let e = EXP();
+    eq('初始 __all 同步返回 true', S('p-bank', groups, '__all', undefined, e), true);
+    eq('初始不自动展开任何分类', Object.keys(e).length, 0);
+
+    eq('切到整类刷同步一次', S('p-bank', groups, 'cat:数据库期末复习', '__all', e), true);
+    eq('自动展开该分类', e['p-bank|数据库期末复习'], true);
+    eq('其他分类仍收起', e['p-bank|信号与系统'], undefined);
+
+    e['p-bank|数据库期末复习'] = false; // 用户点箭头手动收起
+    eq('值未变时不再重置 expanded', S('p-bank', groups, 'cat:数据库期末复习', 'cat:数据库期末复习', e), false);
+    eq('整类刷时手动收起保持生效', e['p-bank|数据库期末复习'], false);
+
+    e = EXP();
+    eq('切到该分类下的具体库', S('p-bank', groups, 'b1', 'cat:数据库期末复习', e), true);
+    eq('所在分类自动展开一次', e['p-bank|数据库期末复习'], true);
+    e['p-bank|数据库期末复习'] = false;
+    eq('具体库选中时值未变不重置', S('p-bank', groups, 'b1', 'b1', e), false);
+    eq('具体库选中时手动收起生效', e['p-bank|数据库期末复习'], false);
+
+    // 重开程序 / 刷新页面：box._lastVal 丢失，自动展开一次后可再手动收起
+    e = EXP();
+    eq('重开首次同步', S('p-bank', groups, 'cat:数据库期末复习', undefined, e), true);
+    eq('重开自动展开选中分类', e['p-bank|数据库期末复习'], true);
+    e['p-bank|数据库期末复习'] = false;
+    eq('重开后手动收起不被覆盖', S('p-bank', groups, 'cat:数据库期末复习', 'cat:数据库期末复习', e), false);
+    eq('重开后收起生效', e['p-bank|数据库期末复习'], false);
   }
 
   report();
