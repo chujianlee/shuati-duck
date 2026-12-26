@@ -5,7 +5,7 @@
 - 主交付 = 单文件 `index.html`（CSS/JS 全内联，无构建，双击即用）。桌面版 = `chrome --app=<百分号编码 file URL>` + 快捷方式，用 `node tools/build-desktop.js` 同步。
 - **不出网**：数据全存 localStorage（主 key `shuati_duck_v1`），6 槽：`shuati_duck_v1` / `_bak` / `_snaps` / `_origin` / `_aikey` / `_wf`（错题筛选，故意不进主存档）。
 - **出题双路线并存**：有 Key「一键生成」，没 Key「提示词 + 粘贴 JSON」。删任一条都违背用户选择。
-- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v10`；线上 / 分享包 v18.28，本地 / 桌面版 v18.29 待上线；分享包 `分享包/刷题鸭_分享版_v18.28/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
+- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v11`；四线一致 v18.29；分享包 `分享包/刷题鸭_分享版_v18.29/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
 
 ## 改代码必守
 
@@ -45,7 +45,7 @@ State = { banks[], activeBank, ai{}, log{}, theme, sources[], sync, examLog[]（
 - 真浏览器 e2e 用 playwright-core + 本机 Chrome（`--app=<编码 file URL>`、独立 `--user-data-dir`、CDP `connectOverCDP`），脚本在 `.workbuddy/tmp/`。通用坑：先点 `#nav button[data-view=…]`；播种 `apiSetupSeen/autoBakTipSeen/touchTipSeen:true`；弹窗前清 `#modal-root`；`element not stable` 先采 rect 再 `{force:true}`；**别用 `taskkill /F` 关 Chrome**，用 CDP `browser.close()` 优雅关闭。
 - 工具路径：node 22.23.4；python `C:/Users/HP/.workbuddy/binaries/python/envs/default/Scripts/python.exe`；Chrome `C:/Program Files/Google/Chrome/Application/chrome.exe`；playwright-core 在 `C:/Users/HP/.workbuddy/binaries/node/workspace/node_modules`。
 - e2e 里随机乱序（`buildList`/`startExam` 的 `order:'random'`）会打乱题目顺序，**别写死 `P.list[0]` 是哪道题**；选项字母也要用 `dispOf()` 换算，别硬编码「点 B 就是正确答案」。
-- 分享包 `node tools/build-share.js`（白名单 9 文件，SOP 版本号自动刷）；zip 用 python zipfile 保证 UTF-8 文件名标志且带顶层文件夹；**绝不打整个根**（根里有 apikey、找回的题库）。`share-pkg-e2e.js` 会自动挑版本最大的 zip 并按包内 `APP_VER` 断言（版本比大小按 `.` 分段转数字），**别再写死 `v18.xx` 或 `/^18\.1[34]$/`**；上线后直接跑它验分享包。
+- 分享包 `node tools/build-share.js`（白名单 9 文件，SOP 版本号自动刷）；zip 用 python zipfile 保证 UTF-8 文件名标志且带顶层文件夹；**绝不打整个根**（根里有 apikey、找回的题库）。打包用 `.workbuddy/tmp/zip-share.py <ver>`（传版本号，**别手滑传上一版**，否则 `share-pkg-e2e` 挑到旧 zip 还会假绿）；`share-pkg-e2e.js` 会自动挑版本最大的 zip 并按包内 `APP_VER` 断言（版本比大小按 `.` 分段转数字），**别再写死 `v18.xx` 或 `/^18\.1[34]$/`**；上线后直接跑它验分享包。
 - 上线核验固定姿势：先 `curl -c/-b cookie "…/?sharecode=IHSDFXOMZA"` 存 cookie（根路径直连 403），再从同一 cookie 取 `sw.js` 的 `CACHE`；顺带 `grep -c "function explainDispText"` 之类确认新代码真的上了线，别只看版本号。
 - **共享题库包（v18.29，HP 有阿里云 ECS，用于把题库发给别人按科目刷）**：`buildSharePack()` 输出顶层 `cats`（`{sharepack:1,v,exportedAt,cats:[{cat,banks:[{name,questions}]}]}`），**绝不能用顶层 `banks`**——`parseBankFile` 见 `banks` 就当备份，会弹「清空全部题库」覆盖确认；`cats[].banks` 是嵌套的，安全。题目过 `cleanShareQ` 白名单 `SHARE_Q_KEYS`，剔掉 `ai.key` / `st` / `wrong` / `rev` / `cause` / `km` / `star` / `bad` / `id`（id 让对方导入时生成新 uid）。拉取 `pullSharePack()` 校验 `sharepack===1` 且只许 `http(s)`，按科目勾选后经 `sharePackToItems()` 造虚拟文件喂 `importBankFiles()` 复用按题干去重与分类；地址记在独立槽 `shuati_duck_v1_shareurl`，不进 S。ECS 上 Nginx 静态托管 `.publish/` + `banks.json` 并加 `Access-Control-Allow-Origin: *`；以后更新题库只替换 `banks.json`，对方刷新即新。`v1829-e2e.js` 用本地 HTTP 服务模拟 ECS 跑全链路（Playwright `waitForEvent('download')` 捕获导出，别靠 CDP 下载路径轮询）。
 
