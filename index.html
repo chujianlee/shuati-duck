@@ -1458,9 +1458,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.29';
+const APP_VER = '18.30';
 const APP_VER_DATE = '12-26';
 const APP_VER_LOG = [
+  { v: '18.30', d: '12-26', t: '云端题库管理与打开即载入：ECS 增加带口令的管理台（拖入共享题库包、勾选开放科目、切换一键确认/全自动），自动生成只含开放科目的 public-banks.json 与 manifest.json；刷题鸭在 http(s) 下自动发现同源清单，按提示一键载入，按题干去重不动本机进度' },
   { v: '18.29', d: '12-26', t: '题库共享给他人：设置里新增「📤 导出共享题库包」，只导题目与科目分类（自动剔除 API Key、做题记录、错题、收藏与统计）；导入页新增「📥 从共享链接载入题库」，填服务器上的 banks.json 地址即可按科目勾选载入，按题干去重、不覆盖本机进度' },
   { v: '18.28', d: '12-26', t: '修「题库范围」下拉分类折叠箭头有时点不动：选中「整类刷」或当前分类下题库后，该分类曾被强制恒展开、手动收起无效；改为选中值变化时自动展开一次，之后点箭头随时可收起/展开，刷完题退出回来也一样' },
   { v: '18.27', d: '12-25', t: '修选项乱序后解析里的字母不跟着变：新增 explainDispText，把「选 B / B 项 /（A 错）/ A、D 是…」这类解析中的选项字母引用按展示映射换算，答错反馈与结算页错题回顾的解析、记忆卡都跟「正确答案」对齐；英文词与公式不受影响' },
@@ -5115,6 +5116,45 @@ async function pullSharePack() {
     }, '载入选中科目');
 }
 $('#btn-share-pull').onclick = pullSharePack;
+
+/* ---------- ☁️ 云端题库自动发现（同源 manifest.json，HP 的 ECS 专用） ----------
+   只在 http(s) 下探测自身 origin 的 manifest.json；双击版 / 线上主站没有这个文件，
+   静默跳过，不影响任何既有流程。由管理台控制是否开启、开放哪些科目、一键确认或全自动。 */
+const SHARE_SEEN_KEY = 'shuati_duck_v1_share_seen';
+async function autoDiscoverShare() {
+  if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return;
+  let man;
+  try {
+    const r = await fetch('manifest.json', { cache: 'no-store' });
+    if (!r.ok) return;
+    man = await r.json();
+  } catch (e) { return; }
+  if (!man || !man.autoLoad || !man.total || !Array.isArray(man.cats) || !man.cats.length) return;
+  const sig = String(man.updatedAt || '') + '|' + man.total;
+  let seen = '';
+  try { seen = String(storage.getItem(SHARE_SEEN_KEY) || ''); } catch (e) {}
+  if (seen === sig) return;
+  const load = async () => {
+    try {
+      const r = await fetch('public-banks.json', { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const pack = await r.json();
+      if (!pack || pack.sharepack !== 1 || !Array.isArray(pack.cats)) throw new Error('题库包格式不对');
+      await importBankFiles(sharePackToItems(pack, null));
+      try { storage.setItem(SHARE_SEEN_KEY, sig); } catch (e) {}
+      refreshTopbars();
+      toast('✅ 已载入云端共享题库：' + man.total + ' 题', 'long');
+    } catch (e) { toast('云端题库载入失败：' + e.message, 'long'); }
+  };
+  if (man.loadMode === 'auto') return load();
+  const m = $('#modal-root');
+  if (m) m.innerHTML = '';   // 共享题库是 ECS 版的第一体验，让位给这条
+  modal('📥 发现云端共享题库',
+    '<p>共有 <b>' + man.cats.length + '</b> 个科目、<b>' + man.total + '</b> 道题（更新于 ' +
+    esc(man.updatedAt || '未知') + '）。</p>' +
+    '<p class="muted">载入只新增题目、按题干去重，不会动你已有的错题和做题进度。</p>',
+    load, '载入题库', '先不载入');
+}
 
 /* ---------- 🛟 找回数据：从自动备份 / 快照 / 历史存档里选一份恢复 ---------- */
 function recoverListHTML() {
@@ -9392,6 +9432,8 @@ try { setTimeout(() => { autoBakResume(); }, 1500); } catch (e) {}
 try { setTimeout(() => { if (shouldShowAutoBakTip()) showAutoBakTip(); else maybeShowAutoBakBar(); }, 2500); } catch (e) {}
 // 手机（浏览器没有自动备份能力）：引导怎么手动保数据（与上面互斥，同一时刻只弹一个）
 try { setTimeout(() => { if (shouldShowPhoneDataTip()) showPhoneDataTip(); }, 2500); } catch (e) {}
+// 云端共享题库自动发现（仅在 HP 的 ECS 等放了 manifest.json 的 http(s) 站点生效）
+try { setTimeout(() => { autoDiscoverShare(); }, 2800); } catch (e) {}
 // 关页前再补一次断点书签（节流可能还没到间隔，这里尽力写一份最新进度）
 try { window.addEventListener('pagehide', () => { try { persistPractice(); } catch (e) {} }); } catch (e) {}
 /* 切回前台做两件事（这正是「手机 ↔ 电脑少切换」的关键一跳）：
