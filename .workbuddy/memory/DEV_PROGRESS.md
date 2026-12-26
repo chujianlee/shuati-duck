@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | 本地版本 | v18.30（`index.html` + `桌面版/刷题鸭.html`） |
-| Git | 本地 `main`，纯本地仓库无 remote；最近提交 `ec31bae` |
+| Git | 本地 `main`，纯本地仓库无 remote；最近提交 `03cbb22` |
 | 单测 | `node tests/unit.js` → 1585 项全绿 |
 | 闭环验收 | `node tests/dev-loop.js` → 全绿；`v1830-e2e.js` 12/12（真实 ECS 自动发现 + 管理台）；回归 `v1829-e2e` 15/15 / `v1828-e2e` 20/20 / `v1825-e2e` 18/18 |
 | 线上 | v18.29，SW `shuati-duck-v11`（2026-12-26 统一上线，链接 `?sharecode=IHSDFXOMZA` 不变） |
@@ -43,7 +43,7 @@
 | 12-26 | 部署 | v18.28 本地/桌面版验证完，线上与分享包落后一轮 | HP 同意后统一上线 v18.28（`.publish/index.html` 同步、SW `v9`→`v10`）、重出 `分享包/刷题鸭_分享版_v18.28` + zip（9 文件 / UTF-8 名标志 / 顶层文件夹）；`zip-share.py` 改为命令行传版本号 | 线上 curl 核验 v18.28 / SW v10 / `pickerSyncExpand` 在位；密钥扫描干净；`share-pkg-e2e` 13/13；`dev-loop.js` 19/19；四线一致 | `2a6a9f3` |
 | 12-26 | 功能 | HP 已整理好各科题库想共享给别人选科目刷，又嫌重出分享包麻烦；已买阿里云 ECS | 设置→数据管理→更多新增「📤 导出共享题库包」：`buildSharePack` 按 `Bank.cat` 归组输出顶层 `cats`（刻意不用 `banks`，避免被 `parseBankFile` 误判备份弹覆盖确认），`cleanShareQ` 只留题目本体字段，自动剔除 `ai.key`、做题记录、错题、收藏与统计；导入页 ① 卡底新增折叠「📥 从共享链接载入题库」：`pullSharePack` 拉 ECS 上的 `banks.json`，按科目勾选后经 `sharePackToItems` 复用 `importBankFiles` 按题干去重入库，不覆盖本机进度；地址记在独立槽 `shuati_duck_v1_shareurl` 不进 S | `unit.js` 1575 项 / `v1829-e2e` 15/15（本地 HTTP 模拟 ECS 全链路）/ 6 套回归全绿 | `ed27dea` |
 | 12-26 | 部署 | v18.29 本地/桌面版验证完，线上与分享包落后一轮 | HP 同意后统一上线 v18.29（`.publish/index.html` 同步、SW `v10`→`v11`）、重出 `分享包/刷题鸭_分享版_v18.29` + zip（9 文件 / UTF-8 名标志 / 顶层文件夹）；已给 HP ECS Nginx 静态托管步骤（开 CORS，更新题库只换 `banks.json`） | 线上 curl 核验 v18.29 / SW v11 / `buildSharePack` 在位；密钥扫描干净；`share-pkg-e2e` 13/13；`dev-loop.js` 19/19；四线一致 | `23efb98` |
-| 12-26 | 功能 | HP 想「云端上传后链接自动载入、自己能管理开放哪些科目」，嫌每次手动传文件麻烦 | ECS 服务端升级为带口令的管理台 `admin.html` + `/api/login`/`upload`/`config`/`status`（token 鉴权、禁读 `config.json`）：拖入共享题库包即更新 `banks.json`，勾选开放科目后自动生成只含开放科目的 `public-banks.json` 与 `manifest.json`；刷题鸭 `autoDiscoverShare()` 在 http(s) 下自动发现同源清单，默认弹窗一键确认（也可切全自动），`SHARE_SEEN_KEY` 签名避免重复弹，复用 `sharePackToItems` + `importBankFiles` 按题干去重不动进度 | `unit.js` 1585 项 / `v1830-e2e` 12/12（真 ECS 自动发现 + 勾选科目生效）/ 管理台上传 API 与鉴权验证 / 3 套回归全绿 | 待提交 |
+| 12-26 | 功能 | HP 想「云端上传后链接自动载入、自己能管理开放哪些科目」，嫌每次手动传文件麻烦 | ECS 服务端升级为带口令的管理台 `admin.html` + `/api/login`/`upload`/`config`/`status`（token 鉴权、禁读 `config.json`）：拖入共享题库包即更新 `banks.json`，勾选开放科目后自动生成只含开放科目的 `public-banks.json` 与 `manifest.json`；刷题鸭 `autoDiscoverShare()` 在 http(s) 下自动发现同源清单，默认弹窗一键确认（也可切全自动），`SHARE_SEEN_KEY` 签名避免重复弹，复用 `sharePackToItems` + `importBankFiles` 按题干去重不动进度 | `unit.js` 1585 项 / `v1830-e2e` 12/12（真 ECS 自动发现 + 勾选科目生效）/ 管理台上传 API 与鉴权验证 / 3 套回归全绿 | `03cbb22` |
 
 ## 手机端路线共识（HP 2026-12-24）
 - **先自己考前用，用顺了再给别人** → 走 PWA（网页版加壳），暂不做小程序/原生 APP、不买服务器、不注册账号。
