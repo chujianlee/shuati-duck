@@ -123,6 +123,13 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
 .empty .big{font-size:38px;margin-bottom:10px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.mem-bar{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--surface-2)}
+.mem-bar i{display:block;height:100%}
+.mem-lg{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--text-2)}
+.mem-lg span{display:flex;align-items:center;gap:6px}
+.mem-lg b{width:9px;height:9px;border-radius:3px;display:inline-block}
+.mem-lg em{font-style:normal;color:var(--text-3)}
 @media(max-width:900px){.grid2{grid-template-columns:1fr}.grid4{grid-template-columns:1fr 1fr}}
 /* ---------- drop zone ---------- */
 .drop{border:2px dashed var(--border);border-radius:var(--r);padding:30px 20px;text-align:center;
@@ -1068,64 +1075,101 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
 
     <!-- ============ 统计 ============ -->
     <section class="view" id="view-stats">
-      <div class="page-head"><h2>学习统计</h2><p>看看你到底刷了多少</p></div>
-      <div class="grid4" id="s-cards" style="margin-bottom:14px"></div>
-      <div class="grid2">
-        <div class="card">
-          <h3>近 14 天刷题量</h3>
-          <div class="bars" id="s-bars"></div>
-        </div>
-        <div class="card">
-          <h3>题型分布</h3>
-          <div id="s-dist"></div>
-        </div>
-      </div>
+      <div class="page-head"><h2>学习统计</h2><p>今天该复习什么，一眼看清</p></div>
+
+      <!-- ① 今日 + 记忆状态（首屏主线，参考 Anki / 墨墨的记忆视角） -->
       <div class="card">
-        <h3>题库掌握度</h3>
-        <div id="s-mastery"></div>
-      </div>
-      <div class="card">
-        <h3>🧠 知识点渐进掌握</h3>
-        <p class="muted" style="font-size:12px;margin-top:-4px">按考点看三层通关进度，点「开始闯关」从最薄弱的一层补起</p>
-        <div id="s-km" style="margin-top:12px"></div>
-      </div>
-      <div class="card">
-        <h3>🎯 弱项定位</h3>
-        <p class="muted" style="font-size:12px;margin-top:-4px">按章节（标签）和题型看正确率，红色的是最该补的 —— 点一行就只刷它</p>
-        <div class="grid2" style="margin-top:12px">
-          <div>
-            <div style="font-size:13px;font-weight:700;margin-bottom:10px">按章节 / 标签</div>
-            <div id="s-weak-tag"></div>
-          </div>
-          <div>
-            <div style="font-size:13px;font-weight:700;margin-bottom:10px">按题型</div>
-            <div id="s-weak-type"></div>
-          </div>
-        </div>
-        <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:14px">
-          <div class="row">
-            <div style="font-size:13px;font-weight:700">🔁 反复出错 <span class="chip err" id="s-stuck-n">0</span></div>
-            <div class="grow"></div>
-            <button class="btn sm primary" id="btn-stuck">🎯 练这些题</button>
-          </div>
-          <div id="s-stuck" style="margin-top:10px"></div>
-        </div>
-      </div>
-      <div class="card">
-        <h3>📋 出题质量</h3>
-        <p class="muted" style="font-size:12px;margin-top:-4px">按导入资料看「这题有问题」的比例 —— 👎 率高的资料，抽文字或出题效果差，重新出题时会优先重写它们；点一行查看这份资料的题</p>
-        <div class="row" style="margin:10px 0 12px">
-          <span class="muted" style="font-size:12px">全库共 <b id="s-src-bad-n">0</b> 道被标记有问题，占比 <b id="s-src-bad-rate">0%</b></span>
+        <div class="row">
+          <h3 style="margin:0">📅 今日学习</h3>
           <div class="grow"></div>
-          <button class="btn sm" id="btn-src-bad">👎 只看有问题的题</button>
+          <button class="btn primary sm" id="s-btn-due">⚡ 复习今日到期（0）</button>
         </div>
-        <div id="s-src-list"></div>
+        <div class="grid3" id="s-today-nums" style="margin-top:12px"></div>
+        <div id="s-memory" style="margin-top:16px"></div>
       </div>
+
+      <!-- ② 未来 7 天复习到期：提前知道哪天要还记忆债 -->
       <div class="card">
-        <h3>🗺 资料覆盖度</h3>
-        <p class="muted" style="font-size:12px;margin-top:-4px">每份导入资料刷了几分之几 —— 红色的是可能整章没刷的；点一行只刷没练过的，期末前别漏学</p>
-        <div class="muted" style="font-size:12px;margin:8px 0 12px" id="s-cov-sum"></div>
-        <div id="s-cov-list"></div>
+        <h3>🔮 未来 7 天到期复习</h3>
+        <p class="muted" style="font-size:12px;margin-top:-4px">按遗忘曲线自动排的复习量，今天高亮 —— 别等到期才发现堆了一座山</p>
+        <div class="bars" id="s-due-bars" style="height:110px;margin-top:10px"></div>
+      </div>
+
+      <!-- ③ 最该补的 3 个考点 -->
+      <div class="card">
+        <h3>🎯 最该补的 3 个考点</h3>
+        <p class="muted" style="font-size:12px;margin-top:-4px">按正确率从低到高挑出最薄弱的 3 个，点一行就只刷它</p>
+        <div id="s-top3" style="margin-top:10px"></div>
+      </div>
+
+      <!-- ④ 学习趋势 -->
+      <div class="card">
+        <h3>📈 近 14 天刷题量</h3>
+        <div class="bars" id="s-bars"></div>
+      </div>
+
+      <!-- ⑤ 更多统计：细项按需展开，不占首屏 -->
+      <div class="card">
+        <div class="row">
+          <h3 style="margin:0">📂 更多统计</h3>
+          <div class="grow"></div>
+          <button class="btn sm" id="s-more-toggle">展开 ▾</button>
+        </div>
+        <div id="s-more-box" style="display:none;margin-top:14px">
+          <div class="grid2">
+            <div>
+              <div style="font-size:13px;font-weight:700;margin-bottom:10px">题型分布</div>
+              <div id="s-dist"></div>
+            </div>
+            <div>
+              <div style="font-size:13px;font-weight:700;margin-bottom:10px">题库掌握度</div>
+              <div id="s-mastery"></div>
+            </div>
+          </div>
+          <div style="margin-top:20px;border-top:1px solid var(--border);padding-top:14px">
+            <h3>🧠 知识点渐进掌握</h3>
+            <p class="muted" style="font-size:12px;margin-top:-4px">按考点看三层通关进度，点「开始闯关」从最薄弱的一层补起</p>
+            <div id="s-km" style="margin-top:12px"></div>
+          </div>
+          <div style="margin-top:20px;border-top:1px solid var(--border);padding-top:14px">
+            <h3>🎯 弱项定位（全量）</h3>
+            <p class="muted" style="font-size:12px;margin-top:-4px">按章节（标签）和题型看正确率，红色的是最该补的 —— 点一行就只刷它</p>
+            <div class="grid2" style="margin-top:12px">
+              <div>
+                <div style="font-size:13px;font-weight:700;margin-bottom:10px">按章节 / 标签</div>
+                <div id="s-weak-tag"></div>
+              </div>
+              <div>
+                <div style="font-size:13px;font-weight:700;margin-bottom:10px">按题型</div>
+                <div id="s-weak-type"></div>
+              </div>
+            </div>
+            <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:14px">
+              <div class="row">
+                <div style="font-size:13px;font-weight:700">🔁 反复出错 <span class="chip err" id="s-stuck-n">0</span></div>
+                <div class="grow"></div>
+                <button class="btn sm primary" id="btn-stuck">🎯 练这些题</button>
+              </div>
+              <div id="s-stuck" style="margin-top:10px"></div>
+            </div>
+          </div>
+          <div style="margin-top:20px;border-top:1px solid var(--border);padding-top:14px">
+            <h3>📋 出题质量</h3>
+            <p class="muted" style="font-size:12px;margin-top:-4px">按导入资料看「这题有问题」的比例 —— 👎 率高的资料，抽文字或出题效果差，重新出题时会优先重写它们；点一行查看这份资料的题</p>
+            <div class="row" style="margin:10px 0 12px">
+              <span class="muted" style="font-size:12px">全库共 <b id="s-src-bad-n">0</b> 道被标记有问题，占比 <b id="s-src-bad-rate">0%</b></span>
+              <div class="grow"></div>
+              <button class="btn sm" id="btn-src-bad">👎 只看有问题的题</button>
+            </div>
+            <div id="s-src-list"></div>
+          </div>
+          <div style="margin-top:20px;border-top:1px solid var(--border);padding-top:14px">
+            <h3>🗺 资料覆盖度</h3>
+            <p class="muted" style="font-size:12px;margin-top:-4px">每份导入资料刷了几分之几 —— 红色的是可能整章没刷的；点一行只刷没练过的，期末前别漏学</p>
+            <div class="muted" style="font-size:12px;margin:8px 0 12px" id="s-cov-sum"></div>
+            <div id="s-cov-list"></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1472,9 +1516,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.31';
+const APP_VER = '18.32';
 const APP_VER_DATE = '12-27';
 const APP_VER_LOG = [
+  { v: '18.32', d: '12-27', t: '统计页精简重构：首屏只留「今日学习 + 记忆状态四段条（未学/待加强/巩固中/已掌握）、未来 7 天到期复习、最该补的 3 个考点、近 14 天趋势」；新增连续打卡与一键复习到期；题型分布、题库掌握度、知识点三层、全量弱项、出题质量、资料覆盖度收进「📂 更多统计」按需展开' },
   { v: '18.31', d: '12-27', t: '网站直接下载本地客户端：首页新增「💻 下载本地客户端（Windows）」卡，由云端 manifest.client 控制显隐与版本；ECS 提供 /client.zip（最新分享包），别人打开网站就能下载解压双击用，不用再单独发分享包' },
   { v: '18.30', d: '12-26', t: '云端题库管理与打开即载入：ECS 增加带口令的管理台（拖入共享题库包、勾选开放科目、切换一键确认/全自动），自动生成只含开放科目的 public-banks.json 与 manifest.json；刷题鸭在 http(s) 下自动发现同源清单，按提示一键载入，按题干去重不动本机进度' },
   { v: '18.29', d: '12-26', t: '题库共享给他人：设置里新增「📤 导出共享题库包」，只导题目与科目分类（自动剔除 API Key、做题记录、错题、收藏与统计）；导入页新增「📥 从共享链接载入题库」，填服务器上的 banks.json 地址即可按科目勾选载入，按题干去重、不覆盖本机进度' },
@@ -8696,16 +8741,92 @@ $('#btn-stuck').onclick = () => {
   if (!stuck.length) return toast('没有反复出错的题');
   startQsPractice(stuck, true, '顽固错题 ' + stuck.length + ' 道');
 };
+/* ---------- 面向记忆的统计指标（参考 Anki / 墨墨：今日、记忆状态、到期预告、Top3 弱项） ---------- */
+function streakDays(log, end) {
+  let d = end || today(), n = 0;
+  if (!(log && log[d] && log[d].n)) d = dayAdd(d, -1);  // 今天还没刷，从昨天算连续
+  while (log && log[d] && log[d].n > 0) { n++; d = dayAdd(d, -1); }
+  return n;
+}
+function memoryBuckets(qs) {
+  const b = { unlearned: 0, weak: 0, learning: 0, mastered: 0 };
+  (qs || []).forEach(q => {
+    if (!q.st || !q.st.seen) { b.unlearned++; return; }
+    if (q.wrong) { b.weak++; return; }
+    if (q.rev) { b.learning++; return; }   // 还在遗忘曲线复习队列 = 巩固中，未毕业
+    const acc = q.st.ok / q.st.seen;
+    if (q.st.seen >= 3 && acc >= 0.8 && !q.bad) b.mastered++;
+    else b.learning++;
+  });
+  return b;
+}
+function dueByDay(qs, days) {
+  return (days || []).map((d, i) => ({
+    d: d,
+    n: (qs || []).filter(q => {
+      const hit = x => x && (i === 0 ? x <= d : x === d);  // 今天含逾期
+      return hit(q.wrong && q.wrong.nextAt) || hit(q.rev && q.rev.nextAt);
+    }).length
+  }));
+}
+function topWeakTags(qs, k) { return sortWeak(weakByTag(qs)).slice(0, k || 3); }
+function setStatsMore(open) {
+  const b = $('#s-more-toggle'), box = $('#s-more-box');
+  if (!b || !box) return;
+  box.style.display = open ? '' : 'none';
+  b.textContent = open ? '收起 ▴' : '展开 ▾';
+}
+$('#s-more-toggle').onclick = () => setStatsMore($('#s-more-box').style.display === 'none');
+setStatsMore(false);
+
 function renderStats() {
   const qs = allQ();
-  const totalSeen = qs.reduce((a, q) => a + q.st.seen, 0);
-  const totalOk = qs.reduce((a, q) => a + q.st.ok, 0);
-  const acc = totalSeen ? Math.round(totalOk / totalSeen * 100) : 0;
-  const wrongN = wrongQs().length;
-  $('#s-cards').innerHTML = [
-    ['题目总数', qs.length], ['累计练习', totalSeen],
-    ['总正确率', acc + '%'], ['错题待复习', wrongN]
+  const log = S.log[today()] || { n: 0, ok: 0 };
+  const accToday = log.n ? Math.round(log.ok / log.n * 100) + '%' : '—';
+  const dueN = dueQs().length + dueRevQs().length;
+  $('#s-today-nums').innerHTML = [
+    ['今日已刷', log.n + ' 题'], ['今日正确率', accToday], ['连续打卡', streakDays(S.log) + ' 天']
   ].map(([k, v]) => '<div class="stat"><div class="lb">' + k + '</div><div class="vl">' + v + '</div></div>').join('');
+  const dueBtn = $('#s-btn-due');
+  if (dueBtn) { dueBtn.textContent = '⚡ 复习今日到期（' + dueN + '）'; dueBtn.onclick = () => startTodayAll(); }
+
+  // 记忆状态四段条：未学 / 待加强 / 巩固中 / 已掌握
+  const mb = memoryBuckets(qs), tot = Math.max(1, qs.length);
+  const segs = [
+    ['未学', mb.unlearned, 'var(--text-3)'],
+    ['待加强', mb.weak, 'var(--err)'],
+    ['巩固中', mb.learning, 'var(--warn)'],
+    ['已掌握', mb.mastered, 'var(--ok)']
+  ];
+  $('#s-memory').innerHTML = '<div class="mem-bar">' +
+    segs.map(([nm, n, col]) => '<i style="width:' + (n / tot * 100) + '%;background:' + col +
+      '" title="' + nm + ' ' + n + ' 题"></i>').join('') +
+    '</div><div class="mem-lg">' +
+    segs.map(([nm, n, col]) => '<span><b style="background:' + col + '"></b>' + nm +
+      ' <strong>' + n + '</strong> <em>' + Math.round(n / tot * 100) + '%</em></span>').join('') +
+    '</div>';
+
+  // 未来 7 天到期预告
+  const week = [];
+  for (let i = 0; i < 7; i++) week.push(dayAdd(today(), i));
+  const dueRows = dueByDay(qs, week), dueMax = Math.max(1, ...dueRows.map(r => r.n));
+  $('#s-due-bars').innerHTML = dueRows.map((r, i) =>
+    '<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%">' +
+    '<div class="b" style="height:' + (r.n / dueMax * 100) + '%;' + (i === 0 ? 'background:var(--err)' : '') +
+      '" title="' + r.d + '：到期 ' + r.n + ' 题"></div>' +
+    '<div class="lb">' + (i === 0 ? '今天' : r.d.slice(5)) + (r.n ? ' · ' + r.n : '') + '</div></div>').join('');
+
+  // 最该补的 3 个考点
+  const top3 = topWeakTags(qs, 3);
+  const wcol = a => a < 60 ? 'var(--err)' : (a < 80 ? 'var(--warn)' : 'var(--ok)');
+  $('#s-top3').innerHTML = top3.length
+    ? top3.map(r => '<div class="weak-row" data-tag="' + esc(r.tag) + '" title="点击只刷「' + esc(r.tag) + '」">' +
+        '<span class="wnm" title="' + esc(r.tag) + '">' + esc(r.tag) + '</span>' +
+        '<span class="wtr"><i style="width:' + r.acc + '%;background:' + wcol(r.acc) + '"></i></span>' +
+        '<span class="wvv" style="color:' + wcol(r.acc) + '">' + r.acc + '%</span>' +
+        '<span class="wsub">错 ' + r.no + ' / 练 ' + r.seen + '</span></div>').join('')
+    : '<div class="empty">还没有练习记录，先去刷几道</div>';
+  $$('#s-top3 .weak-row[data-tag]').forEach(el => el.onclick = () => startTagPractice(el.dataset.tag));
 
   // 近 14 天
   const days = [];

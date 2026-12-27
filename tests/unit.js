@@ -4178,7 +4178,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.31', /const APP_VER = '18\.31'/.test(html2));
+    ok('版本号升到 18.32', /const APP_VER = '18\.32'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4796,7 +4796,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsB = require('fs'), pB = require('path');
     const htmlB = fsB.readFileSync(pB.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.31', /const APP_VER = '18\.31'/.test(htmlB));
+    ok('版本号升到 18.32', /const APP_VER = '18\.32'/.test(htmlB));
     ok('新增 pickerSyncExpand', /function pickerSyncExpand\(selId, groups, val, lastVal, expanded\)/.test(htmlB));
     ok('选中值变化时只同步一次自动展开', /if \(pickerSyncExpand\(selId, groups, val, box\._lastVal, PICKER_STATE\.expanded\)\) box\._lastVal = val;/.test(htmlB));
     ok('渲染只认 expanded，不再强制展开当前分类', /const open = !!PICKER_STATE\.expanded\[key\];/.test(htmlB));
@@ -4842,7 +4842,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsC = require('fs'), pC = require('path');
     const htmlC = fsC.readFileSync(pC.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.31', /const APP_VER = '18\.31'/.test(htmlC));
+    ok('版本号升到 18.32', /const APP_VER = '18\.32'/.test(htmlC));
     const secOfC = id => {
       const m = htmlC.match(new RegExp('<section class="view(?: on)?" id="view-' + id + '">'));
       const a = m ? m.index : -1;
@@ -4900,7 +4900,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsD = require('fs'), pD = require('path');
     const htmlD = fsD.readFileSync(pD.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.31', /const APP_VER = '18\.31'/.test(htmlD));
+    ok('版本号升到 18.32', /const APP_VER = '18\.32'/.test(htmlD));
     ok('新增 autoDiscoverShare', /async function autoDiscoverShare\(\)/.test(htmlD));
     ok('启动延后调用自动发现', /setTimeout\(\(\) => \{ autoDiscoverShare\(\); \}, 2800\)/.test(htmlD));
     ok('只在 http(s) 下探测自身来源', /location\.protocol/.test(htmlD) && /https\?:\$/.test(htmlD));
@@ -4919,7 +4919,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsE = require('fs'), pE = require('path');
     const htmlE = fsE.readFileSync(pE.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.31', /const APP_VER = '18\.31'/.test(htmlE));
+    ok('版本号升到 18.32', /const APP_VER = '18\.32'/.test(htmlE));
     const m = htmlE.match(/<section class="view(?: on)?" id="view-import">/);
     const a = m ? m.index : -1, b = htmlE.indexOf('</section>', a);
     const imp = a < 0 || b < 0 ? '' : htmlE.slice(a, b);
@@ -4932,6 +4932,59 @@ group('自动备份到文件（数据不丢）');
     ok('无 client 字段时隐藏', /if \(!c\) \{ card\.style\.display = 'none'; return; \}/.test(htmlE));
     ok('下载文件名带版本', /btn\.setAttribute\('download', c\.name \|\| '刷题鸭客户端\.zip'\)/.test(htmlE));
     ok('说明文案提到解压双击与题库载入', /解压双击即用/.test(htmlE) && /填网站地址一键载入/.test(htmlE));
+  }
+
+  /* ==================== v18.32 统计页精简·记忆视角指标 ==================== */
+  group('v18.32 统计页精简·记忆视角指标');
+  {
+    const fsF = require('fs'), pF = require('path');
+    const htmlF = fsF.readFileSync(pF.join(ROOT, 'index.html'), 'utf8');
+    ok('版本号升到 18.32', /const APP_VER = '18\.32'/.test(htmlF));
+    const m = htmlF.match(/<section class="view" id="view-stats">/);
+    const a = m ? m.index : -1, b = htmlF.indexOf('</section>', a);
+    const st = a < 0 || b < 0 ? '' : htmlF.slice(a, b);
+    ok('首屏今日数字与记忆状态条在统计页', /id="s-today-nums"/.test(st) && /id="s-memory"/.test(st));
+    ok('首屏今日到期按钮在统计页', /id="s-btn-due"/.test(st));
+    ok('未来 7 天到期与 Top3 考点在统计页', /id="s-due-bars"/.test(st) && /id="s-top3"/.test(st));
+    ok('细项收进默认收起的更多统计', /id="s-more-box"[^>]*display:none/.test(st));
+    ok('老细项 id 全部保留不丢功能',
+      ['s-dist', 's-mastery', 's-km', 's-weak-tag', 's-weak-type', 's-stuck',
+        's-src-list', 's-cov-list', 's-bars'].every(id => st.indexOf('id="' + id + '"') > 0));
+    ok('折叠显式初始化', /setStatsMore\(false\);/.test(htmlF));
+
+    const R = boot({});
+    const t = R('today')(), D = R('dayAdd'), S = R('S');
+    const y1 = D(t, -1), y2 = D(t, -2), y3 = D(t, -3);
+    S.log = {};
+    eq('空 log 连续 0 天', R('streakDays')(S.log), 0);
+    S.log[y1] = { n: 5, ok: 4 }; S.log[y2] = { n: 3, ok: 2 };
+    eq('今天没刷从昨天起算连续 2 天', R('streakDays')(S.log), 2);
+    S.log[t] = { n: 2, ok: 1 };
+    eq('今天也刷了连续 3 天', R('streakDays')(S.log), 3);
+    delete S.log[y1];
+    eq('中间断档后连续只算最近 1 天', R('streakDays')(S.log), 1);
+
+    const q = (id, seen, ok, wrong, rev, bad) => ({
+      id: id, type: 'single', stem: '题' + id, options: ['a', 'b'], answer: 'A', explanation: '',
+      tags: ['考点' + id], difficulty: 3, source: '', needAnswer: false,
+      st: { seen: seen, ok: ok, no: seen - ok, last: null },
+      wrong: wrong || null, rev: rev || null, bad: !!bad
+    });
+    const qs = [
+      q('1', 0, 0), q('2', 2, 1, { level: 0, nextAt: t }),
+      q('3', 3, 3, null, { level: 1, nextAt: D(t, 2) }),
+      q('4', 4, 4), q('5', 4, 3, null, { level: 0, nextAt: t })
+    ];
+    const mb = R('memoryBuckets')(qs);
+    eq('未学 1 题', mb.unlearned, 1);
+    eq('待加强 1 题（在错题本）', mb.weak, 1);
+    eq('巩固中 2 题', mb.learning, 2);
+    eq('已掌握 1 题', mb.mastered, 1);
+    const due = R('dueByDay')(qs, [t, D(t, 1), D(t, 2)]);
+    eq('今天含逾期 2 题', due[0].n, 2);
+    eq('明天 0 题', due[1].n, 0);
+    eq('后天 1 题', due[2].n, 1);
+    eq('Top3 只取 3 个考点', R('topWeakTags')(qs, 3).length, 3);
   }
 
   report();
