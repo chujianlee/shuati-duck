@@ -4178,7 +4178,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.30', /const APP_VER = '18\.30'/.test(html2));
+    ok('版本号升到 18.31', /const APP_VER = '18\.31'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4796,7 +4796,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsB = require('fs'), pB = require('path');
     const htmlB = fsB.readFileSync(pB.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.30', /const APP_VER = '18\.30'/.test(htmlB));
+    ok('版本号升到 18.31', /const APP_VER = '18\.31'/.test(htmlB));
     ok('新增 pickerSyncExpand', /function pickerSyncExpand\(selId, groups, val, lastVal, expanded\)/.test(htmlB));
     ok('选中值变化时只同步一次自动展开', /if \(pickerSyncExpand\(selId, groups, val, box\._lastVal, PICKER_STATE\.expanded\)\) box\._lastVal = val;/.test(htmlB));
     ok('渲染只认 expanded，不再强制展开当前分类', /const open = !!PICKER_STATE\.expanded\[key\];/.test(htmlB));
@@ -4842,7 +4842,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsC = require('fs'), pC = require('path');
     const htmlC = fsC.readFileSync(pC.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.30', /const APP_VER = '18\.30'/.test(htmlC));
+    ok('版本号升到 18.31', /const APP_VER = '18\.31'/.test(htmlC));
     const secOfC = id => {
       const m = htmlC.match(new RegExp('<section class="view(?: on)?" id="view-' + id + '">'));
       const a = m ? m.index : -1;
@@ -4900,7 +4900,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsD = require('fs'), pD = require('path');
     const htmlD = fsD.readFileSync(pD.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.30', /const APP_VER = '18\.30'/.test(htmlD));
+    ok('版本号升到 18.31', /const APP_VER = '18\.31'/.test(htmlD));
     ok('新增 autoDiscoverShare', /async function autoDiscoverShare\(\)/.test(htmlD));
     ok('启动延后调用自动发现', /setTimeout\(\(\) => \{ autoDiscoverShare\(\); \}, 2800\)/.test(htmlD));
     ok('只在 http(s) 下探测自身来源', /location\.protocol/.test(htmlD) && /https\?:\$/.test(htmlD));
@@ -4912,6 +4912,26 @@ group('自动备份到文件（数据不丢）');
     ok('复用去重导入且不动本机进度', /await importBankFiles\(sharePackToItems\(pack, null\)\);/.test(htmlD));
     ok('支持一键确认与全自动两种模式', /man\.loadMode === 'auto'/.test(htmlD) && /'载入题库', '先不载入'/.test(htmlD));
     ok('管理台入口在设置说明里未误删', /btn-export-share/.test(htmlD));
+  }
+
+  /* ==================== v18.31 网站直接下载本地客户端 ==================== */
+  group('v18.31 网站下载本地客户端·首页入口');
+  {
+    const fsE = require('fs'), pE = require('path');
+    const htmlE = fsE.readFileSync(pE.join(ROOT, 'index.html'), 'utf8');
+    ok('版本号升到 18.31', /const APP_VER = '18\.31'/.test(htmlE));
+    const m = htmlE.match(/<section class="view(?: on)?" id="view-import">/);
+    const a = m ? m.index : -1, b = htmlE.indexOf('</section>', a);
+    const imp = a < 0 || b < 0 ? '' : htmlE.slice(a, b);
+    ok('下载卡在默认首页导入页里', /id="client-card"/.test(imp) && /id="btn-client-dl"/.test(imp));
+    ok('下载卡默认隐藏（由 manifest.client 控制）', /id="client-card"[^>]*display:none/.test(imp));
+    ok('下载链接指向 /client.zip', /href="\/client\.zip"/.test(imp));
+    ok('新增 applyClientCard', /function applyClientCard\(man\)/.test(htmlE));
+    ok('读到 manifest 即应用客户端卡，不受 autoLoad 影响',
+      /applyClientCard\(man\);\s*if \(!man \|\| !man\.autoLoad/.test(htmlE));
+    ok('无 client 字段时隐藏', /if \(!c\) \{ card\.style\.display = 'none'; return; \}/.test(htmlE));
+    ok('下载文件名带版本', /btn\.setAttribute\('download', c\.name \|\| '刷题鸭客户端\.zip'\)/.test(htmlE));
+    ok('说明文案提到解压双击与题库载入', /解压双击即用/.test(htmlE) && /填网站地址一键载入/.test(htmlE));
   }
 
   report();

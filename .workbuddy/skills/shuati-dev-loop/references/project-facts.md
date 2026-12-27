@@ -5,7 +5,7 @@
 - 主交付 = 单文件 `index.html`（CSS/JS 全内联，无构建，双击即用）。桌面版 = `chrome --app=<百分号编码 file URL>` + 快捷方式，用 `node tools/build-desktop.js` 同步。
 - **不出网**：数据全存 localStorage（主 key `shuati_duck_v1`），6 槽：`shuati_duck_v1` / `_bak` / `_snaps` / `_origin` / `_aikey` / `_wf`（错题筛选，故意不进主存档）。
 - **出题双路线并存**：有 Key「一键生成」，没 Key「提示词 + 粘贴 JSON」。删任一条都违背用户选择。
-- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v12`；四线一致 v18.30；分享包 `分享包/刷题鸭_分享版_v18.30/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
+- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v12`；线上 v18.30，本地 / 桌面版 / 分享包 / HP ECS v18.31 待上线；分享包 `分享包/刷题鸭_分享版_v18.31/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
 
 ## 改代码必守
 
@@ -49,6 +49,7 @@ State = { banks[], activeBank, ai{}, log{}, theme, sources[], sync, examLog[]（
 - 上线核验固定姿势：先 `curl -c/-b cookie "…/?sharecode=IHSDFXOMZA"` 存 cookie（根路径直连 403），再从同一 cookie 取 `sw.js` 的 `CACHE`；顺带 `grep -c "function explainDispText"` 之类确认新代码真的上了线，别只看版本号。
 - **共享题库包（v18.29，HP 有阿里云 ECS，用于把题库发给别人按科目刷）**：`buildSharePack()` 输出顶层 `cats`（`{sharepack:1,v,exportedAt,cats:[{cat,banks:[{name,questions}]}]}`），**绝不能用顶层 `banks`**——`parseBankFile` 见 `banks` 就当备份，会弹「清空全部题库」覆盖确认；`cats[].banks` 是嵌套的，安全。题目过 `cleanShareQ` 白名单 `SHARE_Q_KEYS`，剔掉 `ai.key` / `st` / `wrong` / `rev` / `cause` / `km` / `star` / `bad` / `id`（id 让对方导入时生成新 uid）。拉取 `pullSharePack()` 校验 `sharepack===1` 且只许 `http(s)`，按科目勾选后经 `sharePackToItems()` 造虚拟文件喂 `importBankFiles()` 复用按题干去重与分类；地址记在独立槽 `shuati_duck_v1_shareurl`，不进 S。ECS 上 Nginx 静态托管 `.publish/` + `banks.json` 并加 `Access-Control-Allow-Origin: *`；以后更新题库只替换 `banks.json`，对方刷新即新。`v1829-e2e.js` 用本地 HTTP 服务模拟 ECS 跑全链路（Playwright `waitForEvent('download')` 捕获导出，别靠 CDP 下载路径轮询）。
 - **ECS 云端管理台（v18.30，实际部署替代了上面的 Nginx 方案）**：HP 的轻量服务器 `8.134.124.138` 装了飞牛 NAS（fnOS），80 端口被 fnOS nginx 占着并 302 到 5666，**绝不能动 80/default_server**；改用 **8088 独立端口** + Python 标准库静态服务（`.workbuddy/tmp/shuati_server.py` → `/var/www/shuati-duck/server.py`，systemd `shuati-duck.service`，`User=www-data`，目录属主必须是 www-data 才能写）。用户名 `admin`（非 root，sudo 须同密码），云侧防火墙 TCP 8088 已放行。服务端提供 `/admin.html` 与 `/api/login|upload|config|status`（SHA-256 口令 + 内存 token，禁止 GET `/config.json`）；上传后原子写 `banks.json` 并按勾选科目生成 `public-banks.json` + `manifest.json`（未开放科目根本不下发到学员端）。刷题鸭 `autoDiscoverShare()` 只在 http(s) 下探测同源 `manifest.json`，`SHARE_SEEN_KEY` 签名去重，默认弹窗一键确认（管理台可切全自动）。部署脚本 `.workbuddy/tmp/aliyun_deploy.py`、上传题库 `aliyun_upload_banks.py`，e2e `.workbuddy/tmp/v1830-e2e.js`（12/12）。**改服务端后必须重启 systemd 服务**；**改根 `index.html` 后记得先 `cp` 到 `.publish/` 再跑 `aliyun_deploy.py`**（它上传的是 `.publish/`）。口令不写进任何入库文件/日志。
+- **网站下载本地客户端（v18.31）**：首页 `#client-card` 默认 `display:none`，由 `applyClientCard(man)` 读 `manifest.client` 控制显隐与版本（不受 `autoLoad`/`seen` 影响，`autoDiscoverShare` 读到 manifest 即调用）；服务端 `rebuild_public()` 在 `client.zip` 存在时输出 `client:{url, name, version, size}`，版本从 `index.html` 的 `APP_VER` 正则读取，且 `GET /manifest.json` 时实时重建（覆盖 `client.zip` 无需重启）。`aliyun_deploy.py` 自动把 `分享包/` 下版本最高的 zip 上传为 `/client.zip`。**出包顺序**：`build-desktop.js` → `build-share.js`（它读 `桌面版/刷题鸭.html` 的版本）→ `zip-share.py <ver>` → `cp index.html .publish/index.html` → `aliyun_deploy.py`。e2e `.workbuddy/tmp/v1831-e2e.js`（8/8）；坑：首页 2.8s 后会弹「发现云端共享题库」遮住下载按钮，e2e 点下载前先清 `#modal-root`；Python stdout 在 Windows 带 `\r\n`，split 要用 `/\r?\n/`。
 
 ## Git 与工程化
 

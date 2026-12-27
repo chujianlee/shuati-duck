@@ -712,6 +712,20 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
       <div class="page-head"><h2>导入 &amp; 出题</h2>
         <p>把 PDF / PPT / 讲义 丢进来，一键变成可刷的题</p></div>
 
+      <!-- 云端版专属：下载 Windows 本地客户端（由 manifest.client 控制显隐） -->
+      <div class="card" id="client-card" style="display:none;background:linear-gradient(120deg,#eef1ff,#f6efff);border-color:#d9dfff">
+        <div class="row">
+          <div>
+            <h3 style="margin:0">💻 下载本地客户端（Windows）</h3>
+            <div class="muted" id="client-note" style="font-size:12.5px;margin-top:4px">
+              解压双击即用，可一键装桌面快捷方式；题库在导入页填网站地址一键载入。
+            </div>
+          </div>
+          <div class="grow"></div>
+          <a class="btn primary" id="btn-client-dl" href="/client.zip" download="刷题鸭客户端.zip">⬇ 下载客户端</a>
+        </div>
+      </div>
+
       <div class="card">
         <h3>① 一个入口导入（资料 / 题库 / 备份自动识别）</h3>
         <div class="drop" id="drop">
@@ -1458,9 +1472,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.30';
-const APP_VER_DATE = '12-26';
+const APP_VER = '18.31';
+const APP_VER_DATE = '12-27';
 const APP_VER_LOG = [
+  { v: '18.31', d: '12-27', t: '网站直接下载本地客户端：首页新增「💻 下载本地客户端（Windows）」卡，由云端 manifest.client 控制显隐与版本；ECS 提供 /client.zip（最新分享包），别人打开网站就能下载解压双击用，不用再单独发分享包' },
   { v: '18.30', d: '12-26', t: '云端题库管理与打开即载入：ECS 增加带口令的管理台（拖入共享题库包、勾选开放科目、切换一键确认/全自动），自动生成只含开放科目的 public-banks.json 与 manifest.json；刷题鸭在 http(s) 下自动发现同源清单，按提示一键载入，按题干去重不动本机进度' },
   { v: '18.29', d: '12-26', t: '题库共享给他人：设置里新增「📤 导出共享题库包」，只导题目与科目分类（自动剔除 API Key、做题记录、错题、收藏与统计）；导入页新增「📥 从共享链接载入题库」，填服务器上的 banks.json 地址即可按科目勾选载入，按题干去重、不覆盖本机进度' },
   { v: '18.28', d: '12-26', t: '修「题库范围」下拉分类折叠箭头有时点不动：选中「整类刷」或当前分类下题库后，该分类曾被强制恒展开、手动收起无效；改为选中值变化时自动展开一次，之后点箭头随时可收起/展开，刷完题退出回来也一样' },
@@ -5121,6 +5136,19 @@ $('#btn-share-pull').onclick = pullSharePack;
    只在 http(s) 下探测自身 origin 的 manifest.json；双击版 / 线上主站没有这个文件，
    静默跳过，不影响任何既有流程。由管理台控制是否开启、开放哪些科目、一键确认或全自动。 */
 const SHARE_SEEN_KEY = 'shuati_duck_v1_share_seen';
+/* 首页「下载本地客户端」卡：由 manifest.client 控制显隐与版本，
+   不受 autoLoad / seen 影响（关掉题库自动发现也要能下载客户端）。 */
+function applyClientCard(man) {
+  const card = $('#client-card'), btn = $('#btn-client-dl'), note = $('#client-note');
+  if (!card || !btn) return;
+  const c = man && man.client;
+  if (!c) { card.style.display = 'none'; return; }
+  card.style.display = '';
+  btn.href = c.url || '/client.zip';
+  btn.setAttribute('download', c.name || '刷题鸭客户端.zip');
+  if (note) note.textContent = 'v' + (c.version || APP_VER) +
+    ' · 解压双击即用，可一键装桌面快捷方式；题库在导入页填网站地址一键载入。';
+}
 async function autoDiscoverShare() {
   if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return;
   let man;
@@ -5129,6 +5157,7 @@ async function autoDiscoverShare() {
     if (!r.ok) return;
     man = await r.json();
   } catch (e) { return; }
+  applyClientCard(man);
   if (!man || !man.autoLoad || !man.total || !Array.isArray(man.cats) || !man.cats.length) return;
   const sig = String(man.updatedAt || '') + '|' + man.total;
   let seen = '';
