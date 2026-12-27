@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | 本地版本 | v18.31（`index.html` + `桌面版/刷题鸭.html`） |
-| Git | 本地 `main`，纯本地仓库无 remote；最近提交 `e9718c6` |
+| Git | 本地 `main`，纯本地仓库无 remote；最近提交 `ecc78e1` |
 | 单测 | `node tests/unit.js` → 1594 项全绿 |
 | 闭环验收 | `node tests/dev-loop.js` → 全绿；`v1831-e2e.js` 8/8（真 ECS 首页下载客户端 zip）；回归 `v1830-e2e` 12/12 / `v1829-e2e` 15/15 / `v1828-e2e` 20/20 |
 | 线上 | v18.31，SW `shuati-duck-v13`（2026-12-27 统一上线，链接 `?sharecode=IHSDFXOMZA` 不变） |
@@ -46,7 +46,7 @@
 | 12-26 | 功能 | HP 想「云端上传后链接自动载入、自己能管理开放哪些科目」，嫌每次手动传文件麻烦 | ECS 服务端升级为带口令的管理台 `admin.html` + `/api/login`/`upload`/`config`/`status`（token 鉴权、禁读 `config.json`）：拖入共享题库包即更新 `banks.json`，勾选开放科目后自动生成只含开放科目的 `public-banks.json` 与 `manifest.json`；刷题鸭 `autoDiscoverShare()` 在 http(s) 下自动发现同源清单，默认弹窗一键确认（也可切全自动），`SHARE_SEEN_KEY` 签名避免重复弹，复用 `sharePackToItems` + `importBankFiles` 按题干去重不动进度 | `unit.js` 1585 项 / `v1830-e2e` 12/12（真 ECS 自动发现 + 勾选科目生效）/ 管理台上传 API 与鉴权验证 / 3 套回归全绿 | `03cbb22` |
 | 12-26 | 部署 | v18.30 本地/桌面版/ECS 验证完，线上与分享包落后一轮 | HP 同意后统一上线 v18.30（`.publish/index.html` 同步、SW `v11`→`v12`）、重出 `分享包/刷题鸭_分享版_v18.30` + zip（9 文件 / UTF-8 名标志 / 顶层文件夹） | 线上 curl 核验 v18.30 / SW v12 / `autoDiscoverShare` 在位；密钥扫描干净；`share-pkg-e2e` 13/13；`dev-loop.js` 19/19；四线一致 | `9691165` |
 | 12-27 | 功能 | 想让别人从网站直接下载本地客户端，不用再单独发分享包 | 首页导入页新增「💻 下载本地客户端（Windows）」渐变卡 `#client-card`（默认隐藏，由 `manifest.client` 控制显隐与版本，不受 autoLoad/seen 影响）；ECS `shuati_server.py` 在 manifest 中输出 `client`（url `/client.zip`、带版本的文件名、大小），`/manifest.json` 请求时实时重建，上传新 `client.zip` 无需重启；`aliyun_deploy.py` 自动把版本最高的分享包 zip 上传为 `/client.zip` | `unit.js` 1594 项 / `v1831-e2e` 8/8（真 ECS 下载 zip 并校验 9 文件 / UTF-8 名标志 / 顶层文件夹 / 包内版本 18.31 / 桌面安装脚本）/ 3 套回归全绿 | `3620b3a` |
-| 12-27 | 部署 | v18.31 本地/桌面版/分享包/ECS 验证完，线上托管落后一轮 | HP 同意后上线 v18.31（`.publish/sw.js` 的 `CACHE` `v12`→`v13`），分享包 v18.31 已重出 | 线上 curl 核验 v18.31 / SW v13 / `applyClientCard` 在位；密钥扫描干净；`share-pkg-e2e` 13/13；`dev-loop.js` 19/19；四线一致 | 待提交 |
+| 12-27 | 部署 | v18.31 本地/桌面版/分享包/ECS 验证完，线上托管落后一轮 | HP 同意后上线 v18.31（`.publish/sw.js` 的 `CACHE` `v12`→`v13`），分享包 v18.31 已重出 | 线上 curl 核验 v18.31 / SW v13 / `applyClientCard` 在位；密钥扫描干净；`share-pkg-e2e` 13/13；`dev-loop.js` 19/19；四线一致 | `ecc78e1` |
 
 ## 手机端路线共识（HP 2026-12-24）
 - **先自己考前用，用顺了再给别人** → 走 PWA（网页版加壳），暂不做小程序/原生 APP、不买服务器、不注册账号。
