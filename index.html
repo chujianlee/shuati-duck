@@ -1573,9 +1573,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.34';
+const APP_VER = '18.35';
 const APP_VER_DATE = '12-28';
 const APP_VER_LOG = [
+  { v: '18.35', d: '12-28', t: '举一反三优化：答错反馈当场预览「跟原题最像的 3 道同类题」再点开练，优先挑同题型/相近难度/共同考点；练完每一轮都能「🎯 回原题再验」，答对原题才算真会；三层提示改大白话' },
   { v: '18.34', d: '12-28', t: '错题本按章节顺序连刷：分组改为按导入章节顺序（不再按题数乱排），「全部错题」新增「📖 按顺序连刷」一章接一章刷完不洗牌，练习页顶部显示当前章节名' },
   { v: '18.33', d: '12-28', t: '整体精简：新增「🏠 今日」为默认首页（参考 Anki / 墨墨）——今日进度环、一键开始今日学习/学新题、7 天打卡格、按科目卡片点一下直接开刷；页头与统计细项文案翻成大白话，少看术语多刷题' },
   { v: '18.32', d: '12-27', t: '统计页精简重构：首屏只留「今日学习 + 记忆状态四段条（未学/待加强/巩固中/已掌握）、未来 7 天到期复习、最该补的 3 个考点、近 14 天趋势」；新增连续打卡与一键复习到期；题型分布、题库掌握度、知识点三层、全量弱项、出题质量、资料覆盖度收进「📂 更多统计」按需展开' },
@@ -6519,6 +6520,24 @@ function bindCauseChips(box) {
 
 // 客观题反馈（答对/答错 + 正确答案 + 解析），回看已答题目时复用
 // head 可自定义首行文案（「直接看答案」时不该写「答错了」）
+/* 答错当场预览「举一反三」要练的同类题：先看清怎么变，再点开练（v18.35） */
+function kmPreviewHTML(q) {
+  const topic = topicOf(q);
+  if (!topic) return '';
+  const qs = topicPick(topic, 1, { max: 3, exclude: [q.id], cause: q.cause || '', origin: q, simFirst: true });
+  if (!qs.length) return '';
+  return '<div style="margin-top:10px;padding:10px 12px;border:1px solid var(--border);' +
+    'border-radius:10px;background:var(--surface-2)">' +
+    '<div style="font-size:12.5px;font-weight:700">🔍 举一反三 · 这 ' + qs.length + ' 道跟刚才最像</div>' +
+    qs.map((x, i) => {
+      const sim = x.type === q.type ? '同题型' : '同考点';
+      return '<div style="font-size:12px;color:var(--text-2);margin-top:5px">' +
+        (i + 1) + '. <span class="chip" style="padding:0 6px;font-size:10.5px">' + sim + '</span> ' +
+        esc(String(x.stem).slice(0, 54)) + (String(x.stem).length > 54 ? '…' : '') + '</div>';
+    }).join('') +
+    '<div class="muted" style="font-size:11.5px;margin-top:7px">练完可点「回原题再验」，这次答对才算真会</div>' +
+    '</div>';
+}
 function objFeedbackHTML(q, res, head, disp) {
   const rightTxt = fmtAnswer(dispView(q, disp));
   // 解析/记忆卡统一用「展示字母」版本的文本，别让解析还停在原题的 A/B/C/D
@@ -6548,7 +6567,8 @@ function objFeedbackHTML(q, res, head, disp) {
     // 答错就给一条「顺藤摸瓜」的出口：按三层把这个考点练透
     (res.ok || !topicOf(q) ? '' :
       '<div class="row" style="margin-top:10px"><button class="btn sm primary" data-km-start="' +
-      esc(q.id) + '">🧠 顺藤摸瓜：把「' + esc(topicOf(q)) + '」练透</button></div>');
+      esc(q.id) + '">🧠 顺藤摸瓜：把「' + esc(topicOf(q)) + '」练透</button></div>' +
+      kmPreviewHTML(q));
 }
 
 /* 简答题「是否已经自评（记账）」。不能只看 r.essay —— AI 判过分、或者只提交了
@@ -7184,7 +7204,7 @@ function sameTopicQs(q, max) {
    离线、秒开、零成本；②「本地这个点题不够」才需要 AI 补几道带标签的题。
    所以发动机放本地，AI 只当弹药补给，补完直接入库、以后离线照样练。 */
 const TIERS = { 1: 'L1 认得出', 2: 'L2 分得清', 3: 'L3 用得上' };
-const TIER_HINT = { 1: '概念识别 · 先把定义记牢', 2: '易混对比 · 专治记岔', 3: '情境应用 · 专治推不出' };
+const TIER_HINT = { 1: '先把概念认熟', 2: '把容易混的分清', 3: '放到题里会用' };
 const TIER_TYPES = { 1: ['single', 'judge'], 2: ['single', 'multiple', 'blank'], 3: ['single', 'multiple', 'blank'] };
 const KM = { active: false, topic: '', tier: 1, cause: '', origin: null, served: [], step: 0, batch: 0, saved: null };
 
@@ -7253,7 +7273,18 @@ function allTopics() {
     });
   }).sort((a, b) => b._score - a._score);
 }
-// 按目标层取题：同层优先，相邻层补位；错因吻合、没做过、在错题本里的优先
+// 与原题的「像不像」：同题型、相近难度、共同考点越多越像，
+// 让「举一反三」推的是同类变式，而不是同标签里随便抓三道（v18.35）
+function originSim(q, origin) {
+  if (!origin || !q) return 0;
+  let s = 0;
+  if (q.type === origin.type) s += 2;
+  if (Math.abs((Number(q.difficulty) || 3) - (Number(origin.difficulty) || 3)) <= 1) s += 1.5;
+  const ot = (origin.tags || []).filter(Boolean);
+  const shared = ot.filter(t => (q.tags || []).indexOf(t) >= 0).length;
+  return s + shared * 1.2;
+}
+// 按目标层取题：同层优先，相邻层补位；跟原题越像、错因吻合、没做过、在错题本里的优先
 function topicPick(topic, tier, opts) {
   opts = opts || {};
   const max = opts.max || 3;
@@ -7264,8 +7295,12 @@ function topicPick(topic, tier, opts) {
   topicQs(topic).forEach(q => {
     if (excl.has(q.id) || q.type === 'essay') return; // 简答没法自动判分，不进渐进队列
     const qt = qTier(q);
-    let s = qt === tier ? 6 : (Math.abs(qt - tier) === 1 ? 2 : 0);
+    // 预览同类题（simFirst）以「像不像原题」为主；分层闯关仍以层级为主
+    let s = opts.simFirst
+      ? (qt === tier ? 1 : (Math.abs(qt - tier) === 1 ? 0.5 : 0))
+      : (qt === tier ? 6 : (Math.abs(qt - tier) === 1 ? 2 : 0));
     if (cause && q.cause === cause) s += 2.5;
+    if (opts.origin) s += originSim(q, opts.origin);
     if (!q.st.seen) s += 1.2;
     if (q.wrong) s += 0.6;
     out.push({ q: q, s: s });
@@ -7278,7 +7313,7 @@ function kmStart(topic, tier, opts) {
   opts = opts || {};
   const exclude = (opts.exclude || []).slice();
   if (opts.origin && opts.origin.id) exclude.push(opts.origin.id);
-  const qs = topicPick(topic, tier, { max: 3, exclude: exclude, cause: opts.cause || '' });
+  const qs = topicPick(topic, tier, { max: 3, exclude: exclude, cause: opts.cause || '', origin: opts.origin || null });
   if (!qs.length) return false;
   // 第一次进入（不是「继续下一层 / 再来一轮」）：把正在答的原练习挂起，
   // 否则 startList 会把 P 和 S.practice 一起换掉，练完就回不去了。
@@ -7319,6 +7354,7 @@ function kmNextCard() {
     ' 答对 · 已练 ' + KM.step + ' 层 · 考点：' + esc(KM.topic) + '</div></div>' +
     '<div class="grow"></div>' +
     '<button class="btn primary sm" id="btn-km-next">' + btnTxt + '</button>' +
+    (KM.origin && !backOrigin ? '<button class="btn sm" id="btn-km-origin">🎯 回原题再验</button>' : '') +
     '<button class="btn sm" id="btn-km-ai">🤖 题不够？补 3 道</button>' +
     '<button class="btn sm ghost" id="btn-km-stop">' +
     (KM.saved && KM.saved.ids && KM.saved.ids.length ? '↩️ 回到刚才的练习' : '结束') + '</button></div>';
@@ -7332,6 +7368,12 @@ function kmNextCard() {
     } else kmStart(KM.topic, nextTier, {
       origin: KM.origin, cause: KM.cause, served: KM.served, step: KM.step
     });
+  };
+  const bo = $('#btn-km-origin');
+  if (bo) bo.onclick = () => {
+    const o = KM.origin;
+    KM.active = false;
+    startList([o], '🎯 回原题再验一遍');
   };
   const ba = $('#btn-km-ai');
   if (ba) ba.onclick = () => kmSupplement(KM.topic, nextTier, KM.origin);

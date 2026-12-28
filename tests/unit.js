@@ -4178,7 +4178,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.34', /const APP_VER = '18\.34'/.test(html2));
+    ok('版本号升到 18.35', /const APP_VER = '18\.35'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4796,7 +4796,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsB = require('fs'), pB = require('path');
     const htmlB = fsB.readFileSync(pB.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.34', /const APP_VER = '18\.34'/.test(htmlB));
+    ok('版本号升到 18.35', /const APP_VER = '18\.35'/.test(htmlB));
     ok('新增 pickerSyncExpand', /function pickerSyncExpand\(selId, groups, val, lastVal, expanded\)/.test(htmlB));
     ok('选中值变化时只同步一次自动展开', /if \(pickerSyncExpand\(selId, groups, val, box\._lastVal, PICKER_STATE\.expanded\)\) box\._lastVal = val;/.test(htmlB));
     ok('渲染只认 expanded，不再强制展开当前分类', /const open = !!PICKER_STATE\.expanded\[key\];/.test(htmlB));
@@ -4842,7 +4842,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsC = require('fs'), pC = require('path');
     const htmlC = fsC.readFileSync(pC.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.34', /const APP_VER = '18\.34'/.test(htmlC));
+    ok('版本号升到 18.35', /const APP_VER = '18\.35'/.test(htmlC));
     const secOfC = id => {
       const m = htmlC.match(new RegExp('<section class="view(?: on)?" id="view-' + id + '">'));
       const a = m ? m.index : -1;
@@ -4900,7 +4900,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsD = require('fs'), pD = require('path');
     const htmlD = fsD.readFileSync(pD.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.34', /const APP_VER = '18\.34'/.test(htmlD));
+    ok('版本号升到 18.35', /const APP_VER = '18\.35'/.test(htmlD));
     ok('新增 autoDiscoverShare', /async function autoDiscoverShare\(\)/.test(htmlD));
     ok('启动立即调用自动发现（下载卡即时显示）', /try \{ autoDiscoverShare\(\); \} catch \(e\) \{\}/.test(htmlD));
     ok('只在 http(s) 下探测自身来源', /location\.protocol/.test(htmlD) && /https\?:\$/.test(htmlD));
@@ -4919,7 +4919,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsE = require('fs'), pE = require('path');
     const htmlE = fsE.readFileSync(pE.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.34', /const APP_VER = '18\.34'/.test(htmlE));
+    ok('版本号升到 18.35', /const APP_VER = '18\.35'/.test(htmlE));
     const m = htmlE.match(/<section class="view(?: on)?" id="view-import">/);
     const a = m ? m.index : -1, b = htmlE.indexOf('</section>', a);
     const imp = a < 0 || b < 0 ? '' : htmlE.slice(a, b);
@@ -4939,7 +4939,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsF = require('fs'), pF = require('path');
     const htmlF = fsF.readFileSync(pF.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.34', /const APP_VER = '18\.34'/.test(htmlF));
+    ok('版本号升到 18.35', /const APP_VER = '18\.35'/.test(htmlF));
     const m = htmlF.match(/<section class="view" id="view-stats">/);
     const a = m ? m.index : -1, b = htmlF.indexOf('</section>', a);
     const st = a < 0 || b < 0 ? '' : htmlF.slice(a, b);
@@ -4992,7 +4992,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsG = require('fs'), pG = require('path');
     const htmlG = fsG.readFileSync(pG.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.34', /const APP_VER = '18\.34'/.test(htmlG));
+    ok('版本号升到 18.35', /const APP_VER = '18\.35'/.test(htmlG));
     ok('默认激活视图是今日', /<section class="view on" id="view-today">/.test(htmlG));
     ok('导入页不再是默认激活', /<section class="view" id="view-import">/.test(htmlG));
     ok('导航第一项是今日', /<button data-view="today" class="on">/.test(htmlG));
@@ -5037,7 +5037,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsH = require('fs'), pH = require('path');
     const htmlH = fsH.readFileSync(pH.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.34', /const APP_VER = '18\.34'/.test(htmlH));
+    ok('版本号升到 18.35', /const APP_VER = '18\.35'/.test(htmlH));
     const m = htmlH.match(/<section class="view" id="view-wrong">/);
     const a = m ? m.index : -1, b = htmlH.indexOf('</section>', a);
     const wr = a < 0 || b < 0 ? '' : htmlH.slice(a, b);
@@ -5072,6 +5072,46 @@ group('自动备份到文件（数据不丢）');
     R('WF').bank = 'b2';
     eq('筛选后只连刷第2章错题', R('orderedWrongQs')().qs.map(q => q.id).join(','), 'q3,q4');
     R('WF').bank = '';
+  }
+
+  /* ==================== v18.35 举一反三·先预览再练、回原题再验 ==================== */
+  group('v18.35 举一反三·先预览再练、回原题再验');
+  {
+    const fsI = require('fs'), pI = require('path');
+    const htmlI = fsI.readFileSync(pI.join(ROOT, 'index.html'), 'utf8');
+    ok('版本号升到 18.35', /const APP_VER = '18\.35'/.test(htmlI));
+    ok('新增 originSim', /function originSim\(q, origin\)/.test(htmlI));
+    ok('新增 kmPreviewHTML', /function kmPreviewHTML\(q\)/.test(htmlI));
+    ok('topicPick 计入与原题相似度', /if \(opts\.origin\) s \+= originSim\(q, opts\.origin\);/.test(htmlI));
+    ok('答错反馈带同类题预览', /kmPreviewHTML\(q\)/.test(htmlI));
+    ok('每轮练完可回原题再验', /id="btn-km-origin"/.test(htmlI) && /回原题再验/.test(htmlI));
+    ok('三层提示改大白话', /先把概念认熟/.test(htmlI) && /把容易混的分清/.test(htmlI));
+
+    const R = boot({});
+    const S = R('S');
+    const mk = (id, type, diff, tags) => ({
+      id: id, type: type, stem: '题' + id, options: ['a', 'b'], answer: 'A', explanation: '',
+      tags: tags, difficulty: diff, source: '', needAnswer: false,
+      st: { seen: 1, ok: 0, no: 1, last: null }, wrong: null, rev: null
+    });
+    const origin = mk('o', 'single', 2, ['考点A']);
+    S.banks = [{ id: 'b1', name: '题库', cat: '', questions: [
+      origin,
+      mk('same', 'single', 2, ['考点A']),
+      mk('diff1', 'blank', 5, ['考点A']),
+      mk('diff2', 'single', 3, ['考点A'])
+    ]}];
+    eq('同题型同难度同考点相似度最高',
+      R('originSim')(S.banks[0].questions[1], origin) > R('originSim')(S.banks[0].questions[2], origin), true);
+    eq('无 origin 相似度为 0', R('originSim')(S.banks[0].questions[1], null), 0);
+    const picked = R('topicPick')('考点A', 1, { max: 2, exclude: ['o'], origin: origin });
+    eq('优先挑最像的同类题', picked.map(q => q.id).join(','), 'same,diff2');
+    const prev = R('kmPreviewHTML')(origin);
+    ok('预览块列出同类题与相似点', /举一反三 · 这 3 道跟刚才最像/.test(prev) && /同题型/.test(prev) && /同考点/.test(prev));
+    const fb = R('objFeedbackHTML')(origin, { ok: false, detail: '' }, null, null);
+    ok('答错反馈含同类题预览', /举一反三 · 这/.test(fb) && /data-km-start/.test(fb));
+    const fbOk = R('objFeedbackHTML')(origin, { ok: true, detail: '' }, null, null);
+    ok('答对反馈不给举一反三预览', !/举一反三 · 这/.test(fbOk));
   }
 
   report();
