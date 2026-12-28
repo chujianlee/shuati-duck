@@ -130,6 +130,21 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
 .mem-lg span{display:flex;align-items:center;gap:6px}
 .mem-lg b{width:9px;height:9px;border-radius:3px;display:inline-block}
 .mem-lg em{font-style:normal;color:var(--text-3)}
+.deck{display:flex;align-items:center;gap:14px;padding:13px 16px;border:1px solid var(--border);
+  border-radius:12px;background:var(--surface);cursor:pointer;transition:.15s;margin-bottom:10px}
+.deck:hover{border-color:var(--brand-2);background:var(--brand-soft);transform:translateY(-1px)}
+.deck .dk-ico{font-size:22px;flex-shrink:0}
+.deck .dk-main{flex:1;min-width:0}
+.deck .dk-nm{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.deck .dk-bar{height:6px;background:var(--surface-2);border-radius:99px;margin-top:7px;overflow:hidden}
+.deck .dk-bar i{display:block;height:100%;background:var(--grad);border-radius:99px}
+.deck .dk-meta{text-align:right;flex-shrink:0;font-size:12px;color:var(--text-3)}
+.week{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.week-cell{flex:1;min-width:44px;text-align:center}
+.week-cell i{display:block;height:26px;border-radius:8px;background:var(--surface-2);margin-bottom:5px}
+.week-cell.on i{background:var(--grad)}
+.week-cell.today i{outline:2px solid var(--brand-2);outline-offset:2px}
+.week-cell small{font-size:10.5px;color:var(--text-3)}
 @media(max-width:900px){.grid2{grid-template-columns:1fr}.grid4{grid-template-columns:1fr 1fr}}
 /* ---------- drop zone ---------- */
 .drop{border:2px dashed var(--border);border-radius:var(--r);padding:30px 20px;text-align:center;
@@ -697,7 +712,8 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
       <div><h1>刷题鸭</h1><p>考前冲刺 · 本地题库</p></div>
     </div>
     <nav class="nav" id="nav">
-      <button data-view="import" class="on"><span class="ico">📥</span><span class="lb-full">导入 &amp; 出题</span><span class="lb-mini">导入</span></button>
+      <button data-view="today" class="on"><span class="ico">🏠</span><span class="lb-full">今日</span><span class="lb-mini">今日</span></button>
+      <button data-view="import"><span class="ico">📥</span><span class="lb-full">导入 &amp; 出题</span><span class="lb-mini">导入</span></button>
       <button data-view="library"><span class="ico">📚</span><span class="lb-full">题库管理</span><span class="lb-mini">题库</span></button>
       <button data-view="practice"><span class="ico">✏️</span><span class="lb-full">开始练习</span><span class="lb-mini">练习</span></button>
       <button data-view="wrong"><span class="ico">🔁</span><span class="lb-full">错题本</span><span class="lb-mini">错题</span></button>
@@ -714,8 +730,47 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
   </aside>
 
   <main class="main">
+    <!-- ============ 今日（默认首页：一屏看清今天该刷什么，点一下就开刷） ============ -->
+    <section class="view on" id="view-today">
+      <div class="page-head"><h2>今日学习</h2><p>点一下就开刷，今天的任务交给你了</p></div>
+
+      <div class="card" id="today-hero">
+        <div class="row" style="align-items:center;gap:24px;flex-wrap:wrap">
+          <div id="today-ring"></div>
+          <div style="flex:1;min-width:220px">
+            <h3 id="today-title" style="margin:0 0 6px">今天要复习 0 题</h3>
+            <p class="muted" id="today-sub" style="margin:0 0 14px">复习旧题 + 学点新题，做完就打卡</p>
+            <div class="row" style="gap:10px;flex-wrap:wrap">
+              <button class="btn primary" id="btn-today-go">⚡ 开始今日学习</button>
+              <button class="btn" id="btn-today-new">📚 学点新题</button>
+            </div>
+          </div>
+        </div>
+        <div id="today-week" style="margin-top:18px;border-top:1px solid var(--border);padding-top:14px"></div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <h3 style="margin:0">📚 我的科目</h3>
+          <div class="grow"></div>
+          <span class="muted" style="font-size:12px">点一下直接刷这一科</span>
+        </div>
+        <div id="today-decks" style="margin-top:12px"></div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="gap:10px;flex-wrap:wrap">
+          <button class="btn sm" id="today-import">📥 导入资料</button>
+          <button class="btn sm" id="today-wrong">🔁 错题本</button>
+          <button class="btn sm" id="today-stats">📊 看统计</button>
+          <div class="grow"></div>
+          <button class="btn sm ghost" id="today-settings">⚙️ 设置</button>
+        </div>
+      </div>
+    </section>
+
     <!-- ============ 导入 & 出题 ============ -->
-    <section class="view on" id="view-import">
+    <section class="view" id="view-import">
       <div class="page-head"><h2>导入 &amp; 出题</h2>
         <p>把 PDF / PPT / 讲义 丢进来，一键变成可刷的题</p></div>
 
@@ -1017,7 +1072,7 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
 
     <!-- ============ 错题本 ============ -->
     <section class="view" id="view-wrong">
-      <div class="page-head"><h2>错题本</h2><p>按遗忘曲线自动安排重练 · 间隔 1/2/4/7/15/30 天</p>
+      <div class="page-head"><h2>错题本</h2><p>错过的题会自动再安排，点一下就复习</p>
         <button class="btn primary" id="btn-today" style="margin-top:8px">⚡ 一键复习今天（0）</button>
       </div>
       <!-- 首屏只留「一键复习今天 + 今日到期」：筛选与掌握卡默认收起，按需展开 -->
@@ -1154,8 +1209,8 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
             </div>
           </div>
           <div style="margin-top:20px;border-top:1px solid var(--border);padding-top:14px">
-            <h3>📋 出题质量</h3>
-            <p class="muted" style="font-size:12px;margin-top:-4px">按导入资料看「这题有问题」的比例 —— 👎 率高的资料，抽文字或出题效果差，重新出题时会优先重写它们；点一行查看这份资料的题</p>
+            <h3>📋 题目有误反馈</h3>
+            <p class="muted" style="font-size:12px;margin-top:-4px">标了 👎 的题按来源汇总，点一行就能看这份资料的题</p>
             <div class="row" style="margin:10px 0 12px">
               <span class="muted" style="font-size:12px">全库共 <b id="s-src-bad-n">0</b> 道被标记有问题，占比 <b id="s-src-bad-rate">0%</b></span>
               <div class="grow"></div>
@@ -1164,8 +1219,8 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
             <div id="s-src-list"></div>
           </div>
           <div style="margin-top:20px;border-top:1px solid var(--border);padding-top:14px">
-            <h3>🗺 资料覆盖度</h3>
-            <p class="muted" style="font-size:12px;margin-top:-4px">每份导入资料刷了几分之几 —— 红色的是可能整章没刷的；点一行只刷没练过的，期末前别漏学</p>
+            <h3>🗺 资料刷完没</h3>
+            <p class="muted" style="font-size:12px;margin-top:-4px">每份资料练过多少，红色的是还没刷的；点一行只刷没练过的</p>
             <div class="muted" style="font-size:12px;margin:8px 0 12px" id="s-cov-sum"></div>
             <div id="s-cov-list"></div>
           </div>
@@ -1516,9 +1571,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.32';
-const APP_VER_DATE = '12-27';
+const APP_VER = '18.33';
+const APP_VER_DATE = '12-28';
 const APP_VER_LOG = [
+  { v: '18.33', d: '12-28', t: '整体精简：新增「🏠 今日」为默认首页（参考 Anki / 墨墨）——今日进度环、一键开始今日学习/学新题、7 天打卡格、按科目卡片点一下直接开刷；页头与统计细项文案翻成大白话，少看术语多刷题' },
   { v: '18.32', d: '12-27', t: '统计页精简重构：首屏只留「今日学习 + 记忆状态四段条（未学/待加强/巩固中/已掌握）、未来 7 天到期复习、最该补的 3 个考点、近 14 天趋势」；新增连续打卡与一键复习到期；题型分布、题库掌握度、知识点三层、全量弱项、出题质量、资料覆盖度收进「📂 更多统计」按需展开' },
   { v: '18.31', d: '12-27', t: '网站直接下载本地客户端：首页新增「💻 下载本地客户端（Windows）」卡，由云端 manifest.client 控制显隐与版本；ECS 提供 /client.zip（最新分享包），别人打开网站就能下载解压双击用，不用再单独发分享包' },
   { v: '18.30', d: '12-26', t: '云端题库管理与打开即载入：ECS 增加带口令的管理台（拖入共享题库包、勾选开放科目、切换一键确认/全自动），自动生成只含开放科目的 public-banks.json 与 manifest.json；刷题鸭在 http(s) 下自动发现同源清单，按提示一键载入，按题干去重不动本机进度' },
@@ -8526,11 +8582,104 @@ $('#btn-clear-wrong').onclick = () => modal('清空错题本',
   () => {
     allQ().forEach(q => (q.wrong = null)); save(); renderWrong(); toast('已清空');
   }, '确认清空');
+/* ==================== 今日主页（v18.33：默认首页，一屏看清今天该刷什么） ==================== */
+function todayPlan(qs) {
+  const due = dueQs().length + dueRevQs().length;
+  const fresh = (qs || []).filter(q => !q.st || !q.st.seen).length;
+  const done = Math.min(S.log[today()]?.n || 0, due);
+  return { due: due, fresh: fresh, total: due, done: done };
+}
+function todayRingHTML(plan) {
+  const pct = plan.total ? Math.min(100, Math.round(plan.done / plan.total * 100)) : 0;
+  const c = 2 * Math.PI * 46;
+  return '<svg width="124" height="124" viewBox="0 0 124 124" aria-label="今日进度">' +
+    '<circle cx="62" cy="62" r="46" fill="none" stroke="var(--surface-2)" stroke-width="11"/>' +
+    '<circle cx="62" cy="62" r="46" fill="none" stroke="url(#todayGrad)" stroke-width="11" stroke-linecap="round"' +
+      ' stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + (c * (1 - pct / 100)).toFixed(1) +
+      '" transform="rotate(-90 62 62)"/>' +
+    '<defs><linearGradient id="todayGrad" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0%" stop-color="var(--brand)"/><stop offset="100%" stop-color="var(--brand-2)"/>' +
+    '</linearGradient></defs>' +
+    '<text x="62" y="58" text-anchor="middle" font-size="25" font-weight="800" fill="var(--text)">' + pct + '%</text>' +
+    '<text x="62" y="78" text-anchor="middle" font-size="11" fill="var(--text-3)">' +
+      plan.done + ' / ' + plan.total + ' 题</text></svg>';
+}
+function todayWeekHTML(log) {
+  const days = [];
+  for (let i = 6; i >= 0; i--) days.push(dayAdd(today(), -i));
+  const wk = ['日', '一', '二', '三', '四', '五', '六'];
+  return '<div class="row" style="margin-bottom:8px"><b style="font-size:13px">🔥 连续打卡 ' +
+    streakDays(log) + ' 天</b><span class="muted" style="font-size:11.5px">每天刷一点，别断</span></div>' +
+    '<div class="week">' + days.map((d, i) => {
+      const n = (log && log[d] && log[d].n) || 0;
+      return '<div class="week-cell' + (n ? ' on' : '') + (i === 6 ? ' today' : '') +
+        '" title="' + d + '：' + n + ' 题"><i></i><small>' +
+        (i === 6 ? '今天' : '周' + wk[new Date(d + 'T00:00:00').getDay()]) + '</small></div>';
+    }).join('') + '</div>';
+}
+function todayDecksHTML() {
+  const byCat = new Map();
+  (S.banks || []).forEach(b => {
+    const cat = String(b.cat || DEFAULT_CAT || '未分类');
+    if (!byCat.has(cat)) byCat.set(cat, []);
+    (b.questions || []).forEach(q => byCat.get(cat).push(q));
+  });
+  const t = today();
+  return Array.from(byCat, ([cat, qs]) => {
+    const due = qs.filter(q => (q.wrong && q.wrong.nextAt <= t) || (q.rev && q.rev.nextAt <= t)).length;
+    const mastered = qs.filter(q => q.st && q.st.seen >= 3 && q.st.ok / q.st.seen >= 0.8 &&
+      !q.wrong && !q.rev).length;
+    const pct = qs.length ? Math.round(mastered / qs.length * 100) : 0;
+    return { cat: cat, total: qs.length, due: due, pct: pct, qs: qs };
+  }).sort((a, b) => b.due - a.due || b.total - a.total);
+}
+function renderToday() {
+  const qs = allQ(), plan = todayPlan(qs);
+  $('#today-ring').innerHTML = todayRingHTML(plan);
+  $('#today-title').textContent = plan.due
+    ? '今天要复习 ' + plan.due + ' 题'
+    : (plan.fresh ? '今天没有到期复习，有 ' + plan.fresh + ' 道新题' : '今天都清空啦，真棒 🎉');
+  $('#today-sub').textContent = plan.due
+    ? '把到期的旧题过一遍，记得更牢；另有 ' + plan.fresh + ' 道新题可学'
+    : '选个科目继续学新题，或者休息一下';
+  const go = $('#btn-today-go');
+  if (go) go.textContent = plan.due ? '⚡ 开始今日学习' : '📚 学点新题';
+  $('#today-week').innerHTML = todayWeekHTML(S.log);
+  const decks = todayDecksHTML();
+  $('#today-decks').innerHTML = decks.length ? decks.map(d =>
+    '<div class="deck" data-cat="' + esc(d.cat) + '" title="点一下直接刷「' + esc(d.cat) + '」">' +
+      '<span class="dk-ico">📁</span>' +
+      '<div class="dk-main"><div class="dk-nm">' + esc(d.cat) + '</div>' +
+        '<div class="dk-bar"><i style="width:' + d.pct + '%"></i></div></div>' +
+      '<div class="dk-meta">' +
+        (d.due ? '<span class="chip err" style="margin-right:6px">到期 ' + d.due + '</span>' : '') +
+        '已掌握 ' + d.pct + '% · ' + d.total + ' 题</div></div>').join('')
+    : '<div class="empty">还没有题库，点下面「导入资料」加进来</div>';
+  $$('#today-decks .deck[data-cat]').forEach(el => el.onclick = () => {
+    const d = decks.find(x => x.cat === el.dataset.cat);
+    if (d) startList(d.qs, '📚 开始刷「' + d.cat + '」' + d.qs.length + ' 题');
+  });
+}
+function startTodayNew() {
+  const fresh = allQ().filter(q => !q.st || !q.st.seen);
+  if (!fresh.length) return toast('所有题都练过了，去「错题本」或「开始练习」挑一科再刷', 'long');
+  startList(fresh.slice(0, 30), '📚 开始学 ' + Math.min(30, fresh.length) + ' 道新题');
+}
+$('#btn-today-go').onclick = () => {
+  if (dueQs().length + dueRevQs().length) startTodayAll(); else startTodayNew();
+};
+$('#btn-today-new').onclick = startTodayNew;
+$('#today-import').onclick = () => go('import');
+$('#today-wrong').onclick = () => go('wrong');
+$('#today-stats').onclick = () => go('stats');
+$('#today-settings').onclick = () => go('settings');
+
 function updateDue() {
   // 侧边栏「今日待复习」= 到期错题 + 到期复习题，两类都点得进错题本
   const n = dueQs().length + dueRevQs().length;
   const el = $('#due-num'); if (el) el.textContent = n;
   const tip = $('#due-tip'); if (tip) tip.textContent = n ? '点这里直接开始' : '暂时没有复习任务';
+  renderToday();
 }
 
 /* ==================== 统计 ==================== */
