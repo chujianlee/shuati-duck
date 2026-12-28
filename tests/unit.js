@@ -2479,11 +2479,11 @@ group('便携性：题库一览、错题分组、一键复习今天');
 
   /* ---------- 错题按题库分组折叠 ---------- */
   const R2 = boot({ storage: fixture() });
-  eq('分组按题数排序（多的在前）', R2('wrongGroupsArr().map(g => g.b.id)'), ['bm2', 'bm1', 'be1', 'bn1']);
-  eq('分组里只装错题', R2('wrongGroupsArr().map(g => g.qs.length)'), [2, 1, 1, 1]);
+  eq('分组按章节自然顺序（不按题数乱排）', R2('wrongGroupsArr().map(g => g.b.id)'), ['bm1', 'bm2', 'be1', 'bn1']);
+  eq('分组里只装错题', R2('wrongGroupsArr().map(g => g.qs.length)'), [1, 2, 1, 1]);
   R2('renderWrong()');
   const wl = () => R2('$("#w-list").innerHTML');
-  ok('错题本说明是分组视图', /按题库分组（共 4 组）/.test(wl()));
+  ok('错题本说明是章节顺序分组', /按章节顺序分 4 组/.test(wl()));
   ok('每组头带题库名', /data-wg="bm1"/.test(wl()) && /第6章 定时器/.test(wl()));
   ok('组头带分类前缀', /📁 单片机技术·冲刺80 · 第6章 定时器/.test(wl()));
   ok('组头能「只刷这组」', /data-wg-go="bm2"/.test(wl()));
@@ -4178,7 +4178,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.33', /const APP_VER = '18\.33'/.test(html2));
+    ok('版本号升到 18.34', /const APP_VER = '18\.34'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4796,7 +4796,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsB = require('fs'), pB = require('path');
     const htmlB = fsB.readFileSync(pB.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.33', /const APP_VER = '18\.33'/.test(htmlB));
+    ok('版本号升到 18.34', /const APP_VER = '18\.34'/.test(htmlB));
     ok('新增 pickerSyncExpand', /function pickerSyncExpand\(selId, groups, val, lastVal, expanded\)/.test(htmlB));
     ok('选中值变化时只同步一次自动展开', /if \(pickerSyncExpand\(selId, groups, val, box\._lastVal, PICKER_STATE\.expanded\)\) box\._lastVal = val;/.test(htmlB));
     ok('渲染只认 expanded，不再强制展开当前分类', /const open = !!PICKER_STATE\.expanded\[key\];/.test(htmlB));
@@ -4842,7 +4842,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsC = require('fs'), pC = require('path');
     const htmlC = fsC.readFileSync(pC.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.33', /const APP_VER = '18\.33'/.test(htmlC));
+    ok('版本号升到 18.34', /const APP_VER = '18\.34'/.test(htmlC));
     const secOfC = id => {
       const m = htmlC.match(new RegExp('<section class="view(?: on)?" id="view-' + id + '">'));
       const a = m ? m.index : -1;
@@ -4900,9 +4900,9 @@ group('自动备份到文件（数据不丢）');
   {
     const fsD = require('fs'), pD = require('path');
     const htmlD = fsD.readFileSync(pD.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.33', /const APP_VER = '18\.33'/.test(htmlD));
+    ok('版本号升到 18.34', /const APP_VER = '18\.34'/.test(htmlD));
     ok('新增 autoDiscoverShare', /async function autoDiscoverShare\(\)/.test(htmlD));
-    ok('启动延后调用自动发现', /setTimeout\(\(\) => \{ autoDiscoverShare\(\); \}, 2800\)/.test(htmlD));
+    ok('启动立即调用自动发现（下载卡即时显示）', /try \{ autoDiscoverShare\(\); \} catch \(e\) \{\}/.test(htmlD));
     ok('只在 http(s) 下探测自身来源', /location\.protocol/.test(htmlD) && /https\?:\$/.test(htmlD));
     ok('读同源 manifest.json 与 public-banks.json',
       /fetch\('manifest\.json', \{ cache: 'no-store' \}\)/.test(htmlD) &&
@@ -4919,7 +4919,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsE = require('fs'), pE = require('path');
     const htmlE = fsE.readFileSync(pE.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.33', /const APP_VER = '18\.33'/.test(htmlE));
+    ok('版本号升到 18.34', /const APP_VER = '18\.34'/.test(htmlE));
     const m = htmlE.match(/<section class="view(?: on)?" id="view-import">/);
     const a = m ? m.index : -1, b = htmlE.indexOf('</section>', a);
     const imp = a < 0 || b < 0 ? '' : htmlE.slice(a, b);
@@ -4939,7 +4939,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsF = require('fs'), pF = require('path');
     const htmlF = fsF.readFileSync(pF.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.33', /const APP_VER = '18\.33'/.test(htmlF));
+    ok('版本号升到 18.34', /const APP_VER = '18\.34'/.test(htmlF));
     const m = htmlF.match(/<section class="view" id="view-stats">/);
     const a = m ? m.index : -1, b = htmlF.indexOf('</section>', a);
     const st = a < 0 || b < 0 ? '' : htmlF.slice(a, b);
@@ -4992,7 +4992,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsG = require('fs'), pG = require('path');
     const htmlG = fsG.readFileSync(pG.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.33', /const APP_VER = '18\.33'/.test(htmlG));
+    ok('版本号升到 18.34', /const APP_VER = '18\.34'/.test(htmlG));
     ok('默认激活视图是今日', /<section class="view on" id="view-today">/.test(htmlG));
     ok('导入页不再是默认激活', /<section class="view" id="view-import">/.test(htmlG));
     ok('导航第一项是今日', /<button data-view="today" class="on">/.test(htmlG));
@@ -5030,6 +5030,48 @@ group('自动备份到文件（数据不丢）');
     eq('该科到期 1 题', decks[0].due, 1);
     eq('该科已掌握 0%', decks[0].pct, 0);
     eq('该科共 2 题', decks[0].total, 2);
+  }
+
+  /* ==================== v18.34 错题按章节顺序连刷 ==================== */
+  group('v18.34 错题按章节顺序连刷');
+  {
+    const fsH = require('fs'), pH = require('path');
+    const htmlH = fsH.readFileSync(pH.join(ROOT, 'index.html'), 'utf8');
+    ok('版本号升到 18.34', /const APP_VER = '18\.34'/.test(htmlH));
+    const m = htmlH.match(/<section class="view" id="view-wrong">/);
+    const a = m ? m.index : -1, b = htmlH.indexOf('</section>', a);
+    const wr = a < 0 || b < 0 ? '' : htmlH.slice(a, b);
+    ok('首屏与全部错题卡都有「按顺序连刷」按钮', /id="btn-wrong-order"/.test(wr) && /id="btn-today-order"/.test(wr));
+    ok('分组说明改成按章节顺序', /按章节顺序分/.test(htmlH));
+    ok('分组不再按题数降序', !/y\.qs\.length - x\.qs\.length/.test(htmlH));
+    ok('练习页显示当前章节', /P\.labels && P\.labels\[P\.idx\]/.test(htmlH));
+    ok('startList 支持保序与章节标签',
+      /function startList\(qs, msg, keepOrder, labels\)/.test(htmlH) &&
+      /qs = keepOrder \? \(qs \|\| \[\]\)\.slice\(\) : shuffle\(qs \|\| \[\]\);/.test(htmlH));
+
+    const R = boot({});
+    const t = R('today')(), S = R('S');
+    const mk = (id, wrong) => ({
+      id: id, type: 'single', stem: '题' + id, options: ['a', 'b'], answer: 'A', explanation: '',
+      tags: [], difficulty: 3, source: '', needAnswer: false,
+      st: { seen: 1, ok: wrong ? 0 : 1, no: wrong ? 1 : 0, last: null },
+      wrong: wrong ? { level: 0, nextAt: t, cnt: 1 } : null, rev: null
+    });
+    S.banks = [
+      { id: 'b1', name: '第1章', cat: '教育学期末复习', questions: [mk('q1', true), mk('q2', false)] },
+      { id: 'b2', name: '第2章', cat: '教育学期末复习', questions: [mk('q3', true), mk('q4', true)] },
+      { id: 'b3', name: '第3章', cat: '教育学期末复习', questions: [mk('q5', false)] }
+    ];
+    const o = R('orderedWrongQs')();
+    eq('按顺序取到 3 道错题', o.qs.length, 3);
+    eq('题目顺序严格按章节', o.qs.map(q => q.id).join(','), 'q1,q3,q4');
+    eq('章节标签一一对应', o.labels.length, o.qs.length);
+    eq('首题标签带科目与章节', /教育学期末复习 · 第1章/.test(o.labels[0]), true);
+    eq('第三题标签是第2章', /第2章/.test(o.labels[2]), true);
+    eq('wrongGroupsArr 也按章节顺序', R('wrongGroupsArr')().map(g => g.b.id).join(','), 'b1,b2');
+    R('WF').bank = 'b2';
+    eq('筛选后只连刷第2章错题', R('orderedWrongQs')().qs.map(q => q.id).join(','), 'q3,q4');
+    R('WF').bank = '';
   }
 
   report();

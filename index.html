@@ -1095,8 +1095,9 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
         <div class="row">
           <h3 style="margin:0">🔥 今日到期 <span class="chip err" id="w-due">0</span></h3>
           <div class="grow"></div>
+          <button class="btn primary sm" id="btn-today-order" title="按章节顺序把全部错题一章接一章连着刷">📖 按顺序连刷</button>
           <button class="btn sm" id="btn-review-all">重练全部错题</button>
-          <button class="btn primary sm" id="btn-review">开始重练</button>
+          <button class="btn sm" id="btn-review">开始重练</button>
         </div>
         <div id="w-due-list" style="margin-top:12px"></div>
       </div>
@@ -1112,6 +1113,7 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
         <div class="row">
           <h3 style="margin:0">📋 全部错题 <span class="chip b" id="w-all">0</span></h3>
           <div class="grow"></div>
+          <button class="btn primary sm" id="btn-wrong-order" title="按章节顺序把全部错题一章接一章连着刷">📖 按顺序连刷</button>
           <button class="btn sm" id="btn-print-sheet" title="把到期的题印成 A4，答案可印在文末">🖨️ 打印复习单</button>
           <button class="btn sm danger" id="btn-clear-wrong">清空错题本</button>
         </div>
@@ -1571,9 +1573,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.33';
+const APP_VER = '18.34';
 const APP_VER_DATE = '12-28';
 const APP_VER_LOG = [
+  { v: '18.34', d: '12-28', t: '错题本按章节顺序连刷：分组改为按导入章节顺序（不再按题数乱排），「全部错题」新增「📖 按顺序连刷」一章接一章刷完不洗牌，练习页顶部显示当前章节名' },
   { v: '18.33', d: '12-28', t: '整体精简：新增「🏠 今日」为默认首页（参考 Anki / 墨墨）——今日进度环、一键开始今日学习/学新题、7 天打卡格、按科目卡片点一下直接开刷；页头与统计细项文案翻成大白话，少看术语多刷题' },
   { v: '18.32', d: '12-27', t: '统计页精简重构：首屏只留「今日学习 + 记忆状态四段条（未学/待加强/巩固中/已掌握）、未来 7 天到期复习、最该补的 3 个考点、近 14 天趋势」；新增连续打卡与一键复习到期；题型分布、题库掌握度、知识点三层、全量弱项、出题质量、资料覆盖度收进「📂 更多统计」按需展开' },
   { v: '18.31', d: '12-27', t: '网站直接下载本地客户端：首页新增「💻 下载本地客户端（Windows）」卡，由云端 manifest.client 控制显隐与版本；ECS 提供 /client.zip（最新分享包），别人打开网站就能下载解压双击用，不用再单独发分享包' },
@@ -5276,14 +5279,17 @@ async function autoDiscoverShare() {
       toast('✅ 已载入云端共享题库：' + man.total + ' 题', 'long');
     } catch (e) { toast('云端题库载入失败：' + e.message, 'long'); }
   };
-  if (man.loadMode === 'auto') return load();
-  const m = $('#modal-root');
-  if (m) m.innerHTML = '';   // 共享题库是 ECS 版的第一体验，让位给这条
-  modal('📥 发现云端共享题库',
-    '<p>共有 <b>' + man.cats.length + '</b> 个科目、<b>' + man.total + '</b> 道题（更新于 ' +
-    esc(man.updatedAt || '未知') + '）。</p>' +
-    '<p class="muted">载入只新增题目、按题干去重，不会动你已有的错题和做题进度。</p>',
-    load, '载入题库', '先不载入');
+  // 下载卡已在拿到 manifest 时立即显示；弹窗延后 2.8s，别跟首屏渲染和其他引导抢
+  if (man.loadMode === 'auto') return setTimeout(load, 2800);
+  setTimeout(() => {
+    const m = $('#modal-root');
+    if (m) m.innerHTML = '';   // 共享题库是 ECS 版的第一体验，让位给这条
+    modal('📥 发现云端共享题库',
+      '<p>共有 <b>' + man.cats.length + '</b> 个科目、<b>' + man.total + '</b> 道题（更新于 ' +
+      esc(man.updatedAt || '未知') + '）。</p>' +
+      '<p class="muted">载入只新增题目、按题干去重，不会动你已有的错题和做题进度。</p>',
+      load, '载入题库', '先不载入');
+  }, 2800);
 }
 
 /* ---------- 🛟 找回数据：从自动备份 / 快照 / 历史存档里选一份恢复 ---------- */
@@ -6306,6 +6312,7 @@ function renderQ() {
   const ans = dispAnswer(q, disp);
   const tb = TYPE_BADGE[q.type] || { cls: 'blank', txt: TYPES[q.type], hint: '' };
   let h = '<div class="row" style="margin-bottom:10px">' +
+    (P.labels && P.labels[P.idx] ? '<span class="chip b">📖 ' + esc(P.labels[P.idx]) + '</span>' : '') +
     '<span class="tbadge ' + tb.cls + '">' + tb.txt + '</span>' +
     '<span class="muted" style="font-size:12.5px">' + tb.hint + '</span>' +
     '<span class="chip">难度 ' + q.difficulty + '</span>' +
@@ -8272,9 +8279,32 @@ function wrongGroupsArr() {
     const qs = b.questions.filter(q => q.wrong && (!WF.type || q.type === WF.type) && qInCause(q));
     if (qs.length) out.push({ b: b, qs: qs });
   });
-  // 题多的排在前面：先看最该清的
-  return out.sort((x, y) => y.qs.length - x.qs.length);
+  // 按题库自然顺序（导入时的章节顺序：绪论 → 第1章 → 第2章…），方便一章接一章连着刷
+  return out;
 }
+/* 按章节顺序取全部错题（尊重当前筛选）：一章刷完自动接下一章，不洗牌。
+   同时返回每题所属章节名，练习页顶部显示，刷到哪一章一眼清楚。 */
+function orderedWrongQs() {
+  const qs = [], labels = [];
+  S.banks.forEach(b => {
+    if (WF.cat && wfCatOf(b) !== WF.cat) return;
+    if (WF.bank && b.id !== WF.bank) return;
+    const tag = (b.cat ? '📁 ' + b.cat + ' · ' : '') + b.name;
+    b.questions.forEach(q => {
+      if (q.wrong && (!WF.type || q.type === WF.type) && qInCause(q)) {
+        qs.push(q); labels.push(tag);
+      }
+    });
+  });
+  return { qs: qs, labels: labels };
+}
+function startOrderedWrong() {
+  const o = orderedWrongQs();
+  if (!o.qs.length) return toast(wfOn() ? '这个范围里没有错题' : '错题本是空的，先去刷点题', 'long');
+  startList(o.qs, '📖 按章节顺序连刷 ' + o.qs.length + ' 道错题', true, o.labels);
+}
+$('#btn-wrong-order').onclick = startOrderedWrong;
+$('#btn-today-order').onclick = startOrderedWrong;
 function wrongGroupsHTML() {
   const gs = wrongGroupsArr();
   if (gs.length === 1) WGRP.open[gs[0].b.id] = true;   // 只剩一组就没什么可折的
@@ -8375,7 +8405,7 @@ function renderWrong() {
   const boxAll = $('#w-list');
   if (boxAll) boxAll.innerHTML = all.length
     ? '<div class="muted" style="font-size:12.5px;margin-bottom:8px">' +
-      '按题库分组（共 ' + wrongGroupsArr().length + ' 组）—— 点组名展开，组头能直接「只刷这组」「清掉」</div>' +
+      '按章节顺序分 ' + wrongGroupsArr().length + ' 组 —— 点「📖 按顺序连刷」一章接一章刷完，也可只刷某一组</div>' +
       wrongGroupsHTML()
     : '<div class="empty"><div class="big">🎯</div><div>' +
       (on ? '这个范围里还没有错题' : '错题本是空的，说明你很稳') + '</div>' +
@@ -8516,14 +8546,14 @@ try {
 } catch (e) {}
 
 // 统一开练入口：错题 / 复习 / 一键复习都走它，免得四处抄 P 的初始化
-function startList(qs, msg) {
-  qs = shuffle(qs || []);
+function startList(qs, msg, keepOrder, labels) {
+  qs = keepOrder ? (qs || []).slice() : shuffle(qs || []);
   if (!qs.length) return false;
   // 顺藤摸瓜自己继续下一层时 KM.active 已 true，挂起要留着；
   // 其它入口（错题重练 / 复习 / 回原题重做）起新练习 = 放弃挂起的那一轮。
   if (!KM.active) clearSuspended();
   go('practice'); // 会重置到设置页并隐藏 p-run / p-done
-  P = newP(qs, { review: true });
+  P = newP(qs, { review: true, labels: labels || [] });
   $('#p-setup').style.display = 'none';
   $('#p-run').style.display = '';
   renderQ();
@@ -9731,8 +9761,8 @@ try { setTimeout(() => { autoBakResume(); }, 1500); } catch (e) {}
 try { setTimeout(() => { if (shouldShowAutoBakTip()) showAutoBakTip(); else maybeShowAutoBakBar(); }, 2500); } catch (e) {}
 // 手机（浏览器没有自动备份能力）：引导怎么手动保数据（与上面互斥，同一时刻只弹一个）
 try { setTimeout(() => { if (shouldShowPhoneDataTip()) showPhoneDataTip(); }, 2500); } catch (e) {}
-// 云端共享题库自动发现（仅在 HP 的 ECS 等放了 manifest.json 的 http(s) 站点生效）
-try { setTimeout(() => { autoDiscoverShare(); }, 2800); } catch (e) {}
+// 云端共享题库自动发现（立即拉 manifest 显示下载卡，弹窗延后 2.8s）
+try { autoDiscoverShare(); } catch (e) {}
 // 关页前再补一次断点书签（节流可能还没到间隔，这里尽力写一份最新进度）
 try { window.addEventListener('pagehide', () => { try { persistPractice(); } catch (e) {} }); } catch (e) {}
 /* 切回前台做两件事（这正是「手机 ↔ 电脑少切换」的关键一跳）：
