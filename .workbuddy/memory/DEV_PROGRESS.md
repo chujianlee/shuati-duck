@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | 本地版本 | v18.35（`index.html` + `桌面版/刷题鸭.html`） |
-| Git | 本地 `main`，纯本地仓库无 remote；最近提交 `8b21462` |
+| Git | 本地 `main`，纯本地仓库无 remote；最近提交 `83f1dee` |
 | 单测 | `node tests/unit.js` → 1656 项全绿 |
 | 闭环验收 | `node tests/dev-loop.js` → 全绿；`v1835-e2e.js` 9/9（答错预览同类题 + 回原题再验）；回归 `v1815-e2e` 17/17 / `v1826-e2e` 15/15 / `v1834-e2e` 6/6 / `v1833-e2e` 10/10 / `v1832-e2e` 10/10 |
 | 线上 | v18.35，SW `shuati-duck-v17`（2026-12-28 统一上线，链接 `?sharecode=IHSDFXOMZA` 不变） |
@@ -53,7 +53,7 @@
 | 12-28 | 部署 | v18.33 本地/桌面版验证完，三处仍 v18.32 | HP 同意后「三处全同步」：上线 workbuddy.host（SW `v14`→`v15`→`v16`，末次修正为 `autoDiscoverShare` 立即显示下载卡、弹窗仍延后 2.8s）、重出分享包 v18.33 + zip、`aliyun_deploy.py` 同步 ECS 网页与 `/client.zip` v18.33（不动 `banks.json`/`config.json`） | 线上 curl 核验 v18.33 / SW v16 / `renderToday` 在位；密钥扫描干净；`share-pkg-e2e` 13/13；`v1831-e2e` 8/8；`v1830-e2e` 12/12；`v1833-e2e` 10/10；四线 + ECS 一致 | `5cd86f9` |
 | 12-28 | 错题本·功能 | 整体刷教育学错题只能一章一章点「只刷这组」，且分组按题数乱排，没有按章节顺序连刷 | `wrongGroupsArr` 改按题库自然（章节）顺序；新增 `orderedWrongQs()` 按章节顺序取全部错题并产出章节标签；`startList(qs, msg, keepOrder, labels)` 支持不洗牌 + 章节标签；首屏「今日到期」与「全部错题」卡头各加「📖 按顺序连刷」按钮，`renderQ()` 顶部显示当前章节 chip | `unit.js` 1643 项 / `v1834-e2e` 6/6（真教育学错题按章连刷 + 章节标签随题切换）/ 4 套回归全绿 | `68aaed9` |
 | 12-28 | 举一反三·体验 | 用户觉得「顺藤摸瓜」差点意思：点之前不知道练什么、推的题跟原题关联弱、练完不能立刻回原题验证 | 新增 `originSim(q, origin)`（同题型/相近难度/共同考点）计入 `topicPick` 排序；答错反馈新增 `kmPreviewHTML(q)`（按 `simFirst` 相似度优先预览「跟刚才最像的 3 道」并标同题型/同考点）；`kmNextCard()` 每轮结算新增「🎯 回原题再验」`#btn-km-origin`；`TIER_HINT` 改大白话；保留「顺藤摸瓜」按钮与挂起/恢复闭环 | `unit.js` 1656 项 / `v1835-e2e` 9/9（预览、相似题、回原题再验）/ 5 套回归全绿 | `3d2c1d5` |
-| 12-28 | 部署 | v18.34 + v18.35 本地/桌面版验证完，三处仍 v18.33 | HP 同意后「三处全同步」：上线 workbuddy.host（SW `v16`→`v17`）、重出分享包 v18.35 + zip、`aliyun_deploy.py` 同步 ECS 网页与 `/client.zip` v18.35（不动 `banks.json`/`config.json`） | 线上 curl 核验 v18.35 / SW v17 / `kmPreviewHTML` 在位；密钥扫描干净；`share-pkg-e2e` 13/13；`v1831-e2e` 8/8；`v1830-e2e` 12/12；`v1834-e2e` 6/6；`v1835-e2e` 9/9；四线 + ECS 一致 | 待提交 |
+| 12-28 | 部署 | v18.34 + v18.35 本地/桌面版验证完，三处仍 v18.33 | HP 同意后「三处全同步」：上线 workbuddy.host（SW `v16`→`v17`）、重出分享包 v18.35 + zip、`aliyun_deploy.py` 同步 ECS 网页与 `/client.zip` v18.35（不动 `banks.json`/`config.json`） | 线上 curl 核验 v18.35 / SW v17 / `kmPreviewHTML` 在位；密钥扫描干净；`share-pkg-e2e` 13/13；`v1831-e2e` 8/8；`v1830-e2e` 12/12；`v1834-e2e` 6/6；`v1835-e2e` 9/9；四线 + ECS 一致 | `83f1dee` |
 
 ## 手机端路线共识（HP 2026-12-24）
 - **先自己考前用，用顺了再给别人** → 走 PWA（网页版加壳），暂不做小程序/原生 APP、不买服务器、不注册账号。
