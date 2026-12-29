@@ -12,9 +12,9 @@
 | Git | 本地 `main`，纯本地仓库无 remote；最近提交 `211d940` |
 | 单测 | `node tests/unit.js` → 1680 项全绿 |
 | 闭环验收 | `node tests/dev-loop.js` → 全绿；`v1838-e2e.js` 13/13（撤统计页 + 错题本小条 + 桌面/手机无报错）；回归 `v1833-e2e` 10/10 / `v1837-ui-e2e` 14/14 / `v1811-e2e` 24/24 / `mobile-flow-e2e` 15/15 / `v1817-e2e` 21/21 / `v1823-e2e` 16/16 / `v1825-e2e` 18/18 / `share-pkg-e2e` 13/13；云端 `v1837-e2e` 12/12、本地服务副本接口测试 42/42 |
-| 线上 | v18.37，SW `shuati-duck-v19`（2026-12-29 统一上线，链接 `?sharecode=IHSDFXOMZA` 不变）；**v18.38 待 HP 同意后上线（SW 升 `v20`）** |
-| 分享包 | v18.37（`分享包/刷题鸭_分享版_v18.37/` + `.zip`，9 文件 / UTF-8 名标志 / 顶层文件夹）；v18.38 待重出 |
-| 未部署 | 线上 workbuddy.host + 分享包 + HP 自有 ECS `http://8.134.124.138:8088/` 仍 v18.37（4 科 944 题、`autoLoad=false`、`selected=[0,1,2,3]`、`/client.zip` v18.37 原样保留）；本地 / 桌面版已 v18.38 |
+| 线上 | v18.38，SW `shuati-duck-v20`（2026-12-29 经 HP 同意统一上线，链接 `?sharecode=IHSDFXOMZA` 不变） |
+| 分享包 | v18.38（`分享包/刷题鸭_分享版_v18.38/` + `.zip`，9 文件 / UTF-8 名标志 / 顶层文件夹） |
+| 未部署 | 无（本地 / 桌面版 / 线上 / 分享包四线 + HP 自有 ECS 一致 v18.38）。ECS `http://8.134.124.138:8088/` 4 科 944 题、`autoLoad=false`、`selected=[0,1,2,3]`、`/client.zip` v18.38 原样保留 |
 
 ## 进度流水（append-only）
 
@@ -64,6 +64,8 @@
 
 | 12-29 | 界面减法⑤ | HP 觉得「学习统计」没存在必要，要阉割掉，最多在错题本留个可有可无的小东西 | 撤掉导航 `data-view="stats"` 页签、`#view-stats` 整段 HTML、今日页 `#today-stats` 入口与 `go('stats')`；清掉只服务统计页的顶层绑定（`#s-more-toggle`/`#btn-stuck`/`#btn-src-bad`），避免删 DOM 后 null 报错；`renderStats()` 改为只更新错题本 `page-head` 下的一行淡色小字 `#w-mini-stat`（「连续打卡 X 天 · 今日已刷 Y 题（正确率 Z%）」，12px、`--text-3`），由 `renderWrong()` 带动刷新；底层纯函数（streakDays/memoryBuckets/dueByDay/topWeakTags 等）保留供今日页与单测 | `unit.js` 1680 项 / `v1838-e2e` 13/13（桌面+手机无报错、小条随答题刷新）/ `v1833-e2e` 10/10（更新统计入口断言）/ 回归 `v1837-ui-e2e` 14/14 / `v1811-e2e` 24/24 / `mobile-flow-e2e` 15/15 / `v1817-e2e` 21/21 / `v1823-e2e` 16/16 / `v1825-e2e` 18/18 / `share-pkg-e2e` 13/13；桌面版已同步，线上/分享包待同步 | `211d940` |
 
+| 12-29 | 部署 | v18.38 本地/桌面版验证完，线上、分享包与 ECS 仍 v18.37 | HP 同意「三处全同步」：上线 workbuddy.host（SW `v19`→`v20`）、重出分享包 v18.38 + zip、`aliyun_deploy.py` 同步 ECS 网页与 `/client.zip` v18.38（不动 `banks.json`/`config.json`） | 线上 curl 核验 v18.38 / 无 `view-stats` / 有 `w-mini-stat` / SW v20；ECS curl 核验 v18.38 / client.zip v18.38 / 4 科 944 题 / `autoLoad=false` 原样；`share-pkg-e2e` 13/13、`dev-loop.js` 19/19；五线一致 | 待提交 |
+
 ## 手机端路线共识（HP 2026-12-24）
 - **先自己考前用，用顺了再给别人** → 走 PWA（网页版加壳），暂不做小程序/原生 APP、不买服务器、不注册账号。
 - 数据主本 = 电脑端 `index.html`；搬运通道 = 「⬇ 导出备份 JSON → 微信发给自己 → 手机导入/粘贴恢复」，已验证可跑通。
@@ -71,7 +73,8 @@
 
 ## 下一阶段待办（按优先级）
 
-1. ~~**上线 v18.37**~~：已完成（2026-12-29，SW `v19`，四线 + ECS 一致 v18.37）。ECS 上 4 科 944 题、`autoLoad=false`、`selected=[0,1,2,3]` 原样保留，`/client.zip` v18.37。
+1. ~~**上线 v18.38**~~：已完成（2026-12-29，SW `v20`，四线 + ECS 一致 v18.38）。ECS 上 4 科 944 题、`autoLoad=false`、`selected=[0,1,2,3]` 原样保留，`/client.zip` v18.38。
+2. ~~**上线 v18.37**~~：已完成（2026-12-29，SW `v19`，四线 + ECS 一致 v18.37）。
 2. ~~**上线 v18.36**~~：已完成（2026-12-29，SW `v18`，四线 + ECS 一致 v18.36）。
 2. ~~**统一上线 v18.34 + v18.35**~~：已完成（2026-12-28，SW `v17`，四线 + ECS 一致 v18.35）。
 2. ~~**上线 v18.29 + 重出分享包**~~：已完成（2026-12-26，SW `v11`，四线一致 v18.29，`share-pkg-e2e` 13/13）；HP 自有 ECS 已部署网页 + 管理台 + 3 科 784 题 `banks.json`。
