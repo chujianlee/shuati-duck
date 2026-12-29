@@ -1,6 +1,6 @@
 ---
 name: shuati-dev-loop
-description: 刷题鸭项目的单问题闭环开发流程。当用户在本项目提出任何问题修复、功能添加或体验优化，或要求「继续开发 / 优化一下 / 解决一下 / 初始化 Git / 记录进度」时使用。强制一次只解决一个独立问题，按「改代码 → 加有效测试 → 跑测试 → 写进度记忆 → Git 提交 → 完善本 skill」的顺序闭环，禁止把多个问题混进一次提交。
+description: 刷题鸭项目的单问题闭环开发流程。当用户在本项目提出任何问题修复、功能添加或体验优化，或要求「继续开发 / 优化一下 / 解决一下 / 初始化 Git / 记录进度」时使用。强制一次只解决一个独立问题，按「改代码 → 加有效测试 → 跑测试 → 写进度记忆 → Git 提交并自动推送 GitHub → 完善本 skill」的顺序闭环，禁止把多个问题混进一次提交。
 agent_created: true
 ---
 
@@ -17,7 +17,7 @@ agent_created: true
 3. **测试全绿才提交**。单测不绿或出现无法解释的 e2e 失败，禁止提交。
 4. **每次完成都写进度记忆**。向 `.workbuddy/memory/DEV_PROGRESS.md` 追加一行，**只增不覆**；同时按项目约定更新当日日志与 `MEMORY.md` 的迭代状态。
 5. **每个阶段任务完成后完善本 skill**。把本轮新踩的坑、新验证手法、新约定写回 `references/project-facts.md` 或 `SKILL.md`。
-6. **不重复初始化 Git**；本仓库已存在，提交走 `git add <具体文件> && git commit`，不 `git add -A`（根目录有大量用户自有题库文件）。
+6. **不重复初始化 Git**；本仓库已存在，提交走 `git add <具体文件> && git commit`，不 `git add -A`（根目录有大量用户自有题库文件）。**每轮提交后自动推送 GitHub**（HP 2026-12-29 已授权长期生效，无需逐次询问；远端 `chujianlee/shuati-duck` 公开，推送前必做敏感扫描，失败要如实报告）。
 
 ## 闭环步骤
 
@@ -34,7 +34,7 @@ agent_created: true
    - 涉及 UI/交互时跑对应 `.workbuddy/tmp/*-e2e.js` 真浏览器回归，并至少看一次截图。
 5. **同步桌面版**：改完 `index.html` 必跑 `node tools/build-desktop.js`（别手动复制）。涉及线上部署时改 `.publish/sw.js` 的 `CACHE` 版本 +1，且部署前须征得 HP 同意。
 6. **写进度记忆**：向 `.workbuddy/memory/DEV_PROGRESS.md` 追加一行（日期 / 阶段 / 解决的问题 / 主要改动 / 测试 / 提交），并写当日日志 `.workbuddy/memory/YYYY-MM-DD.md`。
-7. **创建 Git 提交**：`git add <本轮具体文件>` 后提交，commit message 说清「解决什么问题 + 测试数量」。提交哈希回填到第 6 步的进度表。
+7. **创建 Git 提交并自动推送 GitHub**：`git add <本轮具体文件>` 后提交，commit message 说清「解决什么问题 + 测试数量」。提交哈希回填到第 6 步的进度表（回填本身也提交）。**随后直接 `git push origin main`，不用再问 HP**——推送前扫一眼 `git status --short` 与 `git ls-files | grep -iE 'apikey\.local|备份|找回|token'`，确认没把真 Key 或私人题库带进去；本机 github.com 需走仓库已配的 `http.proxy=http://127.0.0.1:7897`，凭据由 GCM 缓存。push 失败（代理/网络/凭据）如实报告并停在该步，不假装成功。
 8. **完善本 skill**：检查 `references/project-facts.md` 是否需要补本轮踩坑或新验证手法；若流程本身有调整，同步改 `SKILL.md`。
 
 ## 验证命令速查
@@ -44,6 +44,7 @@ node tests/unit.js          # 主程序单测
 node tests/dev-loop.js      # 闭环流程门禁
 node tools/build-desktop.js # 桌面版同步
 node tools/build-share.js   # 分享包（需 HP 同意后）
+git push origin main        # 每轮提交后自动推送 GitHub（已长期授权）
 ```
 
 ## 资源

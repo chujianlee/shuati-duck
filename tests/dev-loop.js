@@ -75,6 +75,7 @@ console.log('\n── skill 闭环完整性 ──');
   ok('明确禁止 git add -A', /不 `git add -A`/.test(sk));
   ok('明确测试全绿才提交', /测试全绿才提交/.test(sk));
   ok('明确每阶段完善 skill', /每个阶段任务完成后完善本 skill/.test(sk));
+  ok('明确每轮提交后自动推送 GitHub', /每轮提交后自动推送 GitHub/.test(sk) && /git push origin main/.test(sk));
   ok('引用了 project-facts.md 与 check_stage.py',
     /references\/project-facts\.md/.test(sk) && /scripts\/check_stage\.py/.test(sk));
 }
@@ -87,6 +88,9 @@ console.log('\n── Git 仓库健康 ──');
   ok('HEAD 可读', /^[0-9a-f]{7,}$/.test(head), head);
   eq('当前分支 main', branch, 'main');
   ok('提交历史完整（≥ 90 次）', count >= 90, String(count));
+  let origin = '';
+  try { origin = execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: ROOT, encoding: 'utf8' }).trim(); } catch (e) {}
+  ok('GitHub 公开远端已配置', /github\.com\/chujianlee\/shuati-duck/.test(origin), origin || '无 origin');
 }
 
 console.log('\n' + '='.repeat(44));
