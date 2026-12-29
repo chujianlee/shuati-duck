@@ -5,7 +5,7 @@
 - 主交付 = 单文件 `index.html`（CSS/JS 全内联，无构建，双击即用）。桌面版 = `chrome --app=<百分号编码 file URL>` + 快捷方式，用 `node tools/build-desktop.js` 同步。
 - **不出网**：数据全存 localStorage（主 key `shuati_duck_v1`），6 槽：`shuati_duck_v1` / `_bak` / `_snaps` / `_origin` / `_aikey` / `_wf`（错题筛选，故意不进主存档）。
 - **出题双路线并存**：有 Key「一键生成」，没 Key「提示词 + 粘贴 JSON」。删任一条都违背用户选择。
-- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v21`；四线 + ECS 一致 v18.39；分享包 `分享包/刷题鸭_分享版_v18.39/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
+- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v21`；线上 + ECS + 分享包 v18.39，本地 / 桌面版 v18.40；分享包 `分享包/刷题鸭_分享版_v18.39/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
 
 ## 改代码必守
 
@@ -96,4 +96,5 @@ State = { banks[], activeBank, ai{}, log{}, theme, sources[], sync, examLog[]（
 - 构造乱序 e2e 题库时，options 必须按**原始顺序**写、让 `answer` 指向解析里标「对」的那句；若照着截图（已乱序）的顺序抄，答案和选项会错位，断言假红。
 - **手机解析字号与空格键（v18.37）**：`@media (max-width:820px)` 只调字号不动排版（`.expl` 15px / `.feedback` 14.5px / `.ex-key`、`.ex-hook` 13.5px，padding、line-height、题干选项字号原样）；快捷键 `k === 'Enter' || k === ' ' || k === 'Spacebar'` 走 `#btn-next`，`shouldHandleShortcut` 已挡住输入框，未作答不跳题；`setKbdHint` 文案同步写「空格 / Enter」。e2e `v1837-ui-e2e.js` 用真手机视口读 `getComputedStyle`，别只断言 CSS 文本。
 - **删整页 HTML 的连环清理（v18.38）**：撤掉 `#view-stats` 时，同页的顶层 `$('#s-more-toggle').onclick`、`$('#btn-stuck').onclick`、`$('#btn-src-bad').onclick`、`$('#today-stats').onclick` 与 `go('stats')` 必须一起清掉——单测 DOM stub 对任意 id 都返回元素，**测不出 null 报错**，真浏览器一启动就 TypeError。底层纯函数（`streakDays/memoryBuckets/dueByDay/topWeakTags/weakByTag` 等）保留不删，今日页与错题本小条仍用。老 e2e 中针对已删功能的断言属预期失效（如 `v1833-e2e` 的「看统计」），逐条改成新结构断言。e2e `v1838-e2e.js` 13/13；Playwright `addInitScript` **只接受一个 arg**，要传多个值必须打包成一个对象。
+- **「已记熟」与 toast 操作按钮（v18.40）**：题目卡右上角 `#btn-familiar`（`margin-left:auto` 保证手机换行也靠右，模考/已作答隐藏）调 `markFamiliar()`：清 `wrong`/`rev`、打 `familiar: true`、自动下一题，不记 seen/对错；`toast(msg, type, action)` 第 3 参可挂「↩ 撤销」按钮，**`#toast-root` 是 `pointer-events:none`，`.toast-act` 必须显式 `pointer-events:auto`** 否则按钮点不到（e2e 抓到的真 bug）；`record()` 答错清 `familiar`；`familiar` 进 `normQ` 白名单与 `mergeBackupQ` 并集，`SHARE_Q_KEYS` 不含它（本机进度不进共享包）。e2e `v1840-e2e.js` 13/13，验证「刷新后保持」时撤销后需 `gotoQ(0)` 回到原题再点。
 - **错题本两组长列表折叠（v18.39）**：`#w-due-toggle` / `#w-rev-toggle` 与 `#w-due-list` / `#w-rev-list` 配套，`applyWrongSectionFold(key, open)` 只改 DOM、`toggleWrongSection(key)` 改 `S.wrongFold[key]` 并 `save()`，`renderWrong()` 按状态同步；顶层字段 `wrongFold` 必补 `load()` 白名单、`applyBackupObject` 重置与 `applyBackupMerge` 保留。e2e `v1839-e2e.js` 14/14，验证刷新保持时必须给 `addInitScript` 播种加 `if (!localStorage.getItem(key))` 保护，否则 reload 重播会把刚存的折叠状态冲掉。

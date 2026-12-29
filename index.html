@@ -395,6 +395,8 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
   /* 长文案（比如导入后列章节名）不限宽会铺满半屏、把题整个盖住：
      限到 82vw，行高收紧；内容我们同时也精简，双保险 */
   max-width:min(82vw,460px);line-height:1.55;text-align:left;word-break:break-word}
+.toast-act{margin-left:10px;padding:2px 8px;border:1px solid currentColor;border-radius:8px;
+  background:transparent;color:inherit;font-size:12px;cursor:pointer;vertical-align:middle;pointer-events:auto}
 .spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;
   border-radius:50%;animation:sp .7s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -1409,7 +1411,7 @@ const dayAdd = (d, n) => {
   return fmtDay(t);
 };
 
-function toast(msg, type) {
+function toast(msg, type, action) {
   const root = $('#toast-root');
   // 顶部提示条（空存档引导等）可能占好几行，手机上尤其高；
   // toast 固定 top:18 会直接叠在它上面，两层文字穿插都读不了。
@@ -1427,6 +1429,17 @@ function toast(msg, type) {
   const el = document.createElement('div');
   el.className = 'toast';
   el.textContent = msg;
+  // 可选操作按钮（如「↩ 撤销」）：误点了也能一键恢复，不用翻设置
+  if (action && action.label && typeof action.onClick === 'function') {
+    try {
+      const btn = document.createElement('button');
+      btn.className = 'toast-act';
+      btn.type = 'button';
+      btn.textContent = action.label;
+      btn.onclick = () => { try { action.onClick(); } finally { el.remove(); } };
+      el.appendChild(btn);
+    } catch (e) {}
+  }
   root.appendChild(el);
   // 同屏最多 2 条：导入这类操作会连弹好几条，摞起来把第一屏内容全挡住
   try { while (root.children && root.children.length > 2) root.firstChild.remove(); } catch (e) {}
@@ -1482,9 +1495,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.39';
+const APP_VER = '18.40';
 const APP_VER_DATE = '12-29';
 const APP_VER_LOG = [
+  { v: '18.40', d: '12-29', t: '刷题页题目卡右上角新增「✅ 已记熟」：反复出现、记烦的题一键移出错题与复习队列不再排重练，附「↩ 撤销」防误点；之后再答错会自动取消记熟并重新排错题（参考 Anki / 墨墨）' },
   { v: '18.39', d: '12-29', t: '错题本「今日到期」「今日复习」两组长列表各加「收起 ▴ / 展开 ▾」一键折叠，收起状态记住、刷新不丢，不用再滑长列表' },
   { v: '18.38', d: '12-29', t: '界面减法第五刀：撤掉独立「学习统计」页签与整页（今日页「看统计」入口一并去掉），错题本首屏只留一行淡色小字「连续打卡 · 今日已刷」，可有可无；底层统计计算保留不影响刷题与今日页' },
   { v: '18.37', d: '12-29', t: '手机端答案解析字号放大（不改排版，结构化解析/反馈/模考讲评同步调大）；电脑端新增空格键下一题（与 Enter 同效，打字时不抢键）' },
@@ -2962,6 +2976,7 @@ function normQ(q) {
     needAnswer: !!q.needAnswer,
     star: !!q.star,
     bad: !!q.bad,   // 「这题有问题」：重新出题时会把这些题干喂给 AI 避开/重写
+    familiar: !!q.familiar,  // 「已记熟」：不再排错题与复习（本机进度，不进共享包）
     st: Object.assign({ seen: 0, ok: 0, no: 0, last: null }, q.st || {}),
     wrong: q.wrong || null,  // { level, nextAt, cnt } 错题本的遗忘曲线（只管答错的）
     rev: q.rev || null,      // { level, nextAt } 全题库遗忘曲线：做对的题也按 1/2/4/7/15/30 天排复习
@@ -5323,6 +5338,7 @@ function mergeBackupQ(localQ, bakQ) {
   out.star = !!(a.star || b.star);
   out.bad = !!(a.bad || b.bad);
   out.needAnswer = !!(a.needAnswer || b.needAnswer);
+  out.familiar = !!(a.familiar || b.familiar);
   const ka = a.km || {}, kb = b.km || {};
   out.km = (ka.lv || kb.lv) ? {
     lv: Math.max(num(ka.lv), num(kb.lv)),
@@ -6248,6 +6264,9 @@ function renderQ() {
     '<span class="chip">难度 ' + q.difficulty + '</span>' +
     (q.tags.length ? '<span class="chip">🏷️ ' + esc(q.tags.join(' / ')) + '</span>' : '') +
     (q.needAnswer ? '<span class="chip warn">⚠️ 答案待补充</span>' : '') +
+    (!P.examMode && !P.answered
+      ? '<button class="btn sm ghost" id="btn-familiar" style="margin-left:auto" title="已经记熟，不用再反复复习">✅ 已记熟</button>'
+      : '') +
     '</div><div class="stem-box">' + nl2br(q.stem) + '</div>';
 
   if (q.type === 'single' || q.type === 'multiple') {
@@ -6301,6 +6320,8 @@ function renderQ() {
   if (sb) { sb.classList.toggle('on', !!q.star); sb.textContent = q.star ? '★ 已收藏' : '☆ 收藏'; }
   const pk = $('#btn-peek');
   if (pk) pk.onclick = () => peekAnswer();
+  const fb = $('#btn-familiar');
+  if (fb) fb.onclick = markFamiliar;
 
   $$('#p-card [data-opt]').forEach(b => b.onclick = () => {
     if (P.answered) return;
@@ -6784,6 +6805,39 @@ function skipQ() {
   bumpToday(false);
   persistPractice(); updateDue();
 }
+/* 已记熟（v18.40，参考 Anki「已掌握 / 挂起」与墨墨「认识」）：
+   反复出现、已经记烦的题，点一下就从错题与复习队列移出，不再排重练。
+   不答题、不算对错、不记今日刷题数；之后若又答错，record() 会自动取消记熟并重新排错题。 */
+function markFamiliar() {
+  const q = P.list[P.idx];
+  if (!q || P.examMode || P.answered) return false;
+  const snap = {
+    id: q.id,
+    familiar: !!q.familiar,
+    wrong: q.wrong ? Object.assign({}, q.wrong) : null,
+    rev: q.rev ? Object.assign({}, q.rev) : null
+  };
+  q.familiar = true;
+  q.wrong = null;
+  q.rev = null;
+  P.done = (P.done || 0) + 1;
+  save();
+  toast('✅ 已记熟，不再排复习', 'long', {
+    label: '↩ 撤销',
+    onClick: () => {
+      const t = allQ().find(x => x.id === snap.id);
+      if (!t) return;
+      t.familiar = snap.familiar;
+      t.wrong = snap.wrong;
+      t.rev = snap.rev;
+      save(); updateDue();
+      toast('已撤销，恢复原来的复习安排');
+    }
+  });
+  updateDue();
+  next();
+  return true;
+}
 /* 判分记录：一条链路同时喂三样东西——今日统计、错题本（wrong）、全题库复习（rev）。
    为什么做对的题也要排复习：错题本只管答错的，可做对的题过两周同样忘光，
    而它们占题库绝大多数——期末时「记得学过」却想不起来，最亏。
@@ -6810,6 +6864,7 @@ function record(q, ok) {
     }
   } else {
     q.st.no++; P.no++;
+    q.familiar = false;  // 标过「已记熟」又答错 = 没真熟，重新排进错题本
     q.wrong = { level: 0, nextAt: dayAdd(today(), INTERVALS[0]), cnt: (q.wrong?.cnt || 0) + 1, last: Date.now() };
     q.rev = null;
   }
