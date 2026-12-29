@@ -4178,7 +4178,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.36', /const APP_VER = '18\.36'/.test(html2));
+    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4796,7 +4796,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsB = require('fs'), pB = require('path');
     const htmlB = fsB.readFileSync(pB.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.36', /const APP_VER = '18\.36'/.test(htmlB));
+    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(htmlB));
     ok('新增 pickerSyncExpand', /function pickerSyncExpand\(selId, groups, val, lastVal, expanded\)/.test(htmlB));
     ok('选中值变化时只同步一次自动展开', /if \(pickerSyncExpand\(selId, groups, val, box\._lastVal, PICKER_STATE\.expanded\)\) box\._lastVal = val;/.test(htmlB));
     ok('渲染只认 expanded，不再强制展开当前分类', /const open = !!PICKER_STATE\.expanded\[key\];/.test(htmlB));
@@ -4842,7 +4842,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsC = require('fs'), pC = require('path');
     const htmlC = fsC.readFileSync(pC.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.36', /const APP_VER = '18\.36'/.test(htmlC));
+    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(htmlC));
     const secOfC = id => {
       const m = htmlC.match(new RegExp('<section class="view(?: on)?" id="view-' + id + '">'));
       const a = m ? m.index : -1;
@@ -4900,7 +4900,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsD = require('fs'), pD = require('path');
     const htmlD = fsD.readFileSync(pD.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.36', /const APP_VER = '18\.36'/.test(htmlD));
+    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(htmlD));
     ok('新增 autoDiscoverShare', /async function autoDiscoverShare\(\)/.test(htmlD));
     ok('启动立即调用自动发现（下载卡即时显示）', /try \{ autoDiscoverShare\(\); \} catch \(e\) \{\}/.test(htmlD));
     ok('只在 http(s) 下探测自身来源', /location\.protocol/.test(htmlD) && /https\?:\$/.test(htmlD));
@@ -4919,7 +4919,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsE = require('fs'), pE = require('path');
     const htmlE = fsE.readFileSync(pE.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.36', /const APP_VER = '18\.36'/.test(htmlE));
+    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(htmlE));
     const m = htmlE.match(/<section class="view(?: on)?" id="view-import">/);
     const a = m ? m.index : -1, b = htmlE.indexOf('</section>', a);
     const imp = a < 0 || b < 0 ? '' : htmlE.slice(a, b);
@@ -4939,7 +4939,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsF = require('fs'), pF = require('path');
     const htmlF = fsF.readFileSync(pF.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.36', /const APP_VER = '18\.36'/.test(htmlF));
+    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(htmlF));
     const m = htmlF.match(/<section class="view" id="view-stats">/);
     const a = m ? m.index : -1, b = htmlF.indexOf('</section>', a);
     const st = a < 0 || b < 0 ? '' : htmlF.slice(a, b);
@@ -4992,7 +4992,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsG = require('fs'), pG = require('path');
     const htmlG = fsG.readFileSync(pG.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.36', /const APP_VER = '18\.36'/.test(htmlG));
+    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(htmlG));
     ok('默认激活视图是今日', /<section class="view on" id="view-today">/.test(htmlG));
     ok('导入页不再是默认激活', /<section class="view" id="view-import">/.test(htmlG));
     ok('导航第一项是今日', /<button data-view="today" class="on">/.test(htmlG));
@@ -5037,7 +5037,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsH = require('fs'), pH = require('path');
     const htmlH = fsH.readFileSync(pH.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.36', /const APP_VER = '18\.36'/.test(htmlH));
+    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(htmlH));
     const m = htmlH.match(/<section class="view" id="view-wrong">/);
     const a = m ? m.index : -1, b = htmlH.indexOf('</section>', a);
     const wr = a < 0 || b < 0 ? '' : htmlH.slice(a, b);
@@ -5079,7 +5079,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsI = require('fs'), pI = require('path');
     const htmlI = fsI.readFileSync(pI.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.36', /const APP_VER = '18\.36'/.test(htmlI));
+    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(htmlI));
     ok('新增 originSim', /function originSim\(q, origin\)/.test(htmlI));
     ok('新增 kmPreviewHTML', /function kmPreviewHTML\(q\)/.test(htmlI));
     ok('topicPick 计入与原题相似度', /if \(opts\.origin\) s \+= originSim\(q, opts\.origin\);/.test(htmlI));
@@ -5119,7 +5119,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsJ = require('fs'), pJ = require('path');
     const htmlJ = fsJ.readFileSync(pJ.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.36', /const APP_VER = '18\.36'/.test(htmlJ));
+    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(htmlJ));
     ok('新增 shareIdFromUrl', /function shareIdFromUrl\(\)/.test(htmlJ));
     ok('manifest 与 public-banks 都带 ?s= 查询',
       /fetch\('manifest\.json' \+ sq/.test(htmlJ) && /fetch\('public-banks\.json' \+ sq/.test(htmlJ));
@@ -5137,6 +5137,24 @@ group('自动备份到文件（数据不丢）');
     loc.search = '?s=';
     eq('空 s 返回空串', R('shareIdFromUrl')(), '');
     loc.search = '';
+  }
+
+  /* ==================== v18.37 手机解析字号放大 + 空格键下一题 ==================== */
+  group('v18.37 手机解析字号放大 + 空格键下一题');
+  {
+    const fsJ = require('fs'), pJ = require('path');
+    const htmlJ = fsJ.readFileSync(pJ.join(ROOT, 'index.html'), 'utf8');
+    const mob = htmlJ.slice(htmlJ.indexOf('@media (max-width:820px){'), htmlJ.indexOf('/* ==================== 打印复习单'));
+    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(htmlJ));
+    ok('手机端解析字号 ≥ 15px（原来 13px）', /\.expl\{padding:12px 13px;font-size:15px\}/.test(mob));
+    ok('手机端反馈与结构化解析小字同放大', /\.feedback\{padding:12px 13px;font-size:14\.5px\}/.test(mob) &&
+      /\.ex-key\{font-size:13\.5px\}/.test(mob) && /\.exself \.expl,\.exans \.r,\.exmore \.expl\{font-size:14px\}/.test(mob));
+    ok('手机端解析区排版未改（padding/line-height 不变）', /\.expl\{padding:12px 13px;font-size:15px\}/.test(mob) && !/font-size:15px;line-height/.test(mob));
+    ok('空格键走下一题分支（与 Enter 同效）', /if \(k === 'Enter' \|\| k === ' ' \|\| k === 'Spacebar'\)/.test(htmlJ));
+    ok('快捷键提示注明空格键', /空格 \/ Enter/.test(htmlJ));
+    const R = boot({});
+    R('setKbdHint')({ type: 'single', options: ['a', 'b', 'c', 'd'] });
+    ok('实时提示包含空格键', /空格 \/ Enter/.test(R('$("#kbd-hint").textContent')));
   }
 
   report();

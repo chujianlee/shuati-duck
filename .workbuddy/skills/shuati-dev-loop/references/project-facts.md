@@ -5,7 +5,7 @@
 - 主交付 = 单文件 `index.html`（CSS/JS 全内联，无构建，双击即用）。桌面版 = `chrome --app=<百分号编码 file URL>` + 快捷方式，用 `node tools/build-desktop.js` 同步。
 - **不出网**：数据全存 localStorage（主 key `shuati_duck_v1`），6 槽：`shuati_duck_v1` / `_bak` / `_snaps` / `_origin` / `_aikey` / `_wf`（错题筛选，故意不进主存档）。
 - **出题双路线并存**：有 Key「一键生成」，没 Key「提示词 + 粘贴 JSON」。删任一条都违背用户选择。
-- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v18`；四线 + ECS 一致 v18.36；分享包 `分享包/刷题鸭_分享版_v18.36/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
+- 线上 `https://shuati-duck.app.workbuddy.host/`，发布源 `.publish/`（绝不写真 Key），`sw.js` 改则 `CACHE` 版本 +1（当前 `shuati-duck-v18`；线上 + ECS v18.36，本地 / 桌面版 / 分享包 v18.37；分享包 `分享包/刷题鸭_分享版_v18.37/` + `.zip`）。**重部署 / 重出分享包前须征得 HP 同意**。
 
 ## 改代码必守
 
@@ -93,3 +93,4 @@ State = { banks[], activeBank, ai{}, log{}, theme, sources[], sync, examLog[]（
 - **选项乱序的一致性清单（v18.27）**：`P.disp` 是「展示位 → 原选项」的 map（`dispOptions` 按 `map[i]` 取 `opts['ABCDEF'.indexOf(map[i])]`），`dispAnswer` 的 `inv[map[i]]='ABCDEF'[i]` 是**原字母 → 展示字母**。凡是「按展示字母解释」的文案都要过 `explainDispText(text, map)`：答错反馈的解析 + 记忆卡（`objFeedbackHTML`）、结算页错题回顾展开的解析（`exReviewRowHTML`）。`explainHTML/explainKeys/explainHooks` 都吃换算后的文本，别只换 `explainHTML`。
 - 解析字母换算必须**保守**：只认「选 X / 选项 X / X 项 / X 错 / X 对 / X、Y 是…」这类明确引用。题库实测 229 处命中，`AUTO_INCREMENT`、`NULL`、`80(C)5X`、`β(F)=F−(F⊖B)`、`f(t)` 都不能碰；`(C)` 单独括号**不做**（芯片型号会误伤）。map 为空（判断/填空/简答/关乱序）时原样返回。
 - 构造乱序 e2e 题库时，options 必须按**原始顺序**写、让 `answer` 指向解析里标「对」的那句；若照着截图（已乱序）的顺序抄，答案和选项会错位，断言假红。
+- **手机解析字号与空格键（v18.37）**：`@media (max-width:820px)` 只调字号不动排版（`.expl` 15px / `.feedback` 14.5px / `.ex-key`、`.ex-hook` 13.5px，padding、line-height、题干选项字号原样）；快捷键 `k === 'Enter' || k === ' ' || k === 'Spacebar'` 走 `#btn-next`，`shouldHandleShortcut` 已挡住输入框，未作答不跳题；`setKbdHint` 文案同步写「空格 / Enter」。e2e `v1837-ui-e2e.js` 用真手机视口读 `getComputedStyle`，别只断言 CSS 文本。

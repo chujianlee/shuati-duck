@@ -588,8 +588,15 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
   .opt{padding:14px 13px;font-size:15px;min-height:52px;margin-bottom:10px;gap:10px}
   .opt .k{width:28px;height:28px;flex:0 0 28px;font-size:13px}
   .tbadge{font-size:12.5px;padding:5px 11px}
-  .feedback{padding:12px 13px;font-size:13px}
-  .expl{padding:12px 13px;font-size:13px}
+  .feedback{padding:12px 13px;font-size:14.5px}
+  .expl{padding:12px 13px;font-size:15px}
+  /* 结构化解析里的小字同步放大，只改字号不改排版 */
+  .ex-extra .excard .t{font-size:13px}
+  .ex-key{font-size:13.5px}
+  .ex-hook{font-size:13.5px}
+  .ex-hook .grp i{font-size:13px}
+  .exself .expl,.exans .r,.exmore .expl{font-size:14px}
+  .exans .r .k{font-size:12.5px}
   .qitem{padding:11px 12px;gap:9px}
   .qitem .no{width:22px;height:22px;flex:0 0 22px}
   /* 手机宽度下五个图标按钮（掌握/有问题/编辑/AI/删除）会占掉半行，
@@ -1573,9 +1580,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.36';
+const APP_VER = '18.37';
 const APP_VER_DATE = '12-29';
 const APP_VER_LOG = [
+  { v: '18.37', d: '12-29', t: '手机端答案解析字号放大（不改排版，结构化解析/反馈/模考讲评同步调大）；电脑端新增空格键下一题（与 Enter 同效，打字时不抢键）' },
   { v: '18.36', d: '12-29', t: '云端多分享链接：/?s=<编号> 按链接取对应分享的清单与题库（不同科目拆成多个链接发给不同的人）；管理台可新建/编辑/删除分享链接，上传支持共享包/备份/单题库/题数组多种 JSON 且可多选合并' },
   { v: '18.35', d: '12-28', t: '举一反三优化：答错反馈当场预览「跟原题最像的 3 道同类题」再点开练，优先挑同题型/相近难度/共同考点；练完每一轮都能「🎯 回原题再验」，答对原题才算真会；三层提示改大白话' },
   { v: '18.34', d: '12-28', t: '错题本按章节顺序连刷：分组改为按导入章节顺序（不再按题数乱排），「全部错题」新增「📖 按顺序连刷」一章接一章刷完不洗牌，练习页顶部显示当前章节名' },
@@ -6268,7 +6276,7 @@ document.addEventListener('keydown', e => {
   if (!shouldHandleShortcut(e)) return;
   const q = P.list[P.idx]; if (!q) return;
   const k = String((e && e.key) || '');
-  if (k === 'Enter') { e.preventDefault(); $('#btn-next').click(); return; }
+  if (k === 'Enter' || k === ' ' || k === 'Spacebar') { e.preventDefault(); $('#btn-next').click(); return; }
   if (k === 'ArrowLeft') { e.preventDefault(); prevQ(); return; }
   if (k === 'ArrowRight') { e.preventDefault(); $('#btn-next').click(); return; }
   if (k === 'h' || k === 'H') { if (P.examMode) return toast('模考中不能看答案，交了卷自然有讲评'); e.preventDefault(); peekAnswer(); return; } // 不会就直接看答案
@@ -6295,7 +6303,7 @@ function setKbdHint(q) {
   const el = $('#kbd-hint');
   if (!el) return;
   const exam = !!(P && P.examMode);
-  const nav = 'Enter ' + (exam ? '下一题' : '提交') + ' · ← → 切换';
+  const nav = '空格 / Enter ' + (exam ? '下一题' : '提交') + ' · ← → 切换';
   let h = nav;
   const opts = (q && q.options) || [];
   if (q && (q.type === 'single' || q.type === 'multiple')) {
