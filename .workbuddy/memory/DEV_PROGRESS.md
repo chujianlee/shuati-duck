@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | 本地版本 | v18.38（`index.html` + `桌面版/刷题鸭.html`） |
-| Git | 本地 `main`，纯本地仓库无 remote；最近提交 `211d940` |
+| Git | 本地 `main`，纯本地仓库无 remote；最近提交 `38635e9` |
 | 单测 | `node tests/unit.js` → 1680 项全绿 |
 | 闭环验收 | `node tests/dev-loop.js` → 全绿；`v1838-e2e.js` 13/13（撤统计页 + 错题本小条 + 桌面/手机无报错）；回归 `v1833-e2e` 10/10 / `v1837-ui-e2e` 14/14 / `v1811-e2e` 24/24 / `mobile-flow-e2e` 15/15 / `v1817-e2e` 21/21 / `v1823-e2e` 16/16 / `v1825-e2e` 18/18 / `share-pkg-e2e` 13/13；云端 `v1837-e2e` 12/12、本地服务副本接口测试 42/42 |
 | 线上 | v18.38，SW `shuati-duck-v20`（2026-12-29 经 HP 同意统一上线，链接 `?sharecode=IHSDFXOMZA` 不变） |
@@ -64,7 +64,7 @@
 
 | 12-29 | 界面减法⑤ | HP 觉得「学习统计」没存在必要，要阉割掉，最多在错题本留个可有可无的小东西 | 撤掉导航 `data-view="stats"` 页签、`#view-stats` 整段 HTML、今日页 `#today-stats` 入口与 `go('stats')`；清掉只服务统计页的顶层绑定（`#s-more-toggle`/`#btn-stuck`/`#btn-src-bad`），避免删 DOM 后 null 报错；`renderStats()` 改为只更新错题本 `page-head` 下的一行淡色小字 `#w-mini-stat`（「连续打卡 X 天 · 今日已刷 Y 题（正确率 Z%）」，12px、`--text-3`），由 `renderWrong()` 带动刷新；底层纯函数（streakDays/memoryBuckets/dueByDay/topWeakTags 等）保留供今日页与单测 | `unit.js` 1680 项 / `v1838-e2e` 13/13（桌面+手机无报错、小条随答题刷新）/ `v1833-e2e` 10/10（更新统计入口断言）/ 回归 `v1837-ui-e2e` 14/14 / `v1811-e2e` 24/24 / `mobile-flow-e2e` 15/15 / `v1817-e2e` 21/21 / `v1823-e2e` 16/16 / `v1825-e2e` 18/18 / `share-pkg-e2e` 13/13；桌面版已同步，线上/分享包待同步 | `211d940` |
 
-| 12-29 | 部署 | v18.38 本地/桌面版验证完，线上、分享包与 ECS 仍 v18.37 | HP 同意「三处全同步」：上线 workbuddy.host（SW `v19`→`v20`）、重出分享包 v18.38 + zip、`aliyun_deploy.py` 同步 ECS 网页与 `/client.zip` v18.38（不动 `banks.json`/`config.json`） | 线上 curl 核验 v18.38 / 无 `view-stats` / 有 `w-mini-stat` / SW v20；ECS curl 核验 v18.38 / client.zip v18.38 / 4 科 944 题 / `autoLoad=false` 原样；`share-pkg-e2e` 13/13、`dev-loop.js` 19/19；五线一致 | 待提交 |
+| 12-29 | 部署 | v18.38 本地/桌面版验证完，线上、分享包与 ECS 仍 v18.37 | HP 同意「三处全同步」：上线 workbuddy.host（SW `v19`→`v20`）、重出分享包 v18.38 + zip、`aliyun_deploy.py` 同步 ECS 网页与 `/client.zip` v18.38（不动 `banks.json`/`config.json`） | 线上 curl 核验 v18.38 / 无 `view-stats` / 有 `w-mini-stat` / SW v20；ECS curl 核验 v18.38 / client.zip v18.38 / 4 科 944 题 / `autoLoad=false` 原样；`share-pkg-e2e` 13/13、`dev-loop.js` 19/19；五线一致 | `38635e9` |
 
 ## 手机端路线共识（HP 2026-12-24）
 - **先自己考前用，用顺了再给别人** → 走 PWA（网页版加壳），暂不做小程序/原生 APP、不买服务器、不注册账号。
