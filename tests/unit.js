@@ -4174,11 +4174,11 @@ group('自动备份到文件（数据不丢）');
     };
     const w2 = secOf2('wrong'), s2 = secOf2('stats');
     ok('知识点掌握卡在错题本页里', w2.indexOf('id="w-km-list"') > 0 && w2.indexOf('id="w-km-card"') > 0);
-    ok('考点掌握摘要在统计页里', s2.indexOf('id="s-km"') > 0);
+    ok('独立统计页已撤、考点掌握卡留在错题本', s2 === '' && w2.indexOf('id="w-km-list"') > 0);
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(html2));
+    ok('版本号升到 18.38', /const APP_VER = '18\.38'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4796,7 +4796,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsB = require('fs'), pB = require('path');
     const htmlB = fsB.readFileSync(pB.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(htmlB));
+    ok('版本号升到 18.38', /const APP_VER = '18\.38'/.test(htmlB));
     ok('新增 pickerSyncExpand', /function pickerSyncExpand\(selId, groups, val, lastVal, expanded\)/.test(htmlB));
     ok('选中值变化时只同步一次自动展开', /if \(pickerSyncExpand\(selId, groups, val, box\._lastVal, PICKER_STATE\.expanded\)\) box\._lastVal = val;/.test(htmlB));
     ok('渲染只认 expanded，不再强制展开当前分类', /const open = !!PICKER_STATE\.expanded\[key\];/.test(htmlB));
@@ -4842,7 +4842,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsC = require('fs'), pC = require('path');
     const htmlC = fsC.readFileSync(pC.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(htmlC));
+    ok('版本号升到 18.38', /const APP_VER = '18\.38'/.test(htmlC));
     const secOfC = id => {
       const m = htmlC.match(new RegExp('<section class="view(?: on)?" id="view-' + id + '">'));
       const a = m ? m.index : -1;
@@ -4900,7 +4900,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsD = require('fs'), pD = require('path');
     const htmlD = fsD.readFileSync(pD.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(htmlD));
+    ok('版本号升到 18.38', /const APP_VER = '18\.38'/.test(htmlD));
     ok('新增 autoDiscoverShare', /async function autoDiscoverShare\(\)/.test(htmlD));
     ok('启动立即调用自动发现（下载卡即时显示）', /try \{ autoDiscoverShare\(\); \} catch \(e\) \{\}/.test(htmlD));
     ok('只在 http(s) 下探测自身来源', /location\.protocol/.test(htmlD) && /https\?:\$/.test(htmlD));
@@ -4919,7 +4919,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsE = require('fs'), pE = require('path');
     const htmlE = fsE.readFileSync(pE.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(htmlE));
+    ok('版本号升到 18.38', /const APP_VER = '18\.38'/.test(htmlE));
     const m = htmlE.match(/<section class="view(?: on)?" id="view-import">/);
     const a = m ? m.index : -1, b = htmlE.indexOf('</section>', a);
     const imp = a < 0 || b < 0 ? '' : htmlE.slice(a, b);
@@ -4939,18 +4939,15 @@ group('自动备份到文件（数据不丢）');
   {
     const fsF = require('fs'), pF = require('path');
     const htmlF = fsF.readFileSync(pF.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(htmlF));
-    const m = htmlF.match(/<section class="view" id="view-stats">/);
-    const a = m ? m.index : -1, b = htmlF.indexOf('</section>', a);
-    const st = a < 0 || b < 0 ? '' : htmlF.slice(a, b);
-    ok('首屏今日数字与记忆状态条在统计页', /id="s-today-nums"/.test(st) && /id="s-memory"/.test(st));
-    ok('首屏今日到期按钮在统计页', /id="s-btn-due"/.test(st));
-    ok('未来 7 天到期与 Top3 考点在统计页', /id="s-due-bars"/.test(st) && /id="s-top3"/.test(st));
-    ok('细项收进默认收起的更多统计', /id="s-more-box"[^>]*display:none/.test(st));
-    ok('老细项 id 全部保留不丢功能',
-      ['s-dist', 's-mastery', 's-km', 's-weak-tag', 's-weak-type', 's-stuck',
-        's-src-list', 's-cov-list', 's-bars'].every(id => st.indexOf('id="' + id + '"') > 0));
-    ok('折叠显式初始化', /setStatsMore\(false\);/.test(htmlF));
+    ok('版本号升到 18.38', /const APP_VER = '18\.38'/.test(htmlF));
+    ok('独立统计页已撤掉', !/id="view-stats"/.test(htmlF) && !/data-view="stats"/.test(htmlF));
+    const mw = htmlF.match(/<section class="view" id="view-wrong">/);
+    const aw = mw ? mw.index : -1, bw = htmlF.indexOf('</section>', aw);
+    const wg = aw < 0 || bw < 0 ? '' : htmlF.slice(aw, bw);
+    ok('错题本留一行极简小条', /id="w-mini-stat"/.test(wg) && /\.w-mini-stat\{/.test(htmlF));
+    ok('保留底层记忆统计纯函数',
+      ['streakDays', 'memoryBuckets', 'dueByDay', 'topWeakTags'].every(fn =>
+        new RegExp('function ' + fn + '\\(').test(htmlF)));
 
     const R = boot({});
     const t = R('today')(), D = R('dayAdd'), S = R('S');
@@ -4992,7 +4989,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsG = require('fs'), pG = require('path');
     const htmlG = fsG.readFileSync(pG.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(htmlG));
+    ok('版本号升到 18.38', /const APP_VER = '18\.38'/.test(htmlG));
     ok('默认激活视图是今日', /<section class="view on" id="view-today">/.test(htmlG));
     ok('导入页不再是默认激活', /<section class="view" id="view-import">/.test(htmlG));
     ok('导航第一项是今日', /<button data-view="today" class="on">/.test(htmlG));
@@ -5037,7 +5034,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsH = require('fs'), pH = require('path');
     const htmlH = fsH.readFileSync(pH.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(htmlH));
+    ok('版本号升到 18.38', /const APP_VER = '18\.38'/.test(htmlH));
     const m = htmlH.match(/<section class="view" id="view-wrong">/);
     const a = m ? m.index : -1, b = htmlH.indexOf('</section>', a);
     const wr = a < 0 || b < 0 ? '' : htmlH.slice(a, b);
@@ -5079,7 +5076,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsI = require('fs'), pI = require('path');
     const htmlI = fsI.readFileSync(pI.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(htmlI));
+    ok('版本号升到 18.38', /const APP_VER = '18\.38'/.test(htmlI));
     ok('新增 originSim', /function originSim\(q, origin\)/.test(htmlI));
     ok('新增 kmPreviewHTML', /function kmPreviewHTML\(q\)/.test(htmlI));
     ok('topicPick 计入与原题相似度', /if \(opts\.origin\) s \+= originSim\(q, opts\.origin\);/.test(htmlI));
@@ -5119,7 +5116,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsJ = require('fs'), pJ = require('path');
     const htmlJ = fsJ.readFileSync(pJ.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(htmlJ));
+    ok('版本号升到 18.38', /const APP_VER = '18\.38'/.test(htmlJ));
     ok('新增 shareIdFromUrl', /function shareIdFromUrl\(\)/.test(htmlJ));
     ok('manifest 与 public-banks 都带 ?s= 查询',
       /fetch\('manifest\.json' \+ sq/.test(htmlJ) && /fetch\('public-banks\.json' \+ sq/.test(htmlJ));
@@ -5145,7 +5142,7 @@ group('自动备份到文件（数据不丢）');
     const fsJ = require('fs'), pJ = require('path');
     const htmlJ = fsJ.readFileSync(pJ.join(ROOT, 'index.html'), 'utf8');
     const mob = htmlJ.slice(htmlJ.indexOf('@media (max-width:820px){'), htmlJ.indexOf('/* ==================== 打印复习单'));
-    ok('版本号升到 18.37', /const APP_VER = '18\.37'/.test(htmlJ));
+    ok('版本号升到 18.38', /const APP_VER = '18\.38'/.test(htmlJ));
     ok('手机端解析字号 ≥ 15px（原来 13px）', /\.expl\{padding:12px 13px;font-size:15px\}/.test(mob));
     ok('手机端反馈与结构化解析小字同放大', /\.feedback\{padding:12px 13px;font-size:14\.5px\}/.test(mob) &&
       /\.ex-key\{font-size:13\.5px\}/.test(mob) && /\.exself \.expl,\.exans \.r,\.exmore \.expl\{font-size:14px\}/.test(mob));
@@ -5155,6 +5152,41 @@ group('自动备份到文件（数据不丢）');
     const R = boot({});
     R('setKbdHint')({ type: 'single', options: ['a', 'b', 'c', 'd'] });
     ok('实时提示包含空格键', /空格 \/ Enter/.test(R('$("#kbd-hint").textContent')));
+  }
+
+  /* ==================== v18.38 撤掉独立统计页·错题本留极简小条 ==================== */
+  group('v18.38 撤掉独立统计页·错题本留极简小条');
+  {
+    const fsK = require('fs'), pK = require('path');
+    const htmlK = fsK.readFileSync(pK.join(ROOT, 'index.html'), 'utf8');
+    ok('版本号升到 18.38', /const APP_VER = '18\.38'/.test(htmlK));
+    ok('导航不再有学习统计页签', !/data-view="stats"/.test(htmlK));
+    ok('统计视图整段已删', !/id="view-stats"/.test(htmlK) && !/id="s-more-box"/.test(htmlK));
+    ok('今日页去掉「看统计」入口', !/id="today-stats"/.test(htmlK));
+    ok('go() 不再切统计视图', !/if \(v === 'stats'\)/.test(htmlK));
+    const a = htmlK.indexOf('<section class="view" id="view-wrong">');
+    const b = htmlK.indexOf('</section>', a);
+    const wg = a < 0 || b < 0 ? '' : htmlK.slice(a, b);
+    ok('小条落在错题本页里且在筛选卡之前',
+      /id="w-mini-stat"/.test(wg) && wg.indexOf('id="w-mini-stat"') < wg.indexOf('id="w-flt"'));
+    ok('小条样式是淡色小字', /\.w-mini-stat\{font-size:12px;color:var\(--text-3\)/.test(htmlK));
+    ok('已删统计页的顶层绑定已清干净',
+      !/\$\('#s-more-toggle'\)\.onclick/.test(htmlK) &&
+      !/\$\('#btn-stuck'\)\.onclick/.test(htmlK) &&
+      !/\$\('#btn-src-bad'\)\.onclick/.test(htmlK));
+    ok('错题本渲染带动小条刷新', /renderStats\(\);\s*updateDue\(\);/.test(htmlK));
+
+    const R = boot({});
+    const t = R('today')(), D = R('dayAdd'), S = R('S');
+    S.log = {};
+    R('renderStats()');
+    eq('空记录时小条显示 0 天 0 题', R('$("#w-mini-stat").textContent'), '📈 连续打卡 0 天 · 今日已刷 0 题');
+    S.log[D(t, -1)] = { n: 3, ok: 2 };
+    S.log[D(t, -2)] = { n: 4, ok: 4 };
+    S.log[t] = { n: 5, ok: 4 };
+    R('renderStats()');
+    eq('有记录时小条报连续天数、今日题数与正确率',
+      R('$("#w-mini-stat").textContent'), '📈 连续打卡 3 天 · 今日已刷 5 题（正确率 80%）');
   }
 
   report();
