@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | 本地版本 | v18.39（`index.html` + `桌面版/刷题鸭.html`） |
-| Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（172 提交 / 69 文件，历史与工作树均无 Key 与私人题库）；最近提交 `8f53681` |
+| Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `54f4ff9` |
 | 单测 | `node tests/unit.js` → 1694 项全绿 |
 | 闭环验收 | `node tests/dev-loop.js` → 全绿；`v1839-e2e.js` 14/14（今日到期/今日复习一键收起 + 刷新保持 + 桌面/手机无报错）；回归 `v1823-e2e` 16/16 / `v1825-e2e` 18/18 / `v1838-e2e` 13/13 / `v1833-e2e` 10/10 / `v1837-ui-e2e` 14/14 / `mobile-flow-e2e` 15/15 / `share-pkg-e2e` 13/13；云端 `v1837-e2e` 12/12、本地服务副本接口测试 42/42 |
 | 线上 | v18.39，SW `shuati-duck-v21`（2026-12-29 经 HP 同意统一上线，链接 `?sharecode=IHSDFXOMZA` 不变） |
@@ -70,7 +70,7 @@
 
 | 12-29 | 部署 | v18.39 本地/桌面版验证完，线上、分享包与 ECS 仍 v18.38 | HP 同意「三处全同步」：上线 workbuddy.host（SW `v20`→`v21`）、重出分享包 v18.39 + zip、`aliyun_deploy.py` 同步 ECS 网页与 `/client.zip` v18.39（不动 `banks.json`/`config.json`） | 线上 curl 核验 v18.39 / `w-due-toggle` 在位 / SW v21；ECS curl 核验 v18.39 / client.zip v18.39 / 4 科 944 题 / `autoLoad=false` 原样；`share-pkg-e2e` 13/13、`dev-loop.js` 19/19；五线一致 | `8f53681` |
 
-| 12-29 | 流程约定 | HP 要求以后改代码、迭代都自动更新到 GitHub，不用每次开口，并自动升级维护 skill | `shuati-dev-loop/SKILL.md` 步骤 7 升级为「创建 Git 提交并自动推送 GitHub」（回填哈希后直接 `git push origin main`，推前扫敏感文件、失败如实报告），核心原则与速查命令同步；`tests/dev-loop.js` 加「自动推送约定」与「GitHub 远端已配置」2 条断言；`project-facts.md` 与 `MEMORY.md` 固化长期授权 | `dev-loop.js` 21/21 全绿；本轮提交后立即实测自动推送 `origin/main` | 待提交 |
+| 12-29 | 流程约定 | HP 要求以后改代码、迭代都自动更新到 GitHub，不用每次开口，并自动升级维护 skill | `shuati-dev-loop/SKILL.md` 步骤 7 升级为「创建 Git 提交并自动推送 GitHub」（回填哈希后直接 `git push origin main`，推前扫敏感文件、失败如实报告），核心原则与速查命令同步；`tests/dev-loop.js` 加「自动推送约定」与「GitHub 远端已配置」2 条断言；`project-facts.md` 与 `MEMORY.md` 固化长期授权 | `dev-loop.js` 21/21 全绿；本轮提交后立即实测自动推送 `origin/main` | `54f4ff9` |
 
 ## 手机端路线共识（HP 2026-12-24）
 - **先自己考前用，用顺了再给别人** → 走 PWA（网页版加壳），暂不做小程序/原生 APP、不买服务器、不注册账号。
