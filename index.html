@@ -1101,6 +1101,7 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
       <div class="card">
         <div class="row">
           <h3 style="margin:0">🔥 今日到期 <span class="chip err" id="w-due">0</span></h3>
+          <button class="btn sm ghost" id="w-due-toggle" title="收起/展开今日到期列表">收起 ▴</button>
           <div class="grow"></div>
           <button class="btn primary sm" id="btn-today-order" title="按章节顺序把全部错题一章接一章连着刷">📖 按顺序连刷</button>
           <button class="btn sm" id="btn-review-all">重练全部错题</button>
@@ -1111,6 +1112,7 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
       <div class="card">
         <div class="row">
           <h3 style="margin:0">🔁 今日复习 <span class="chip b" id="w-rev">0</span></h3>
+          <button class="btn sm ghost" id="w-rev-toggle" title="收起/展开今日复习列表">收起 ▴</button>
           <div class="grow"></div>
           <button class="btn primary sm" id="btn-rev">开始复习</button>
         </div>
@@ -1480,9 +1482,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.38';
+const APP_VER = '18.39';
 const APP_VER_DATE = '12-29';
 const APP_VER_LOG = [
+  { v: '18.39', d: '12-29', t: '错题本「今日到期」「今日复习」两组长列表各加「收起 ▴ / 展开 ▾」一键折叠，收起状态记住、刷新不丢，不用再滑长列表' },
   { v: '18.38', d: '12-29', t: '界面减法第五刀：撤掉独立「学习统计」页签与整页（今日页「看统计」入口一并去掉），错题本首屏只留一行淡色小字「连续打卡 · 今日已刷」，可有可无；底层统计计算保留不影响刷题与今日页' },
   { v: '18.37', d: '12-29', t: '手机端答案解析字号放大（不改排版，结构化解析/反馈/模考讲评同步调大）；电脑端新增空格键下一题（与 Enter 同效，打字时不抢键）' },
   { v: '18.36', d: '12-29', t: '云端多分享链接：/?s=<编号> 按链接取对应分享的清单与题库（不同科目拆成多个链接发给不同的人）；管理台可新建/编辑/删除分享链接，上传支持共享包/备份/单题库/题数组多种 JSON 且可多选合并' },
@@ -1782,6 +1785,7 @@ let S = {
   touchTipSeen: false,  // 手机端「数据这样保险」引导是否已弹过（只弹一次）
   apiSetupSeen: false,  // AI 配置引导是否已弹过（只弹一次，别反复打扰）
   shuffleOpts: true,    // 练习时打乱选项顺序（防记住「这题选 B」的肌肉记忆，默认开）
+  wrongFold: { due: false, rev: false },  // 错题本「今日到期/今日复习」是否收起（记住选择，刷新不用再点）
   examName: '',         // 考试名称（如 英语四级）——考前计划用
   examDate: '',         // 考试日期 YYYY-MM-DD——考前计划用
   autoBak: { on: false, at: 0, qs: 0, name: '' },  // 自动备份到本地文件的状态（句柄另存 IndexedDB）
@@ -2089,6 +2093,10 @@ function load() {
     S.apiSetupSeen = !!d.apiSetupSeen;
     // 选项乱序开关（默认开；老存档没这个字段时沿用默认值，不会被关掉）
     if (typeof d.shuffleOpts === 'boolean') S.shuffleOpts = d.shuffleOpts;
+    // 错题本两组长列表的收起状态（老存档没有时保持默认展开）
+    if (d.wrongFold && typeof d.wrongFold === 'object') {
+      S.wrongFold = { due: !!d.wrongFold.due, rev: !!d.wrongFold.rev };
+    }
     // 自动备份引导只弹一次（不搬这行，点过「暂不」刷新后又会弹）
     S.autoBakTipSeen = !!d.autoBakTipSeen;
     // 考前计划：考试名称与日期（缺省就是没设，相关 UI 会引导去设置）
@@ -5278,7 +5286,7 @@ function applyBackupObject(d) {
   // 重置 S 时保留本机偏好默认值：load() 只在备份里带该字段时才覆盖，
   // 少了这一行，恢复老备份后 shuffleOpts 会变 undefined → 选项乱序静默失效
   S = { banks: [], activeBank: null, ai: { preset: AI_PRESET_NAME, endpoint: AI_ENDPOINT_PRESET, model: AI_MODEL_PRESET, key: aiKeyPreset() },
-        log: {}, theme: theme, sources: [], shuffleOpts: true };
+        log: {}, theme: theme, sources: [], shuffleOpts: true, wrongFold: { due: false, rev: false } };
   load();
   refreshBankUI();
   return v;
@@ -5394,7 +5402,8 @@ function applyBackupMerge(d) {
   });
   if (d.theme === 'dark' || d.theme === 'light') merged.theme = d.theme;
   storage.setItem(LS, JSON.stringify(merged));
-  S = { banks: [], activeBank: null, ai: S.ai, log: {}, theme: merged.theme, sources: [], shuffleOpts: true };
+  S = { banks: [], activeBank: null, ai: S.ai, log: {}, theme: merged.theme, sources: [], shuffleOpts: true,
+        wrongFold: S.wrongFold || { due: false, rev: false } };
   load(); refreshBankUI();
   return v;
 }
@@ -8335,8 +8344,25 @@ function setWrongKmFold(open) {
   box.style.display = open ? '' : 'none';
   b.textContent = open ? '收起 ▴' : '展开 ▾';
 }
+/* 今日到期 / 今日复习两组长列表按需收起：默认展开，收起后记住选择，刷新不用再点。 */
+function applyWrongSectionFold(key, open) {
+  const b = $('#w-' + key + '-toggle'), box = $('#w-' + key + '-list');
+  if (!b || !box) return;
+  box.style.display = open ? '' : 'none';
+  b.textContent = open ? '收起 ▴' : '展开 ▾';
+}
+function toggleWrongSection(key) {
+  const box = $('#w-' + key + '-list'); if (!box) return;
+  const open = box.style.display === 'none';
+  applyWrongSectionFold(key, open);
+  if (!S.wrongFold) S.wrongFold = { due: false, rev: false };
+  S.wrongFold[key] = !open;
+  save();
+}
 $('#w-flt-toggle').onclick = () => setWrongFilterFold($('#w-flt-body').style.display === 'none');
 $('#w-km-toggle').onclick = () => setWrongKmFold($('#w-km-list').style.display === 'none');
+$('#w-due-toggle').onclick = () => toggleWrongSection('due');
+$('#w-rev-toggle').onclick = () => toggleWrongSection('rev');
 setWrongFilterFold(false);
 setWrongKmFold(false);
 
@@ -8379,6 +8405,9 @@ function renderWrong() {
   // 一键复习今天：把「今天到期的错题 + 今天该复习的题」合成一队，点一下直接开练
   const bt = $('#btn-today');
   if (bt) bt.textContent = '⚡ 一键复习今天（' + todayQs().length + '）';
+  const wf = S.wrongFold || { due: false, rev: false };
+  applyWrongSectionFold('due', !wf.due);
+  applyWrongSectionFold('rev', !wf.rev);
   renderStats();
   updateDue();
 }
