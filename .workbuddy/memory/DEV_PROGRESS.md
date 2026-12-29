@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | 本地版本 | v18.36（`index.html` + `桌面版/刷题鸭.html`） |
-| Git | 本地 `main`，纯本地仓库无 remote；最近提交 `0f575a6` |
+| Git | 本地 `main`，纯本地仓库无 remote；最近提交 `0a9051f` |
 | 单测 | `node tests/unit.js` → 1665 项全绿 |
 | 闭环验收 | `node tests/dev-loop.js` → 全绿；`v1836-e2e.js` 14/14 + 本地服务副本接口测试 29/29（多分享链接 + 多格式上传 + 学员端按 `?s=` 取题）；回归 `v1831-e2e` 8/8 / `v1830-e2e` 12/12 / `v1834-e2e` 6/6 / `v1835-e2e` 9/9 / `share-pkg-e2e` 13/13 / `v1833-e2e` 10/10 / `v1832-e2e` 10/10 |
 | 线上 | v18.36，SW `shuati-duck-v18`（2026-12-29 统一上线，链接 `?sharecode=IHSDFXOMZA` 不变） |
@@ -56,7 +56,7 @@
 | 12-28 | 部署 | v18.34 + v18.35 本地/桌面版验证完，三处仍 v18.33 | HP 同意后「三处全同步」：上线 workbuddy.host（SW `v16`→`v17`）、重出分享包 v18.35 + zip、`aliyun_deploy.py` 同步 ECS 网页与 `/client.zip` v18.35（不动 `banks.json`/`config.json`） | 线上 curl 核验 v18.35 / SW v17 / `kmPreviewHTML` 在位；密钥扫描干净；`share-pkg-e2e` 13/13；`v1831-e2e` 8/8；`v1830-e2e` 12/12；`v1834-e2e` 6/6；`v1835-e2e` 9/9；四线 + ECS 一致 | `83f1dee` |
 | 12-29 | 云服务·功能 | 云端只有一份全局分享（理工科只能发一个链接），且管理台上传只认共享题库包格式，备份/单题库 JSON 发不进去 | 服务端 `shuati_server.py` v2：`shares[]` 多分享（`/api/shares/save` 与 `/api/shares/delete`、`/?s=<编号>` 走 `manifest.json?s=`/`public-banks.json?s=`，按科目名筛选，绝不外传未选科目），`pick_cats` 同时兼容默认分享的索引型 `selected` 与分享的科目名；`to_sharepack` 把共享包/备份(`banks`)/单题库(`questions`)/纯题数组统一归一化并只留题目本体字段（`cleanQ` 剥掉 `sk-`、`ai`、进度）。管理台重写：分享链接列表（复制/编辑/删除/新建）、拖入多文件多格式合并、默认分享按科目勾选。客户端 `shareIdFromUrl()` 读 `?s=` 带进 manifest/public-banks 请求，弹窗显示「来自分享：<名称>」，seen 签名含分享编号。修管理台编辑框 CSS `display:none` 盖掉 `style.display=''` 导致新建分享打不开的真 bug | `unit.js` 1665 项 / 接口 29/29（本地服务副本）/ `v1836-e2e` 14/14 / 回归 7 套全绿 | 待提交 |
 | 12-29 | 部署 | 多分享服务端与修复版管理台需同步到 HP 的 ECS | `aliyun_deploy.py` 推 `server.py`/`admin.html`/网页 v18.36/`client.zip` v18.36；修 `pick_cats` 兼容索引后默认清单恢复 4 科 944 题；真实 ECS 上建→验→删临时分享（1 科 259 题）并确认 `autoLoad=false`、`selected=[0,1,2,3]`、4 科 944 题原样 | 线上 API 验收 + 浏览器验证管理台编辑器可开；`v1831-e2e` 8/8 / `v1830-e2e` 12/12 / `v1834-e2e` 6/6 / `v1835-e2e` 9/9 / `share-pkg-e2e` 13/13；`v1836-e2e` 14/14 | `0f575a6` |
-| 12-29 | 部署 | v18.36 本地/桌面版/分享包/ECS 验证完，线上 workbuddy.host 仍 v18.35 | HP 同意后上线 v18.36（`.publish/index.html` 同步、SW `v17`→`v18`）；分享包 v18.36 已重出 | 线上 curl 核验 v18.36 / SW v18 / `shareIdFromUrl` 在位；密钥扫描干净；四线 + ECS 一致 | 待提交 |
+| 12-29 | 部署 | v18.36 本地/桌面版/分享包/ECS 验证完，线上 workbuddy.host 仍 v18.35 | HP 同意后上线 v18.36（`.publish/index.html` 同步、SW `v17`→`v18`）；分享包 v18.36 已重出 | 线上 curl 核验 v18.36 / SW v18 / `shareIdFromUrl` 在位；密钥扫描干净；四线 + ECS 一致 | `0a9051f` |
 
 ## 手机端路线共识（HP 2026-12-24）
 - **先自己考前用，用顺了再给别人** → 走 PWA（网页版加壳），暂不做小程序/原生 APP、不买服务器、不注册账号。
