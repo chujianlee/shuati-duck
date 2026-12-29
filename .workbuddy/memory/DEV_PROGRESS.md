@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | 本地版本 | v18.37（`index.html` + `桌面版/刷题鸭.html`） |
-| Git | 本地 `main`，纯本地仓库无 remote；最近提交 `198a4dd` |
+| Git | 本地 `main`，纯本地仓库无 remote；最近提交 `ba20b71` |
 | 单测 | `node tests/unit.js` → 1672 项全绿 |
 | 闭环验收 | `node tests/dev-loop.js` → 全绿；`v1837-ui-e2e.js` 14/14（手机解析字号 + 空格键下一题）；回归 `v1811-e2e` 24/24 / `mobile-flow-e2e` 15/15 / `v1817-e2e` 21/21 / `v1833-e2e` 10/10；云端 `v1837-e2e` 12/12、本地服务副本接口测试 42/42 |
 | 线上 | v18.37，SW `shuati-duck-v19`（2026-12-29 经 HP 同意统一上线，链接 `?sharecode=IHSDFXOMZA` 不变） |
@@ -60,7 +60,7 @@
 | 12-29 | 云服务·修 bug | 管理台直接传自己题库的 JSON（如 4 份医学 `{name,cats:[{cat,questions}]}`）报「识别不了这个 JSON」，必须回刷题鸭导出共享包；且上传会整包替换，传医学会冲掉原理工科 4 科 944 题 | 管理台 + 服务端 `to_sharepack` 增认**原生分类题库** `{name,cats:[{cat,questions}]}` / 无 name 的 `{cats}` / `{data}`：顶层 name 当科目（缺省用文件名）、每章当题库；新增上传模式：默认「合并进现有题库」（同名科目覆盖、其他保留、默认分享勾选按名保留、否则全开放），另留「清空后替换全部」；覆盖前把旧 `banks.json` 存为 `banks.prev.json`（禁止直接下载）；上传返回 `added/updated/ncat/totalAll`，管理台提示「新增 X 科 / 更新 Y 科，现有 N 科 M 题」 | 接口 42/42（本地副本）/ `v1837-e2e` 12/12（真 4 份医学 JSON 合并→8 科 2983 题、默认链接仍 944、分享 1 科 978 题、替换模式）/ `v1836-e2e` 14/14；客户端未改（APP_VER 仍 18.36） | `993411a` |
 | 12-29 | 手机体验 + 快捷键 | 手机端答案解析字体太小；电脑端「下一题」按钮位置别扭，想要空格键下一题 | `@media (max-width:820px)` 只放大字号不改排版：`.expl` 13→15px、`.feedback` 13→14.5px、`.ex-key/.ex-hook` 13.5px、结构化解析小字同步调大，padding/line-height 与题干选项字号不变；练习页快捷键新增 `Space`/`Spacebar` 与 Enter 同效（未作答不跳题，输入框内不抢键），`setKbdHint` 提示改「空格 / Enter」 | `unit.js` 1672 项 / `v1837-ui-e2e` 14/14（真手机视口计算样式 + 无横向溢出 + 空格键闭环）/ `share-pkg-e2e` 13/13 / 回归 `v1811-e2e` 24/24 / `mobile-flow-e2e` 15/15 / `v1817-e2e` 21/21 / `v1833-e2e` 10/10；桌面版与分享包已同步 v18.37 | `198a4dd` |
 
-| 12-29 | 部署 | v18.37 本地/桌面版/分享包验证完，线上与 ECS 仍 v18.36 | HP 同意「三处全同步」：上线 workbuddy.host（SW `v18`→`v19`）、`aliyun_deploy.py` 同步 ECS 网页与 `/client.zip` v18.37（不动 `banks.json`/`config.json`）；分享包 v18.37 已是最新 | 线上 curl 核验 v18.37 / SW v19 / 空格键分支在位；ECS curl 核验 v18.37 / client.zip v18.37 / 4 科 944 题 / `autoLoad=false` 原样；`share-pkg-e2e` 13/13、`dev-loop.js` 19/19；四线 + ECS 一致 | 待提交 |
+| 12-29 | 部署 | v18.37 本地/桌面版/分享包验证完，线上与 ECS 仍 v18.36 | HP 同意「三处全同步」：上线 workbuddy.host（SW `v18`→`v19`）、`aliyun_deploy.py` 同步 ECS 网页与 `/client.zip` v18.37（不动 `banks.json`/`config.json`）；分享包 v18.37 已是最新 | 线上 curl 核验 v18.37 / SW v19 / 空格键分支在位；ECS curl 核验 v18.37 / client.zip v18.37 / 4 科 944 题 / `autoLoad=false` 原样；`share-pkg-e2e` 13/13、`dev-loop.js` 19/19；四线 + ECS 一致 | `ba20b71` |
 
 ## 手机端路线共识（HP 2026-12-24）
 - **先自己考前用，用顺了再给别人** → 走 PWA（网页版加壳），暂不做小程序/原生 APP、不买服务器、不注册账号。
@@ -69,7 +69,8 @@
 
 ## 下一阶段待办（按优先级）
 
-1. ~~**上线 v18.36**~~：已完成（2026-12-29，SW `v18`，四线 + ECS 一致 v18.36）。ECS 上 4 科 944 题、`autoLoad=false`、`selected=[0,1,2,3]` 原样保留。
+1. ~~**上线 v18.37**~~：已完成（2026-12-29，SW `v19`，四线 + ECS 一致 v18.37）。ECS 上 4 科 944 题、`autoLoad=false`、`selected=[0,1,2,3]` 原样保留，`/client.zip` v18.37。
+2. ~~**上线 v18.36**~~：已完成（2026-12-29，SW `v18`，四线 + ECS 一致 v18.36）。
 2. ~~**统一上线 v18.34 + v18.35**~~：已完成（2026-12-28，SW `v17`，四线 + ECS 一致 v18.35）。
 2. ~~**上线 v18.29 + 重出分享包**~~：已完成（2026-12-26，SW `v11`，四线一致 v18.29，`share-pkg-e2e` 13/13）；HP 自有 ECS 已部署网页 + 管理台 + 3 科 784 题 `banks.json`。
 3. ~~**上线 v18.28 + 重出分享包**~~：已完成（2026-12-26，SW `v10`，四线一致 v18.28，`share-pkg-e2e` 13/13）。
