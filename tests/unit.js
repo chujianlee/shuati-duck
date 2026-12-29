@@ -4178,7 +4178,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.35', /const APP_VER = '18\.35'/.test(html2));
+    ok('版本号升到 18.36', /const APP_VER = '18\.36'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4796,7 +4796,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsB = require('fs'), pB = require('path');
     const htmlB = fsB.readFileSync(pB.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.35', /const APP_VER = '18\.35'/.test(htmlB));
+    ok('版本号升到 18.36', /const APP_VER = '18\.36'/.test(htmlB));
     ok('新增 pickerSyncExpand', /function pickerSyncExpand\(selId, groups, val, lastVal, expanded\)/.test(htmlB));
     ok('选中值变化时只同步一次自动展开', /if \(pickerSyncExpand\(selId, groups, val, box\._lastVal, PICKER_STATE\.expanded\)\) box\._lastVal = val;/.test(htmlB));
     ok('渲染只认 expanded，不再强制展开当前分类', /const open = !!PICKER_STATE\.expanded\[key\];/.test(htmlB));
@@ -4842,7 +4842,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsC = require('fs'), pC = require('path');
     const htmlC = fsC.readFileSync(pC.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.35', /const APP_VER = '18\.35'/.test(htmlC));
+    ok('版本号升到 18.36', /const APP_VER = '18\.36'/.test(htmlC));
     const secOfC = id => {
       const m = htmlC.match(new RegExp('<section class="view(?: on)?" id="view-' + id + '">'));
       const a = m ? m.index : -1;
@@ -4900,13 +4900,13 @@ group('自动备份到文件（数据不丢）');
   {
     const fsD = require('fs'), pD = require('path');
     const htmlD = fsD.readFileSync(pD.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.35', /const APP_VER = '18\.35'/.test(htmlD));
+    ok('版本号升到 18.36', /const APP_VER = '18\.36'/.test(htmlD));
     ok('新增 autoDiscoverShare', /async function autoDiscoverShare\(\)/.test(htmlD));
     ok('启动立即调用自动发现（下载卡即时显示）', /try \{ autoDiscoverShare\(\); \} catch \(e\) \{\}/.test(htmlD));
     ok('只在 http(s) 下探测自身来源', /location\.protocol/.test(htmlD) && /https\?:\$/.test(htmlD));
     ok('读同源 manifest.json 与 public-banks.json',
-      /fetch\('manifest\.json', \{ cache: 'no-store' \}\)/.test(htmlD) &&
-      /fetch\('public-banks\.json', \{ cache: 'no-store' \}\)/.test(htmlD));
+      /fetch\('manifest\.json' \+ sq, \{ cache: 'no-store' \}\)/.test(htmlD) &&
+      /fetch\('public-banks\.json' \+ sq, \{ cache: 'no-store' \}\)/.test(htmlD));
     ok('用 seen 签名避免重复提示', /SHARE_SEEN_KEY/.test(htmlD) && /if \(seen === sig\) return;/.test(htmlD));
     ok('只接受 sharepack 格式', /pack\.sharepack !== 1/.test(htmlD));
     ok('复用去重导入且不动本机进度', /await importBankFiles\(sharePackToItems\(pack, null\)\);/.test(htmlD));
@@ -4919,7 +4919,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsE = require('fs'), pE = require('path');
     const htmlE = fsE.readFileSync(pE.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.35', /const APP_VER = '18\.35'/.test(htmlE));
+    ok('版本号升到 18.36', /const APP_VER = '18\.36'/.test(htmlE));
     const m = htmlE.match(/<section class="view(?: on)?" id="view-import">/);
     const a = m ? m.index : -1, b = htmlE.indexOf('</section>', a);
     const imp = a < 0 || b < 0 ? '' : htmlE.slice(a, b);
@@ -4939,7 +4939,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsF = require('fs'), pF = require('path');
     const htmlF = fsF.readFileSync(pF.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.35', /const APP_VER = '18\.35'/.test(htmlF));
+    ok('版本号升到 18.36', /const APP_VER = '18\.36'/.test(htmlF));
     const m = htmlF.match(/<section class="view" id="view-stats">/);
     const a = m ? m.index : -1, b = htmlF.indexOf('</section>', a);
     const st = a < 0 || b < 0 ? '' : htmlF.slice(a, b);
@@ -4992,7 +4992,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsG = require('fs'), pG = require('path');
     const htmlG = fsG.readFileSync(pG.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.35', /const APP_VER = '18\.35'/.test(htmlG));
+    ok('版本号升到 18.36', /const APP_VER = '18\.36'/.test(htmlG));
     ok('默认激活视图是今日', /<section class="view on" id="view-today">/.test(htmlG));
     ok('导入页不再是默认激活', /<section class="view" id="view-import">/.test(htmlG));
     ok('导航第一项是今日', /<button data-view="today" class="on">/.test(htmlG));
@@ -5037,7 +5037,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsH = require('fs'), pH = require('path');
     const htmlH = fsH.readFileSync(pH.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.35', /const APP_VER = '18\.35'/.test(htmlH));
+    ok('版本号升到 18.36', /const APP_VER = '18\.36'/.test(htmlH));
     const m = htmlH.match(/<section class="view" id="view-wrong">/);
     const a = m ? m.index : -1, b = htmlH.indexOf('</section>', a);
     const wr = a < 0 || b < 0 ? '' : htmlH.slice(a, b);
@@ -5079,7 +5079,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsI = require('fs'), pI = require('path');
     const htmlI = fsI.readFileSync(pI.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.35', /const APP_VER = '18\.35'/.test(htmlI));
+    ok('版本号升到 18.36', /const APP_VER = '18\.36'/.test(htmlI));
     ok('新增 originSim', /function originSim\(q, origin\)/.test(htmlI));
     ok('新增 kmPreviewHTML', /function kmPreviewHTML\(q\)/.test(htmlI));
     ok('topicPick 计入与原题相似度', /if \(opts\.origin\) s \+= originSim\(q, opts\.origin\);/.test(htmlI));
@@ -5112,6 +5112,31 @@ group('自动备份到文件（数据不丢）');
     ok('答错反馈含同类题预览', /举一反三 · 这/.test(fb) && /data-km-start/.test(fb));
     const fbOk = R('objFeedbackHTML')(origin, { ok: true, detail: '' }, null, null);
     ok('答对反馈不给举一反三预览', !/举一反三 · 这/.test(fbOk));
+  }
+
+  /* ==================== v18.36 云端多分享链接·客户端按 ?s= 取对应清单 ==================== */
+  group('v18.36 云端多分享链接·客户端按 ?s= 取对应清单');
+  {
+    const fsJ = require('fs'), pJ = require('path');
+    const htmlJ = fsJ.readFileSync(pJ.join(ROOT, 'index.html'), 'utf8');
+    ok('版本号升到 18.36', /const APP_VER = '18\.36'/.test(htmlJ));
+    ok('新增 shareIdFromUrl', /function shareIdFromUrl\(\)/.test(htmlJ));
+    ok('manifest 与 public-banks 都带 ?s= 查询',
+      /fetch\('manifest\.json' \+ sq/.test(htmlJ) && /fetch\('public-banks\.json' \+ sq/.test(htmlJ));
+    ok('seen 签名含分享编号', /const sig = sid \+ '\|' \+ String\(man\.updatedAt/.test(htmlJ));
+    ok('自定义分享弹窗显示来源分享名（转义后输出）', /来自分享：<b>' \+ esc\(man\.shareName\)/.test(htmlJ));
+
+    const R = boot({});
+    const loc = R('location');
+    loc.search = '';
+    eq('无 s 参数返回空串', R('shareIdFromUrl')(), '');
+    loc.search = '?s=med';
+    eq('读到 s=med', R('shareIdFromUrl')(), 'med');
+    loc.search = '?foo=1&s=abc&x=2';
+    eq('多参数里也能取到 s', R('shareIdFromUrl')(), 'abc');
+    loc.search = '?s=';
+    eq('空 s 返回空串', R('shareIdFromUrl')(), '');
+    loc.search = '';
   }
 
   report();
