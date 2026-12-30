@@ -139,12 +139,41 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
 .deck .dk-bar{height:6px;background:var(--surface-2);border-radius:99px;margin-top:7px;overflow:hidden}
 .deck .dk-bar i{display:block;height:100%;background:var(--grad);border-radius:99px}
 .deck .dk-meta{text-align:right;flex-shrink:0;font-size:12px;color:var(--text-3)}
-.week{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
-.week-cell{flex:1;min-width:44px;text-align:center}
-.week-cell i{display:block;height:26px;border-radius:8px;background:var(--surface-2);margin-bottom:5px}
-.week-cell.on i{background:var(--grad)}
-.week-cell.today i{outline:2px solid var(--brand-2);outline-offset:2px}
-.week-cell small{font-size:10.5px;color:var(--text-3)}
+/* ---------- 今日页：渐变主卡 + 数据卡 + 7 天柱状趋势（v18.41） ---------- */
+#today-hero{position:relative;overflow:hidden;background:var(--grad);border:0;color:#fff;
+  box-shadow:0 12px 34px rgba(108,92,231,.26);padding:22px 24px}
+#today-hero::before,#today-hero::after{content:"";position:absolute;border-radius:50%;pointer-events:none;
+  background:rgba(255,255,255,.13)}
+#today-hero::before{width:210px;height:210px;right:-60px;top:-90px}
+#today-hero::after{width:140px;height:140px;left:-45px;bottom:-85px}
+#today-hero .hero-in{position:relative;z-index:1}
+#today-hero .hero-tag{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;
+  background:rgba(255,255,255,.2);font-size:11.5px;margin-bottom:9px;letter-spacing:.3px}
+#today-hero #today-title{color:#fff;font-size:20px;font-weight:750;line-height:1.35}
+#today-hero #today-sub{color:rgba(255,255,255,.9);font-size:13px}
+#today-hero .btn.primary{background:#fff;color:var(--brand);box-shadow:0 6px 18px rgba(28,30,60,.16)}
+#today-hero .btn.primary:hover{color:var(--brand);filter:none}
+#today-hero .btn:not(.primary){background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.4)}
+#today-hero .btn:not(.primary):hover{background:rgba(255,255,255,.26);color:#fff;border-color:#fff}
+.today-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;
+  box-shadow:var(--sh);position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--kpi-c,var(--brand))}
+.kpi .k-top{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-2)}
+.kpi .k-ico{font-size:15px}
+.kpi .k-val{font-size:26px;font-weight:800;line-height:1.25;margin-top:4px;color:var(--text);letter-spacing:-.5px}
+.kpi .k-val small{font-size:12px;font-weight:600;color:var(--text-3);margin-left:3px}
+.kpi .k-sub{font-size:11px;color:var(--text-3);margin-top:2px}
+.week{display:flex;gap:10px;align-items:flex-end;flex-wrap:nowrap}
+.week-cell{flex:1;min-width:0;text-align:center;display:flex;flex-direction:column;align-items:center;gap:5px}
+.week-cell .wk-n{font-size:11px;font-weight:700;color:var(--brand);height:15px;line-height:15px;opacity:0}
+.week-cell.on .wk-n{opacity:1}
+.week-cell .wk-track{width:100%;max-width:46px;height:60px;border-radius:9px;background:var(--surface-2);
+  display:flex;align-items:flex-end;overflow:hidden;border:1px solid var(--border)}
+.week-cell i{display:block;width:100%;height:0;border-radius:8px;background:var(--grad);transition:height .35s ease}
+.week-cell.today .wk-track{outline:2px solid var(--brand-2);outline-offset:2px}
+.week-cell.today small{color:var(--brand);font-weight:700}
+.week-cell small{font-size:10.5px;color:var(--text-3);white-space:nowrap}
 @media(max-width:900px){.grid2{grid-template-columns:1fr}.grid4{grid-template-columns:1fr 1fr}}
 /* ---------- drop zone ---------- */
 .drop{border:2px dashed var(--border);border-radius:var(--r);padding:30px 20px;text-align:center;
@@ -581,6 +610,15 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
   .page-head p{font-size:12.5px}
   .grid2{grid-template-columns:1fr}
   .grid4{grid-template-columns:1fr 1fr}
+  /* 今日页可视化：手机上 4 张数据卡两列排，柱状图收紧间隙防横向溢出 */
+  #today-hero{padding:18px 15px}
+  #today-hero #today-title{font-size:18px}
+  .today-kpis{grid-template-columns:repeat(2,1fr);gap:9px;margin-top:12px}
+  .kpi{padding:11px 12px}
+  .kpi .k-val{font-size:22px}
+  .week{gap:6px}
+  .week-cell .wk-track{height:50px}
+  .week-cell small{font-size:10px}
   .stat{padding:13px 14px}
   .stat .vl{font-size:22px}
   .empty{padding:30px 14px}
@@ -744,18 +782,25 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
       <div class="page-head"><h2>今日学习</h2><p>点一下就开刷，今天的任务交给你了</p></div>
 
       <div class="card" id="today-hero">
-        <div class="row" style="align-items:center;gap:24px;flex-wrap:wrap">
+        <div class="hero-in row" style="align-items:center;gap:24px;flex-wrap:wrap">
           <div id="today-ring"></div>
           <div style="flex:1;min-width:220px">
+            <div class="hero-tag" id="today-tag">📅 今日计划</div>
             <h3 id="today-title" style="margin:0 0 6px">今天要复习 0 题</h3>
-            <p class="muted" id="today-sub" style="margin:0 0 14px">复习旧题 + 学点新题，做完就打卡</p>
+            <p id="today-sub" style="margin:0 0 14px">复习旧题 + 学点新题，做完就打卡</p>
             <div class="row" style="gap:10px;flex-wrap:wrap">
               <button class="btn primary" id="btn-today-go">⚡ 开始今日学习</button>
               <button class="btn" id="btn-today-new">📚 学点新题</button>
             </div>
           </div>
         </div>
-        <div id="today-week" style="margin-top:18px;border-top:1px solid var(--border);padding-top:14px"></div>
+      </div>
+
+      <div class="today-kpis" id="today-kpis"></div>
+
+      <div class="card" id="today-chart-card">
+        <h3 style="margin:0">📈 近 7 天刷题量</h3>
+        <div id="today-week" style="margin-top:14px"></div>
       </div>
 
       <div class="card">
@@ -1495,9 +1540,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.40';
+const APP_VER = '18.41';
 const APP_VER_DATE = '12-29';
 const APP_VER_LOG = [
+  { v: '18.41', d: '12-29', t: '今日导航页可视化重做：渐变主视觉 + 今日已刷/正确率/连续打卡/待复习 4 张数据卡 + 近 7 天刷题量柱状图（标数字、按量伸缩、日均汇总），第一屏就能看清学习数据' },
   { v: '18.40', d: '12-29', t: '刷题页题目卡右上角新增「✅ 已记熟」：反复出现、记烦的题一键移出错题与复习队列不再排重练，附「↩ 撤销」防误点；之后再答错会自动取消记熟并重新排错题（参考 Anki / 墨墨）' },
   { v: '18.39', d: '12-29', t: '错题本「今日到期」「今日复习」两组长列表各加「收起 ▴ / 展开 ▾」一键折叠，收起状态记住、刷新不丢，不用再滑长列表' },
   { v: '18.38', d: '12-29', t: '界面减法第五刀：撤掉独立「学习统计」页签与整页（今日页「看统计」入口一并去掉），错题本首屏只留一行淡色小字「连续打卡 · 今日已刷」，可有可无；底层统计计算保留不影响刷题与今日页' },
@@ -8668,29 +8714,57 @@ function todayPlan(qs) {
 }
 function todayRingHTML(plan) {
   const pct = plan.total ? Math.min(100, Math.round(plan.done / plan.total * 100)) : 0;
-  const c = 2 * Math.PI * 46;
-  return '<svg width="124" height="124" viewBox="0 0 124 124" aria-label="今日进度">' +
-    '<circle cx="62" cy="62" r="46" fill="none" stroke="var(--surface-2)" stroke-width="11"/>' +
-    '<circle cx="62" cy="62" r="46" fill="none" stroke="url(#todayGrad)" stroke-width="11" stroke-linecap="round"' +
+  const c = 2 * Math.PI * 52;
+  return '<svg width="140" height="140" viewBox="0 0 140 140" aria-label="今日进度">' +
+    '<circle cx="70" cy="70" r="52" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.28)" stroke-width="11"/>' +
+    '<circle cx="70" cy="70" r="52" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"' +
       ' stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + (c * (1 - pct / 100)).toFixed(1) +
-      '" transform="rotate(-90 62 62)"/>' +
-    '<defs><linearGradient id="todayGrad" x1="0" y1="0" x2="1" y2="1">' +
-      '<stop offset="0%" stop-color="var(--brand)"/><stop offset="100%" stop-color="var(--brand-2)"/>' +
-    '</linearGradient></defs>' +
-    '<text x="62" y="58" text-anchor="middle" font-size="25" font-weight="800" fill="var(--text)">' + pct + '%</text>' +
-    '<text x="62" y="78" text-anchor="middle" font-size="11" fill="var(--text-3)">' +
+      '" transform="rotate(-90 70 70)"/>' +
+    '<text x="70" y="66" text-anchor="middle" font-size="28" font-weight="800" fill="#fff">' + pct + '%</text>' +
+    '<text x="70" y="88" text-anchor="middle" font-size="11.5" fill="rgba(255,255,255,.88)">' +
       plan.done + ' / ' + plan.total + ' 题</text></svg>';
 }
-function todayWeekHTML(log) {
+/* 今日页 4 张关键数据卡：把「今天到底学了多少」摆到第一屏（v18.41） */
+function todayKpisHTML(log, plan) {
+  const L = (log && log[today()]) || { n: 0, ok: 0 };
+  const rate = L.n ? Math.round(L.ok / L.n * 100) : null;
+  const streak = streakDays(log || {});
+  const kpis = [
+    { ico: '⚡', label: '今日已刷', val: L.n, unit: '题',
+      sub: L.n ? '继续保持这个节奏' : '点上方开始今日学习', c: 'var(--brand)' },
+    { ico: '🎯', label: '今日正确率', val: rate === null ? '—' : rate, unit: rate === null ? '' : '%',
+      sub: L.n ? '答对 ' + L.ok + ' 题' : '刷完就有数据', c: 'var(--ok)' },
+    { ico: '🔥', label: '连续打卡', val: streak, unit: '天',
+      sub: streak ? '别断，稳住' : '今天开个头', c: 'var(--warn)' },
+    { ico: '📌', label: '待复习', val: plan.due, unit: '题',
+      sub: plan.fresh ? '另有 ' + plan.fresh + ' 道新题' : '到期错题 + 复习', c: 'var(--err)' }
+  ];
+  return kpis.map(k => '<div class="kpi" style="--kpi-c:' + k.c + '">' +
+    '<div class="k-top"><span class="k-ico">' + k.ico + '</span>' + k.label + '</div>' +
+    '<div class="k-val">' + k.val + (k.unit ? '<small>' + k.unit + '</small>' : '') + '</div>' +
+    '<div class="k-sub">' + k.sub + '</div></div>').join('');
+}
+function todayWeekStats(log) {
   const days = [];
   for (let i = 6; i >= 0; i--) days.push(dayAdd(today(), -i));
-  const wk = ['日', '一', '二', '三', '四', '五', '六'];
-  return '<div class="row" style="margin-bottom:8px"><b style="font-size:13px">🔥 连续打卡 ' +
-    streakDays(log) + ' 天</b><span class="muted" style="font-size:11.5px">每天刷一点，别断</span></div>' +
-    '<div class="week">' + days.map((d, i) => {
-      const n = (log && log[d] && log[d].n) || 0;
+  const nums = days.map(d => (log && log[d] && log[d].n) || 0);
+  const total = nums.reduce((a, b) => a + b, 0);
+  return { days: days, nums: nums, total: total, max: Math.max.apply(null, nums.concat([0])),
+    avg: Math.round(total / 7), streak: streakDays(log) };
+}
+function todayWeekHTML(log) {
+  const st = todayWeekStats(log), wk = ['日', '一', '二', '三', '四', '五', '六'];
+  const base = Math.max(1, st.max);
+  return '<div class="row" style="margin-bottom:10px;justify-content:space-between">' +
+    '<b style="font-size:13px">🔥 连续打卡 ' + st.streak + ' 天</b>' +
+    '<span class="muted" style="font-size:11.5px">近 7 天共刷 ' + st.total + ' 题 · 日均 ' + st.avg +
+      ' 题 · 最高 ' + st.max + ' 题</span></div>' +
+    '<div class="week">' + st.days.map((d, i) => {
+      const n = st.nums[i];
+      const h = n ? Math.max(12, Math.round(n / base * 100)) : 0;
       return '<div class="week-cell' + (n ? ' on' : '') + (i === 6 ? ' today' : '') +
-        '" title="' + d + '：' + n + ' 题"><i></i><small>' +
+        '" title="' + d + '：' + n + ' 题"><b class="wk-n">' + (n || '') + '</b>' +
+        '<span class="wk-track"><i style="height:' + h + '%"></i></span><small>' +
         (i === 6 ? '今天' : '周' + wk[new Date(d + 'T00:00:00').getDay()]) + '</small></div>';
     }).join('') + '</div>';
 }
@@ -8713,6 +8787,8 @@ function todayDecksHTML() {
 function renderToday() {
   const qs = allQ(), plan = todayPlan(qs);
   $('#today-ring').innerHTML = todayRingHTML(plan);
+  const tag = $('#today-tag');
+  if (tag) tag.textContent = '📅 ' + today().slice(5).replace('-', ' 月 ') + ' 日 · 今日计划';
   $('#today-title').textContent = plan.due
     ? '今天要复习 ' + plan.due + ' 题'
     : (plan.fresh ? '今天没有到期复习，有 ' + plan.fresh + ' 道新题' : '今天都清空啦，真棒 🎉');
@@ -8721,6 +8797,7 @@ function renderToday() {
     : '选个科目继续学新题，或者休息一下';
   const go = $('#btn-today-go');
   if (go) go.textContent = plan.due ? '⚡ 开始今日学习' : '📚 学点新题';
+  $('#today-kpis').innerHTML = todayKpisHTML(S.log, plan);
   $('#today-week').innerHTML = todayWeekHTML(S.log);
   const decks = todayDecksHTML();
   $('#today-decks').innerHTML = decks.length ? decks.map(d =>
