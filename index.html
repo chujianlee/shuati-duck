@@ -867,11 +867,15 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
         <div id="share-pull-box" style="display:none;margin-top:10px">
           <div class="row" style="gap:8px;flex-wrap:wrap">
             <input id="share-url" class="inp" style="flex:1;min-width:220px"
-              placeholder="https://你的服务器/banks.json" />
+              placeholder="https://你的服务器/?s=编号  或  public-banks.json 地址" />
             <button class="btn sm primary" id="btn-share-pull">拉取并按科目勾选</button>
           </div>
           <div class="muted" style="font-size:11.5px;margin-top:6px">
-            地址由题库提供者给；只导入题目与科目分类，不动本机进度和 API Key。
+            直接粘贴分享链接（带 ?s= 编号）也能认；只导入题目与科目分类，不动本机进度和 API Key。
+          </div>
+          <div class="muted" id="cloud-hint" style="font-size:11.5px;margin-top:6px"></div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn sm ghost" id="btn-cloud-reload">🔄 重新载入当前分享题库</button>
           </div>
         </div>
       </div>
@@ -1540,9 +1544,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.41';
+const APP_VER = '18.42';
 const APP_VER_DATE = '12-29';
 const APP_VER_LOG = [
+  { v: '18.42', d: '12-29', t: '修云服务分享链接「用过一次后再也导不进去」：按分享编号分别记已载入签名、加「🔄 重新载入当前分享题库」一键重导（按题干去重不动进度），手动粘贴 /?s=编号 也能直接识别，链接失效/删除给出明确提示' },
   { v: '18.41', d: '12-29', t: '今日导航页可视化重做：渐变主视觉 + 今日已刷/正确率/连续打卡/待复习 4 张数据卡 + 近 7 天刷题量柱状图（标数字、按量伸缩、日均汇总），第一屏就能看清学习数据' },
   { v: '18.40', d: '12-29', t: '刷题页题目卡右上角新增「✅ 已记熟」：反复出现、记烦的题一键移出错题与复习队列不再排重练，附「↩ 撤销」防误点；之后再答错会自动取消记熟并重新排错题（参考 Anki / 墨墨）' },
   { v: '18.39', d: '12-29', t: '错题本「今日到期」「今日复习」两组长列表各加「收起 ▴ / 展开 ▾」一键折叠，收起状态记住、刷新不丢，不用再滑长列表' },
@@ -5170,6 +5175,68 @@ function sharePackToItems(pack, pickedCats) {
   return items;
 }
 const SHARE_URL_KEY = 'shuati_duck_v1_shareurl';
+const SHARE_SEEN_KEY = 'shuati_duck_v1_share_seen';
+function setCloudHint(msg) {
+  const el = $('#cloud-hint');
+  if (el) el.textContent = msg || '';
+}
+/* 分享链接解析：/?s=编号、manifest.json?s=、public-banks.json?s=、裸域名都统一成题库包地址 */
+function shareIdFromInput(raw) {
+  const m = String(raw || '').match(/[?&]s=([^&#]*)/);
+  return m ? decodeURIComponent(m[1]).trim() : '';
+}
+function shareApiUrlFromInput(raw) {
+  const u = String(raw || '').trim();
+  if (!/^https?:\/\//i.test(u)) return '';
+  const sid = shareIdFromInput(u);
+  const base = u.split('?')[0].split('#')[0]
+    .replace(/\/manifest\.json$/i, '').replace(/\/public-banks\.json$/i, '').replace(/\/$/, '');
+  return base + '/public-banks.json' + (sid ? ('?s=' + encodeURIComponent(sid)) : '');
+}
+/* seen 按分享编号分别记：切不同链接不互相顶掉；兼容旧版单条 "sid|updatedAt|total" */
+function shareSeenMap() {
+  let raw = '';
+  try { raw = String(storage.getItem(SHARE_SEEN_KEY) || ''); } catch (e) {}
+  if (!raw) return {};
+  if (raw.charAt(0) === '{') {
+    try { const o = JSON.parse(raw); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; }
+  }
+  const p = raw.split('|');
+  return p.length >= 3 ? { [p[0]]: raw } : {};
+}
+function shareSeenGet(sid) { return shareSeenMap()[sid || ''] || ''; }
+function shareSeenSet(sid, sig) {
+  const m = shareSeenMap();
+  m[sid || ''] = sig;
+  try { storage.setItem(SHARE_SEEN_KEY, JSON.stringify(m)); } catch (e) {}
+}
+function shareSeenClear(sid) {
+  const m = shareSeenMap();
+  delete m[sid || ''];
+  try { storage.setItem(SHARE_SEEN_KEY, JSON.stringify(m)); } catch (e) {}
+}
+function openSharePackModal(pack, sid, sig, man) {
+  const total = pack.cats.reduce((a, c) => a + (c.banks || []).reduce((x, b) => x + (b.questions || []).length, 0), 0);
+  const rows = pack.cats.map((c, i) => {
+    const n = (c.banks || []).reduce((a, b) => a + (b.questions || []).length, 0);
+    return '<label class="mg-row"><input type="checkbox" name="sp-cat" value="' + i + '" checked />' +
+      '<span class="mg-name">' + esc(c.cat || '未分类') +
+      '<span class="mg-meta">' + (c.banks || []).length + ' 个题库 · ' + n + ' 题</span></span></label>';
+  }).join('');
+  const title = (man && man.shareName) ? ('📥 ' + man.shareName + '（' + total + ' 题）') :
+    ('📥 共享题库包（v' + esc(pack.v || '?') + ' · ' + total + ' 题）');
+  setCloudHint('已找到 ' + pack.cats.length + ' 个科目 / ' + total + ' 题，勾选后载入');
+  modal(title,
+    '<p class="muted" style="font-size:12.5px;margin-bottom:10px">勾选要载入的科目；已存在的题按题干自动跳过，不会覆盖你的进度。</p>' +
+    rows,
+    async () => {
+      const root = document.querySelector('#modal-root');
+      const picked = $$('[name=sp-cat]', root).filter(x => x.checked).map(x => +x.value);
+      if (!picked.length) return toast('一个科目都没勾');
+      await importBankFiles(sharePackToItems(pack, picked));
+      if (sig) shareSeenSet(sid, sig);
+    }, '载入选中科目');
+}
 function setSharePull(open) {
   const b = $('#share-pull-toggle'), box = $('#share-pull-box');
   if (!b || !box) return;
@@ -5182,43 +5249,40 @@ try { const u = $('#share-url'); if (u) u.value = String(storage.getItem(SHARE_U
 
 async function pullSharePack() {
   const inp = $('#share-url');
-  const url = String((inp && inp.value) || '').trim();
-  if (!/^https?:\/\//i.test(url)) return toast('请填 http:// 或 https:// 开头的共享题库地址', 'long');
+  const raw = String((inp && inp.value) || '').trim();
+  const url = shareApiUrlFromInput(raw);
+  if (!url) return toast('请填 http:// 或 https:// 开头的分享链接（/?s=编号 也行）', 'long');
+  const sid = shareIdFromInput(raw);
   let pack;
   try {
     const r = await fetch(url, { cache: 'no-store' });
+    if (r.status === 404) throw new Error('分享链接已失效或已被删除，请让提供者重新生成');
     if (!r.ok) throw new Error('HTTP ' + r.status);
     pack = await r.json();
   } catch (e) {
+    setCloudHint('拉取失败：' + e.message);
     return toast('拉取失败：' + e.message + '（检查地址，或让提供者在服务器开 CORS）', 'long');
   }
   if (!pack || pack.sharepack !== 1 || !Array.isArray(pack.cats) || !pack.cats.length) {
+    setCloudHint('这个地址不是刷题鸭共享题库包（缺少 sharepack / cats）');
     return toast('这个地址不是刷题鸭共享题库包（缺少 sharepack / cats）', 'long');
   }
-  try { storage.setItem(SHARE_URL_KEY, url); } catch (e) {}
-  const rows = pack.cats.map((c, i) => {
-    const n = (c.banks || []).reduce((a, b) => a + (b.questions || []).length, 0);
-    return '<label class="mg-row"><input type="checkbox" name="sp-cat" value="' + i + '" checked />' +
-      '<span class="mg-name">' + esc(c.cat || '未分类') +
-      '<span class="mg-meta">' + (c.banks || []).length + ' 个题库 · ' + n + ' 题</span></span></label>';
-  }).join('');
-  const total = pack.cats.reduce((a, c) => a + (c.banks || []).reduce((x, b) => x + (b.questions || []).length, 0), 0);
-  modal('📥 共享题库包（v' + esc(pack.v || '?') + ' · ' + total + ' 题）',
-    '<p class="muted" style="font-size:12.5px;margin-bottom:10px">勾选要载入的科目；已存在的题按题干自动跳过，不会覆盖你的进度。</p>' +
-    rows,
-    async () => {
-      const root = document.querySelector('#modal-root');
-      const picked = $$('[name=sp-cat]', root).filter(x => x.checked).map(x => +x.value);
-      if (!picked.length) return toast('一个科目都没勾');
-      await importBankFiles(sharePackToItems(pack, picked));
-    }, '载入选中科目');
+  try { storage.setItem(SHARE_URL_KEY, raw); } catch (e) {}
+  let sig = '', man = null;
+  try {
+    const mr = await fetch(url.replace(/\/public-banks\.json/i, '/manifest.json'), { cache: 'no-store' });
+    if (mr.ok) {
+      man = await mr.json();
+      if (man && man.total) sig = sid + '|' + String(man.updatedAt || '') + '|' + man.total;
+    }
+  } catch (e) {}
+  return openSharePackModal(pack, sid, sig, man);
 }
 $('#btn-share-pull').onclick = pullSharePack;
 
 /* ---------- ☁️ 云端题库自动发现（同源 manifest.json，HP 的 ECS 专用） ----------
    只在 http(s) 下探测自身 origin 的 manifest.json；双击版 / 线上主站没有这个文件，
    静默跳过，不影响任何既有流程。由管理台控制是否开启、开放哪些科目、一键确认或全自动。 */
-const SHARE_SEEN_KEY = 'shuati_duck_v1_share_seen';
 /* 多分享链接：/?s=<编号> 找对应分享的清单与题库（不认 URLSearchParams，沙箱也能跑） */
 function shareIdFromUrl() {
   try {
@@ -5240,36 +5304,55 @@ function applyClientCard(man) {
   if (note) note.textContent = 'v' + (c.version || APP_VER) +
     ' · 解压双击即用，可一键装桌面快捷方式；题库在导入页填网站地址一键载入。';
 }
-async function autoDiscoverShare() {
-  if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return;
+/* force=true 用于「🔄 重新载入当前分享题库」：绕过 seen 去重，按题干去重重导不会覆盖进度 */
+async function autoDiscoverShare(force) {
+  if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return false;
   const sid = shareIdFromUrl();
   const sq = sid ? ('?s=' + encodeURIComponent(sid)) : '';
   let man;
   try {
     const r = await fetch('manifest.json' + sq, { cache: 'no-store' });
-    if (!r.ok) return;
+    if (!r.ok) {
+      if (sid && r.status === 404) {
+        setCloudHint('分享链接已失效或已被删除（' + sid + '）');
+        toast('分享链接已失效或已被删除，请让提供者重新生成', 'long');
+      }
+      return false;
+    }
     man = await r.json();
-  } catch (e) { return; }
+  } catch (e) { return false; }
   applyClientCard(man);
-  if (!man || !man.autoLoad || !man.total || !Array.isArray(man.cats) || !man.cats.length) return;
+  if (!man || !man.autoLoad || !man.total || !Array.isArray(man.cats) || !man.cats.length) {
+    if (sid) setCloudHint('这个分享链接未开放题库自动载入');
+    return true;
+  }
   const sig = sid + '|' + String(man.updatedAt || '') + '|' + man.total;
-  let seen = '';
-  try { seen = String(storage.getItem(SHARE_SEEN_KEY) || ''); } catch (e) {}
-  if (seen === sig) return;
+  const seen = shareSeenGet(sid);
+  if (!force && seen === sig) {
+    setCloudHint('当前分享题库已载入过（' + man.total + ' 题，更新于 ' + (man.updatedAt || '未知') +
+      '）；要再同步可点「🔄 重新载入当前分享题库」');
+    return true;
+  }
+  setCloudHint('发现云端分享：' + man.cats.length + ' 个科目 / ' + man.total + ' 题（更新于 ' + (man.updatedAt || '未知') + '）');
   const load = async () => {
     try {
       const r = await fetch('public-banks.json' + sq, { cache: 'no-store' });
+      if (r.status === 404) throw new Error('分享链接已失效或已被删除');
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const pack = await r.json();
       if (!pack || pack.sharepack !== 1 || !Array.isArray(pack.cats)) throw new Error('题库包格式不对');
       await importBankFiles(sharePackToItems(pack, null));
-      try { storage.setItem(SHARE_SEEN_KEY, sig); } catch (e) {}
+      shareSeenSet(sid, sig);
       refreshTopbars();
       toast('✅ 已载入云端共享题库：' + man.total + ' 题', 'long');
     } catch (e) { toast('云端题库载入失败：' + e.message, 'long'); }
   };
   // 下载卡已在拿到 manifest 时立即显示；弹窗延后 2.8s，别跟首屏渲染和其他引导抢
-  if (man.loadMode === 'auto') return setTimeout(load, 2800);
+  if (man.loadMode === 'auto') {
+    setTimeout(load, force ? 0 : 2800);
+    return true;
+  }
+  const delay = force ? 0 : 2800;
   setTimeout(() => {
     const m = $('#modal-root');
     if (m) m.innerHTML = '';   // 共享题库是 ECS 版的第一体验，让位给这条
@@ -5279,8 +5362,22 @@ async function autoDiscoverShare() {
       esc(man.updatedAt || '未知') + '）。</p>' +
       '<p class="muted">载入只新增题目、按题干去重，不会动你已有的错题和做题进度。</p>',
       load, '载入题库', '先不载入');
-  }, 2800);
+  }, delay);
+  return true;
 }
+$('#btn-cloud-reload').onclick = async () => {
+  const sid = shareIdFromUrl();
+  const inp = $('#share-url');
+  if (sid && inp && !String(inp.value || '').trim()) inp.value = location.origin + '/?s=' + sid;
+  shareSeenClear(sid);
+  const hit = await autoDiscoverShare(true);
+  if (hit) return;
+  if (inp && !String(inp.value || '').trim()) {
+    try { inp.value = String(storage.getItem(SHARE_URL_KEY) || ''); } catch (e) {}
+  }
+  if (inp && String(inp.value || '').trim()) return pullSharePack();
+  toast('没有找到可重新载入的分享链接，请在上面粘贴 /?s=编号', 'long');
+};
 
 /* ---------- 🛟 找回数据：从自动备份 / 快照 / 历史存档里选一份恢复 ---------- */
 function recoverListHTML() {

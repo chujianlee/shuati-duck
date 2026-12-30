@@ -8,13 +8,13 @@
 
 | 项 | 值 |
 |---|---|
-| 本地版本 | v18.41（`index.html` + `桌面版/刷题鸭.html`） |
-| Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `9650daa` |
-| 单测 | `node tests/unit.js` → 1719 项全绿 |
-| 闭环验收 | `node tests/dev-loop.js` → 全绿；`v1841-e2e.js` 12/12（今日页渐变主卡 + 4 张数据卡 + 7 天柱状趋势 + 空数据降级 + 手机端）；回归 `v1833-e2e` 10/10 / `v1840-e2e` 13/13 / `v1839-e2e` 14/14 / `v1838-e2e` 13/13 / `v1837-ui-e2e` 14/14 / `mobile-flow-e2e` 15/15 / `share-pkg-e2e` 13/13；云端 `v1837-e2e` 12/12、本地服务副本接口测试 42/42 |
-| 线上 | v18.39，SW `shuati-duck-v21`（2026-12-29 统一上线，链接 `?sharecode=IHSDFXOMZA` 不变）；**v18.40 + v18.41 待 HP 同意后上线（SW 升 `v22`）** |
-| 分享包 | v18.39（`分享包/刷题鸭_分享版_v18.39/` + `.zip`，9 文件 / UTF-8 名标志 / 顶层文件夹）；v18.40 / v18.41 待重出 |
-| 未部署 | 线上 workbuddy.host + 分享包 + HP 自有 ECS `http://8.134.124.138:8088/` 仍 v18.39（4 科 944 题、`autoLoad=false`、`selected=[0,1,2,3]`、`/client.zip` v18.39 原样保留）；本地 / 桌面版已 v18.41 |
+| 本地版本 | v18.42（`index.html` + `桌面版/刷题鸭.html`） |
+| Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `5a8e70e` |
+| 单测 | `node tests/unit.js` → 1736 项全绿 |
+| 闭环验收 | `node tests/dev-loop.js` → 全绿；`v1842-cloud-e2e.js` 15/15（桌面+手机二次打开仍可导入、一键重新载入、手动粘贴 `/?s=`、失效链接明确提示）；回归 `v1841-e2e` 12/12 / `v1840-e2e` 13/13 / `v1839-e2e` 14/14 / `v1838-e2e` 13/13 / `v1833-e2e` 10/10 / `mobile-flow-e2e` 15/15 / `desktop-e2e` 15/15；云端 `v1837-e2e` 12/12、本地服务副本接口测试 42/42 |
+| 线上 | v18.39，SW `shuati-duck-v21`（2026-12-29 统一上线，链接 `?sharecode=IHSDFXOMZA` 不变）；**v18.40～v18.42 待 HP 同意后上线（SW 升 `v22`）** |
+| 分享包 | v18.39（`分享包/刷题鸭_分享版_v18.39/` + `.zip`，9 文件 / UTF-8 名标志 / 顶层文件夹）；v18.40 / v18.41 / v18.42 待重出 |
+| 未部署 | 线上 workbuddy.host + 分享包 + HP 自有 ECS `http://8.134.124.138:8088/` 仍 v18.39（4 科 944 题、`autoLoad=false`、`selected=[0,1,2,3]`、`/client.zip` v18.39 原样保留）；本地 / 桌面版已 v18.42 |
 
 ## 进度流水（append-only）
 
@@ -74,6 +74,7 @@
 
 | 12-29 | 刷题体验 | 反复出现、已经记烦的题还要一直排复习，想参考 Anki / 墨墨一键标「已记熟」不再出现 | 题目卡右上角（桌面与手机均靠右，模考/已作答隐藏）新增「✅ 已记熟」`#btn-familiar`：点一下清 `wrong`/`rev`、打 `familiar: true`、自动下一题，不记 seen/对错；`toast()` 补第 3 参 `action` 支持「↩ 撤销」按钮（`.toast-act` 必须 `pointer-events:auto`，父容器 `#toast-root` 是 `none`），误点可一键恢复原排程；`record()` 答错自动清 `familiar` 重新排错题；`familiar` 进 `normQ` 与 `mergeBackupQ` 并集，不进 `cleanShareQ` | `unit.js` 1704 项 / `v1840-e2e` 13/13（撤销、刷新保持、答错回炉、模考隐藏、手机端截图）/ 8 套回归全绿；桌面版已同步，线上/分享包待同步 | `94cb93e` |
 | 12-29 | 今日页可视化 | HP 反馈「今日导航页的数据条、可视化不强、没数据、美观性不足」 | 今日主页重做：`#today-hero` 改渐变主视觉（白色高对比进度环 + 日期胶囊 + 白底主按钮），新增 `#today-kpis` 4 张关键数据卡（今日已刷 / 今日正确率 / 连续打卡 / 待复习，全部取 `S.log` 与 `todayPlan` 真实值），`#today-week` 从二元打卡格升级为 7 天刷题量柱状图（柱顶标数字、按最高值伸缩、今天描边、共刷/日均/最高汇总）；趋势图独立成卡移出主卡；手机端数据卡两列、柱图收紧间隙不溢出 | `unit.js` 1719 项 / `v1841-e2e` 12/12（渐变、数据卡、柱高 27~100%、空数据降级、手机端无溢出 + 桌面/手机截图）/ 7 套回归全绿；桌面版已同步，线上/分享包待同步 | `9650daa` |
+| 12-29 | 云服务·修 bug | HP 反馈「云服务那个链接失效了，用完之后电脑端和手机端都导入不进去」 | 只读诊断确认 ECS 接口正常，根因在客户端：`SHARE_SEEN_KEY` 单条签名 `sid\|updatedAt\|total` 命中后静默跳过 + 手动 `pullSharePack()` 只认 `public-banks.json` 不认 `/?s=编号`。改为按分享编号分别记 seen（兼容旧单条字符串）、`autoDiscoverShare(force)` 支持一键重导（绕过 seen、按题干去重不动进度）、`#btn-cloud-reload`「🔄 重新载入当前分享题库」、新增 `shareApiUrlFromInput/shareIdFromInput/shareSeenMap/Get/Set/Clear/openSharePackModal/setCloudHint`，手动粘贴 `/?s=` 自动换算题库包地址，404 明确提示「分享链接已失效或已被删除」，`#cloud-hint` 常显状态与重导出口 | `unit.js` 1736 项 / `v1842-cloud-e2e` 15/15（本地 HTML 顶替 ECS 首页、真 ECS 接口，桌面+手机第一次/第二次/一键重导/手动粘贴/失效提示全绿且无 JS 报错）/ 回归 `v1841-e2e` 12/12 / `v1840-e2e` 13/13 / `v1839-e2e` 14/14 / `v1838-e2e` 13/13 / `v1833-e2e` 10/10 / `mobile-flow-e2e` 15/15 / `desktop-e2e` 15/15；桌面版已同步，线上/分享包/ECS 待同步 | 待提交 |
 
 ## 手机端路线共识（HP 2026-12-24）
 - **先自己考前用，用顺了再给别人** → 走 PWA（网页版加壳），暂不做小程序/原生 APP、不买服务器、不注册账号。
