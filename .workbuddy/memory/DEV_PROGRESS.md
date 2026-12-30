@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | 本地版本 | v18.40（`index.html` + `桌面版/刷题鸭.html`） |
-| Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `9042851` |
+| Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `94cb93e` |
 | 单测 | `node tests/unit.js` → 1704 项全绿 |
 | 闭环验收 | `node tests/dev-loop.js` → 全绿；`v1840-e2e.js` 13/13（已记熟 + 撤销 + 答错回炉 + 模考隐藏 + 手机端）；回归 `v1839-e2e` 14/14 / `v1838-e2e` 13/13 / `v1837-ui-e2e` 14/14 / `v1833-e2e` 10/10 / `v1817-e2e` 21/21 / `v1823-e2e` 16/16 / `mobile-flow-e2e` 15/15 / `share-pkg-e2e` 13/13；云端 `v1837-e2e` 12/12、本地服务副本接口测试 42/42 |
 | 线上 | v18.39，SW `shuati-duck-v21`（2026-12-29 统一上线，链接 `?sharecode=IHSDFXOMZA` 不变）；**v18.40 待 HP 同意后上线（SW 升 `v22`）** |
@@ -72,7 +72,7 @@
 
 | 12-29 | 流程约定 | HP 要求以后改代码、迭代都自动更新到 GitHub，不用每次开口，并自动升级维护 skill | `shuati-dev-loop/SKILL.md` 步骤 7 升级为「创建 Git 提交并自动推送 GitHub」（回填哈希后直接 `git push origin main`，推前扫敏感文件、失败如实报告），核心原则与速查命令同步；`tests/dev-loop.js` 加「自动推送约定」与「GitHub 远端已配置」2 条断言；`project-facts.md` 与 `MEMORY.md` 固化长期授权 | `dev-loop.js` 21/21 全绿；本轮提交后立即实测自动推送 `origin/main` | `54f4ff9` |
 
-| 12-29 | 刷题体验 | 反复出现、已经记烦的题还要一直排复习，想参考 Anki / 墨墨一键标「已记熟」不再出现 | 题目卡右上角（桌面与手机均靠右，模考/已作答隐藏）新增「✅ 已记熟」`#btn-familiar`：点一下清 `wrong`/`rev`、打 `familiar: true`、自动下一题，不记 seen/对错；`toast()` 补第 3 参 `action` 支持「↩ 撤销」按钮（`.toast-act` 必须 `pointer-events:auto`，父容器 `#toast-root` 是 `none`），误点可一键恢复原排程；`record()` 答错自动清 `familiar` 重新排错题；`familiar` 进 `normQ` 与 `mergeBackupQ` 并集，不进 `cleanShareQ` | `unit.js` 1704 项 / `v1840-e2e` 13/13（撤销、刷新保持、答错回炉、模考隐藏、手机端截图）/ 8 套回归全绿；桌面版已同步，线上/分享包待同步 | 待提交 |
+| 12-29 | 刷题体验 | 反复出现、已经记烦的题还要一直排复习，想参考 Anki / 墨墨一键标「已记熟」不再出现 | 题目卡右上角（桌面与手机均靠右，模考/已作答隐藏）新增「✅ 已记熟」`#btn-familiar`：点一下清 `wrong`/`rev`、打 `familiar: true`、自动下一题，不记 seen/对错；`toast()` 补第 3 参 `action` 支持「↩ 撤销」按钮（`.toast-act` 必须 `pointer-events:auto`，父容器 `#toast-root` 是 `none`），误点可一键恢复原排程；`record()` 答错自动清 `familiar` 重新排错题；`familiar` 进 `normQ` 与 `mergeBackupQ` 并集，不进 `cleanShareQ` | `unit.js` 1704 项 / `v1840-e2e` 13/13（撤销、刷新保持、答错回炉、模考隐藏、手机端截图）/ 8 套回归全绿；桌面版已同步，线上/分享包待同步 | `94cb93e` |
 
 ## 手机端路线共识（HP 2026-12-24）
 - **先自己考前用，用顺了再给别人** → 走 PWA（网页版加壳），暂不做小程序/原生 APP、不买服务器、不注册账号。
