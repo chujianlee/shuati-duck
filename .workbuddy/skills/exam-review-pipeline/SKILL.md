@@ -25,6 +25,7 @@ agent_created: true
 4. **时间优先**。用户说「明天考 / 后天考」→ 砍掉第 4 层（知识点版），只做 速成报告 + 精简题库 + 口诀卡。
 5. **字号默认大字**（见「字号」节），别出 9pt 的小字版。
 6. **PDF 可读性优先（2026-12-19 起）**：先给**空白试卷**（全篇无答案）→ 另起页**答案解析**（详细、清晰、逐项）；字号 / 行距 / 配色 / 版式按 `references/pdf-readability.md`（硬规范）；**数学符号必须是 `<sup>/<sub>` 印刷体，PDF 里不许出现 `^{…}`、`_{…}`、`\frac` 这类源码**。
+- **版式美观统一（2026-12-25 起）**：知识点概括 / 按章知识点版 / 焚诀 / 速成报告统一用项目级技能 **`study-pdf-studio`** 的模板与验收（`assets/template.html` 深蓝 hero + 复习地图 + 章节主线 + 表格/卡片 + 四色提示框；出 PDF 后跑其 `scripts/qa_html.js` + `scripts/qa_pdf.py`，0 越界、无空页、填充 ≥75%）。
 
 ## 五层产物
 
@@ -123,7 +124,8 @@ agent_created: true
 
 | 用途 | 路径 |
 |---|---|
-| 中文 HTML → A4 PDF（带页码） | `tools/book/print-html.js` |
+| 中文 HTML → A4 PDF（带页码） | `tools/book/print-html.js` 或 `study-pdf-studio/scripts/render_pdf.js` |
+| 学习资料 PDF 版式模板与质检（2026-12-25） | `study-pdf-studio` 技能：`assets/template.html` + `scripts/qa_html.js` + `scripts/qa_pdf.py` |
 | 题库校验 | `~/.workbuddy/skills/shuati-duck/scripts/validate_questions.py` |
 | 按章知识点版 | `review-book-builder` skill |
 | 题量 / 答案打散的脚本片段 | `references/pipeline-detail.md` |

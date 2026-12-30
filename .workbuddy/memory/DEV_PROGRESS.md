@@ -4,12 +4,12 @@
 > 规则：**每次任务完成必须追加一条，只增不覆**；一行 = 一个独立问题。
 > 闭环口径见 `.workbuddy/skills/shuati-dev-loop/SKILL.md`：一次只解决一个问题 → 加有效测试 → 测试通过 → 写本条 → Git 提交 → 完善 skill。
 
-## 当前基线（2026-12-29）
+## 当前基线（2026-12-30）
 
 | 项 | 值 |
 |---|---|
 | 本地版本 | v18.42（`index.html` + `桌面版/刷题鸭.html`） |
-| Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `19d1e26` |
+| Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `8a39bcf` |
 | 单测 | `node tests/unit.js` → 1736 项全绿 |
 | 闭环验收 | `node tests/dev-loop.js` → 21/21；`v1842-cloud-e2e.js` 15/15（本地 HTML 顶替 + **真 ECS LIVE=1 双端 15/15**）；`v1843-api-test.py` 19/19、`v1843-admin-e2e.js` 14/14、`share-pkg-e2e` 13/13；回归 `v1841-e2e` 12/12 / `v1840-e2e` 13/13 / `v1839-e2e` 14/14 / `v1838-e2e` 13/13 / `v1833-e2e` 10/10 / `mobile-flow-e2e` 15/15 / `desktop-e2e` 15/15 |
 | 线上 | v18.42，SW `shuati-duck-v22`（2026-12-30 统一上线，链接 `?sharecode=IHSDFXOMZA` 不变）；四线 + ECS 一致 |
@@ -96,4 +96,5 @@
 5. **老题解析加粗**：现有题库解析无 `**` 标记，仅自动获得要点拆分与记忆卡；如需正文加粗需批量补标记或人工编辑。
 6. ~~**上线与分享包同步**~~：已完成（2026-12-25，v18.15～v18.20 全部上线，分享包同步 v18.20）。
 7. ~~**界面瘦身②③④ + 批次收尾**~~：已完成（v18.22～v18.25，含统一上线 / SW `v8` / 分享包 v18.25，四线一致）。
-| 12-30 | 部署 | HP 同意「立即部署 ECS + 三处全同步」 | `.publish/index.html` 同步 v18.42、SW `v21`→`v22`；`workbuddy_sites_deploy` 重发 workbuddy.host（链接不变）；`node tools/build-share.js` + `zip-share.py 18.42` 重出分享包与 zip（SOP 版本号自动刷）；`aliyun_deploy.py` 上传 ECS 网页、新 `server.py`、`admin.html` 与 `/client.zip` v18.42 并重启 systemd，`banks.json`/`config.json` 与两条分享链接原样不动 | 线上 curl 核验 v18.42 / SW v22；ECS curl 核验 `APP_VER=18.42`、9 科、`shares` 785+2039、`selected=[0,1,8]` 原样、`/api/inventory` 401、`/trash/x.json` 403、`admin.html` 含资料管理/测链接/误删找回；`LIVE=1 v1842-cloud-e2e` 15/15、`share-pkg-e2e` 13/13、`dev-loop.js` 21/21；五线一致 | 待提交 |
+| 12-30 | 部署 | HP 同意「立即部署 ECS + 三处全同步」 | `.publish/index.html` 同步 v18.42、SW `v21`→`v22`；`workbuddy_sites_deploy` 重发 workbuddy.host（链接不变）；`node tools/build-share.js` + `zip-share.py 18.42` 重出分享包与 zip（SOP 版本号自动刷）；`aliyun_deploy.py` 上传 ECS 网页、新 `server.py`、`admin.html` 与 `/client.zip` v18.42 并重启 systemd，`banks.json`/`config.json` 与两条分享链接原样不动 | 线上 curl 核验 v18.42 / SW v22；ECS curl 核验 `APP_VER=18.42`、9 科、`shares` 785+2039、`selected=[0,1,8]` 原样、`/api/inventory` 401、`/trash/x.json` 403、`admin.html` 含资料管理/测链接/误删找回；`LIVE=1 v1842-cloud-e2e` 15/15、`share-pkg-e2e` 13/13、`dev-loop.js` 21/21；五线一致 | `8a39bcf` |
+| 12-30 | 文档 | README 与线上 v18.42 严重脱节（仍写已撤的「学习统计」页与「多设备同步」） | 按 v18.42 实际功能重写 `README.md`：六页总览、今日页可视化、错题折叠/按章连刷/已记熟/顺藤摸瓜、模考错题回顾、每日存档与合并留进度、云服务多链接分发与资料三级删除/误删找回/链接自检，删掉过期章节并补常见坑；同步补齐进度表基线哈希与 `project-facts.md` 线上版本状态 | 功能项与 `index.html` 逐条核对；`dev-loop.js` 21/21 | 待提交 |
