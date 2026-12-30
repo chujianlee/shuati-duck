@@ -11,10 +11,10 @@
 | 本地版本 | v18.42（`index.html` + `桌面版/刷题鸭.html`） |
 | Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `19d1e26` |
 | 单测 | `node tests/unit.js` → 1736 项全绿 |
-| 闭环验收 | `node tests/dev-loop.js` → 全绿；`v1842-cloud-e2e.js` 15/15（桌面+手机二次打开仍可导入、一键重新载入、手动粘贴 `/?s=`、失效链接明确提示）；回归 `v1841-e2e` 12/12 / `v1840-e2e` 13/13 / `v1839-e2e` 14/14 / `v1838-e2e` 13/13 / `v1833-e2e` 10/10 / `mobile-flow-e2e` 15/15 / `desktop-e2e` 15/15；云端 `v1837-e2e` 12/12、本地服务副本接口测试 42/42 |
-| 线上 | v18.39，SW `shuati-duck-v21`（2026-12-29 统一上线，链接 `?sharecode=IHSDFXOMZA` 不变）；**v18.40～v18.42 待 HP 同意后上线（SW 升 `v22`）** |
-| 分享包 | v18.39（`分享包/刷题鸭_分享版_v18.39/` + `.zip`，9 文件 / UTF-8 名标志 / 顶层文件夹）；v18.40 / v18.41 / v18.42 待重出 |
-| 未部署 | 线上 workbuddy.host + 分享包 + HP 自有 ECS `http://8.134.124.138:8088/` 仍 v18.39（4 科 944 题、`autoLoad=false`、`selected=[0,1,2,3]`、`/client.zip` v18.39 原样保留）；本地 / 桌面版已 v18.42 |
+| 闭环验收 | `node tests/dev-loop.js` → 21/21；`v1842-cloud-e2e.js` 15/15（本地 HTML 顶替 + **真 ECS LIVE=1 双端 15/15**）；`v1843-api-test.py` 19/19、`v1843-admin-e2e.js` 14/14、`share-pkg-e2e` 13/13；回归 `v1841-e2e` 12/12 / `v1840-e2e` 13/13 / `v1839-e2e` 14/14 / `v1838-e2e` 13/13 / `v1833-e2e` 10/10 / `mobile-flow-e2e` 15/15 / `desktop-e2e` 15/15 |
+| 线上 | v18.42，SW `shuati-duck-v22`（2026-12-30 统一上线，链接 `?sharecode=IHSDFXOMZA` 不变）；四线 + ECS 一致 |
+| 分享包 | v18.42（`分享包/刷题鸭_分享版_v18.42/` + `.zip`，9 文件 / UTF-8 名标志 / 顶层文件夹，`share-pkg-e2e` 13/13） |
+| 未部署 | 无（线上 workbuddy.host / 分享包 / ECS 均 v18.42；ECS `banks.json` 题库数据、`config.json`、`shares` 与 `/client.zip` v18.42 已就位，服务端 10 份快照与资料删除已生效） |
 
 ## 进度流水（append-only）
 
@@ -96,3 +96,4 @@
 5. **老题解析加粗**：现有题库解析无 `**` 标记，仅自动获得要点拆分与记忆卡；如需正文加粗需批量补标记或人工编辑。
 6. ~~**上线与分享包同步**~~：已完成（2026-12-25，v18.15～v18.20 全部上线，分享包同步 v18.20）。
 7. ~~**界面瘦身②③④ + 批次收尾**~~：已完成（v18.22～v18.25，含统一上线 / SW `v8` / 分享包 v18.25，四线一致）。
+| 12-30 | 部署 | HP 同意「立即部署 ECS + 三处全同步」 | `.publish/index.html` 同步 v18.42、SW `v21`→`v22`；`workbuddy_sites_deploy` 重发 workbuddy.host（链接不变）；`node tools/build-share.js` + `zip-share.py 18.42` 重出分享包与 zip（SOP 版本号自动刷）；`aliyun_deploy.py` 上传 ECS 网页、新 `server.py`、`admin.html` 与 `/client.zip` v18.42 并重启 systemd，`banks.json`/`config.json` 与两条分享链接原样不动 | 线上 curl 核验 v18.42 / SW v22；ECS curl 核验 `APP_VER=18.42`、9 科、`shares` 785+2039、`selected=[0,1,8]` 原样、`/api/inventory` 401、`/trash/x.json` 403、`admin.html` 含资料管理/测链接/误删找回；`LIVE=1 v1842-cloud-e2e` 15/15、`share-pkg-e2e` 13/13、`dev-loop.js` 21/21；五线一致 | 待提交 |
