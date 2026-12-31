@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | 本地版本 | v18.44（`index.html` + `桌面版/刷题鸭.html`） |
-| Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `0b92f0c` |
+| Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `9df7407` |
 | 单测 | `node tests/unit.js` → 1767 项全绿 |
 | 闭环验收 | `node tests/dev-loop.js` → 21/21；`v1842-cloud-e2e.js` 15/15（本地 HTML 顶替 + **真 ECS LIVE=1 双端 15/15**）；`v1843-api-test.py` 19/19、`v1843-admin-e2e.js` 14/14、`share-pkg-e2e` 13/13；回归 `v1841-e2e` 12/12 / `v1840-e2e` 13/13 / `v1839-e2e` 14/14 / `v1838-e2e` 13/13 / `v1833-e2e` 10/10 / `mobile-flow-e2e` 15/15 / `desktop-e2e` 15/15 |
 | 线上 | v18.44，SW `shuati-duck-v24`（2026-12-31 统一上线，链接 `?sharecode=IHSDFXOMZA` 不变）；四线 + ECS 一致 |
