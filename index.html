@@ -1544,9 +1544,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.42';
-const APP_VER_DATE = '12-29';
+const APP_VER = '18.43';
+const APP_VER_DATE = '12-31';
 const APP_VER_LOG = [
+  { v: '18.43', d: '12-31', t: '修「选项乱序后解析里的【选项分析】不跟着变」：逐项行 A．/B．/C．/D． 的开头字母换算成展示字母，并按展示 A→B→C→D 顺序重排，正确答案与解析条目一一对应、有顺序性' },
   { v: '18.42', d: '12-29', t: '修云服务分享链接「用过一次后再也导不进去」：按分享编号分别记已载入签名、加「🔄 重新载入当前分享题库」一键重导（按题干去重不动进度），手动粘贴 /?s=编号 也能直接识别，链接失效/删除给出明确提示' },
   { v: '18.41', d: '12-29', t: '今日导航页可视化重做：渐变主视觉 + 今日已刷/正确率/连续打卡/待复习 4 张数据卡 + 近 7 天刷题量柱状图（标数字、按量伸缩、日均汇总），第一屏就能看清学习数据' },
   { v: '18.40', d: '12-29', t: '刷题页题目卡右上角新增「✅ 已记熟」：反复出现、记烦的题一键移出错题与复习队列不再排重练，附「↩ 撤销」防误点；之后再答错会自动取消记熟并重新排错题（参考 Anki / 墨墨）' },
@@ -6132,6 +6133,35 @@ function dispAnswer(q, map) {
 function dispView(q, map) {
   return map ? Object.assign({}, q, { options: dispOptions(q, map), answer: dispAnswer(q, map) }) : q;
 }
+/* 「【选项分析】」逐项行：A．正确。… / B. 错误。… / C、错误：… / D) …
+   题库里的开头字母是原题字母，且按原题 A→B→C→D 排。选项乱序后必须做两件事：
+     ① 开头字母换成展示字母（两边互相对应）；
+     ② 连续 ≥2 条的选项分析按展示字母重排（答案有顺序性，不再「正确答案：B」却先讲 A．正确）。
+   全角句点「．」是这类题库最常见的写法，必须一并认。 */
+function remapOptionAnalysis(text, conv) {
+  // 必须带「正确 / 错误」等判定词，避免把正文里的「A、D 是等幅周期振荡」误当逐项分析
+  const re = /^(\s*)([A-F])(\s*)([．.、:：\)）])(\s*)((?=不正确|不符合|正确|错误|对|错).*)$/;
+  const parsed = String(text == null ? '' : text).split('\n').map(line => {
+    const m = line.match(re);
+    return m
+      ? { lead: m[1], key: conv(m[2]), sp1: m[3], sep: m[4], sp2: m[5], body: m[6], ok: true }
+      : { line, ok: false };
+  });
+  for (let i = 0; i < parsed.length; ) {
+    if (!parsed[i].ok) { i++; continue; }
+    let j = i;
+    while (j < parsed.length && parsed[j].ok) j++;
+    if (j - i >= 2) {
+      const run = parsed.slice(i, j);
+      run.sort((a, b) => 'ABCDEF'.indexOf(a.key) - 'ABCDEF'.indexOf(b.key));
+      for (let k = 0; k < run.length; k++) parsed[i + k] = run[k];
+    }
+    i = j;
+  }
+  return parsed.map(p => p.ok
+    ? p.lead + p.key + p.sp1 + p.sep + p.sp2 + p.body
+    : p.line).join('\n');
+}
 /* 解析正文里的选项字母引用，在选项乱序后也要跟着换成展示字母：
    「选 B」「B 项」「（A 错）」「→ B 对、A 错」「A、D 是…」都是原始字母，
    不换就会出现「正确答案：A」和解析里「（B 对）」自相矛盾。
@@ -6143,7 +6173,7 @@ function explainDispText(text, map) {
   const inv = {};
   for (let i = 0; i < map.length; i++) inv[map[i]] = 'ABCDEF'[i];
   const conv = L => inv[L] || L;
-  return raw
+  return remapOptionAnalysis(raw, conv)
     // 选 A / 选项 A
     .replace(/(选(?:项)?\s*)([A-F])(?![A-Za-z0-9_])/g, (m, a, L) => a + conv(L))
     // A 项 / A项

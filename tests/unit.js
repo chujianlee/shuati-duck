@@ -4178,7 +4178,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.42', /const APP_VER = '18\.42'/.test(html2));
+    ok('版本号升到 18.43', /const APP_VER = '18\.43'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4796,7 +4796,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsB = require('fs'), pB = require('path');
     const htmlB = fsB.readFileSync(pB.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.42', /const APP_VER = '18\.42'/.test(htmlB));
+    ok('版本号升到 18.43', /const APP_VER = '18\.43'/.test(htmlB));
     ok('新增 pickerSyncExpand', /function pickerSyncExpand\(selId, groups, val, lastVal, expanded\)/.test(htmlB));
     ok('选中值变化时只同步一次自动展开', /if \(pickerSyncExpand\(selId, groups, val, box\._lastVal, PICKER_STATE\.expanded\)\) box\._lastVal = val;/.test(htmlB));
     ok('渲染只认 expanded，不再强制展开当前分类', /const open = !!PICKER_STATE\.expanded\[key\];/.test(htmlB));
@@ -4842,7 +4842,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsC = require('fs'), pC = require('path');
     const htmlC = fsC.readFileSync(pC.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.42', /const APP_VER = '18\.42'/.test(htmlC));
+    ok('版本号升到 18.43', /const APP_VER = '18\.43'/.test(htmlC));
     const secOfC = id => {
       const m = htmlC.match(new RegExp('<section class="view(?: on)?" id="view-' + id + '">'));
       const a = m ? m.index : -1;
@@ -4900,7 +4900,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsD = require('fs'), pD = require('path');
     const htmlD = fsD.readFileSync(pD.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.42', /const APP_VER = '18\.42'/.test(htmlD));
+    ok('版本号升到 18.43', /const APP_VER = '18\.43'/.test(htmlD));
     ok('新增 autoDiscoverShare', /async function autoDiscoverShare\(force\)/.test(htmlD));
     ok('启动立即调用自动发现（下载卡即时显示）', /try \{ autoDiscoverShare\(\); \} catch \(e\) \{\}/.test(htmlD));
     ok('只在 http(s) 下探测自身来源', /location\.protocol/.test(htmlD) && /https\?:\$/.test(htmlD));
@@ -4919,7 +4919,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsE = require('fs'), pE = require('path');
     const htmlE = fsE.readFileSync(pE.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.42', /const APP_VER = '18\.42'/.test(htmlE));
+    ok('版本号升到 18.43', /const APP_VER = '18\.43'/.test(htmlE));
     const m = htmlE.match(/<section class="view(?: on)?" id="view-import">/);
     const a = m ? m.index : -1, b = htmlE.indexOf('</section>', a);
     const imp = a < 0 || b < 0 ? '' : htmlE.slice(a, b);
@@ -4939,7 +4939,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsF = require('fs'), pF = require('path');
     const htmlF = fsF.readFileSync(pF.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.42', /const APP_VER = '18\.42'/.test(htmlF));
+    ok('版本号升到 18.43', /const APP_VER = '18\.43'/.test(htmlF));
     ok('独立统计页已撤掉', !/id="view-stats"/.test(htmlF) && !/data-view="stats"/.test(htmlF));
     const mw = htmlF.match(/<section class="view" id="view-wrong">/);
     const aw = mw ? mw.index : -1, bw = htmlF.indexOf('</section>', aw);
@@ -4989,7 +4989,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsG = require('fs'), pG = require('path');
     const htmlG = fsG.readFileSync(pG.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.42', /const APP_VER = '18\.42'/.test(htmlG));
+    ok('版本号升到 18.43', /const APP_VER = '18\.43'/.test(htmlG));
     ok('默认激活视图是今日', /<section class="view on" id="view-today">/.test(htmlG));
     ok('导入页不再是默认激活', /<section class="view" id="view-import">/.test(htmlG));
     ok('导航第一项是今日', /<button data-view="today" class="on">/.test(htmlG));
@@ -5034,7 +5034,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsH = require('fs'), pH = require('path');
     const htmlH = fsH.readFileSync(pH.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.42', /const APP_VER = '18\.42'/.test(htmlH));
+    ok('版本号升到 18.43', /const APP_VER = '18\.43'/.test(htmlH));
     const m = htmlH.match(/<section class="view" id="view-wrong">/);
     const a = m ? m.index : -1, b = htmlH.indexOf('</section>', a);
     const wr = a < 0 || b < 0 ? '' : htmlH.slice(a, b);
@@ -5076,7 +5076,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsI = require('fs'), pI = require('path');
     const htmlI = fsI.readFileSync(pI.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.42', /const APP_VER = '18\.42'/.test(htmlI));
+    ok('版本号升到 18.43', /const APP_VER = '18\.43'/.test(htmlI));
     ok('新增 originSim', /function originSim\(q, origin\)/.test(htmlI));
     ok('新增 kmPreviewHTML', /function kmPreviewHTML\(q\)/.test(htmlI));
     ok('topicPick 计入与原题相似度', /if \(opts\.origin\) s \+= originSim\(q, opts\.origin\);/.test(htmlI));
@@ -5116,7 +5116,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsJ = require('fs'), pJ = require('path');
     const htmlJ = fsJ.readFileSync(pJ.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.42', /const APP_VER = '18\.42'/.test(htmlJ));
+    ok('版本号升到 18.43', /const APP_VER = '18\.43'/.test(htmlJ));
     ok('新增 shareIdFromUrl', /function shareIdFromUrl\(\)/.test(htmlJ));
     ok('manifest 与 public-banks 都带 ?s= 查询',
       /fetch\('manifest\.json' \+ sq/.test(htmlJ) && /fetch\('public-banks\.json' \+ sq/.test(htmlJ));
@@ -5142,7 +5142,7 @@ group('自动备份到文件（数据不丢）');
     const fsJ = require('fs'), pJ = require('path');
     const htmlJ = fsJ.readFileSync(pJ.join(ROOT, 'index.html'), 'utf8');
     const mob = htmlJ.slice(htmlJ.indexOf('@media (max-width:820px){'), htmlJ.indexOf('/* ==================== 打印复习单'));
-    ok('版本号升到 18.42', /const APP_VER = '18\.42'/.test(htmlJ));
+    ok('版本号升到 18.43', /const APP_VER = '18\.43'/.test(htmlJ));
     ok('手机端解析字号 ≥ 15px（原来 13px）', /\.expl\{padding:12px 13px;font-size:15px\}/.test(mob));
     ok('手机端反馈与结构化解析小字同放大', /\.feedback\{padding:12px 13px;font-size:14\.5px\}/.test(mob) &&
       /\.ex-key\{font-size:13\.5px\}/.test(mob) && /\.exself \.expl,\.exans \.r,\.exmore \.expl\{font-size:14px\}/.test(mob));
@@ -5159,7 +5159,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsK = require('fs'), pK = require('path');
     const htmlK = fsK.readFileSync(pK.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.42', /const APP_VER = '18\.42'/.test(htmlK));
+    ok('版本号升到 18.43', /const APP_VER = '18\.43'/.test(htmlK));
     ok('导航不再有学习统计页签', !/data-view="stats"/.test(htmlK));
     ok('统计视图整段已删', !/id="view-stats"/.test(htmlK) && !/id="s-more-box"/.test(htmlK));
     ok('今日页去掉「看统计」入口', !/id="today-stats"/.test(htmlK));
@@ -5194,7 +5194,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsL = require('fs'), pL = require('path');
     const htmlL = fsL.readFileSync(pL.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.42', /const APP_VER = '18\.42'/.test(htmlL));
+    ok('版本号升到 18.43', /const APP_VER = '18\.43'/.test(htmlL));
     const a = htmlL.indexOf('<section class="view" id="view-wrong">');
     const b = htmlL.indexOf('</section>', a);
     const wg = a < 0 || b < 0 ? '' : htmlL.slice(a, b);
@@ -5228,7 +5228,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsM = require('fs'), pM = require('path');
     const htmlM = fsM.readFileSync(pM.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.42', /const APP_VER = '18\.42'/.test(htmlM));
+    ok('版本号升到 18.43', /const APP_VER = '18\.43'/.test(htmlM));
     ok('题目卡右上角有「✅ 已记熟」按钮，仅未作答且非模考时出现',
       /id="btn-familiar" style="margin-left:auto" title="已经记熟，不用再反复复习">✅ 已记熟/.test(htmlM) &&
       /!P\.examMode && !P\.answered/.test(htmlM));
@@ -5258,7 +5258,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsN = require('fs'), pN = require('path');
     const htmlN = fsN.readFileSync(pN.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.42', /const APP_VER = '18\.42'/.test(htmlN));
+    ok('版本号升到 18.43', /const APP_VER = '18\.43'/.test(htmlN));
     const mN = htmlN.match(/<section class="view on" id="view-today">/);
     const aN = mN ? mN.index : -1, bN = htmlN.indexOf('</section>', aN);
     const tdN = aN < 0 || bN < 0 ? '' : htmlN.slice(aN, bN);
@@ -5313,7 +5313,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsO = require('fs'), pO = require('path');
     const htmlO = fsO.readFileSync(pO.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.42', /const APP_VER = '18\.42'/.test(htmlO));
+    ok('版本号升到 18.43', /const APP_VER = '18\.43'/.test(htmlO));
     ok('分享链接解析与科目勾选面板齐备',
       /id="btn-cloud-reload"/.test(htmlO) && /id="cloud-hint"/.test(htmlO) &&
       /function shareApiUrlFromInput\(raw\)/.test(htmlO) && /function shareIdFromInput\(raw\)/.test(htmlO) &&
@@ -5347,6 +5347,64 @@ group('自动备份到文件（数据不丢）');
     R('shareSeenClear')('8db045');
     eq('清掉一个不影响另一个', R('shareSeenGet')('8db045'), '');
     eq('另一个仍在', R('shareSeenGet')('15e470'), '15e470|2026-12-29 14:23|2039');
+  }
+
+  /* ==================== v18.43 【选项分析】字母与顺序对齐展示选项 ==================== */
+  group('v18.43 选项乱序·选项分析逐项对齐且有顺序性');
+  {
+    const fsP = require('fs'), pP = require('path');
+    const htmlP = fsP.readFileSync(pP.join(ROOT, 'index.html'), 'utf8');
+    ok('新增 remapOptionAnalysis', /function remapOptionAnalysis\(text, conv\)/.test(htmlP));
+    ok('explainDispText 先重排再换算行内引用',
+      /return remapOptionAnalysis\(raw, conv\)/.test(htmlP));
+
+    const R = boot({});
+    // HP 截图同款题：原题答案 A，展示映射 "DABC"（展示 A←原 D，B←原 A，C←原 B，D←原 C）
+    const exp = '【解析】频率特性：频率范围、准确度、稳定度；输出特性：输出电平范围、电平准确度、输出阻抗、非线性失真。\n' +
+      '【选项分析】\n' +
+      'A．正确。三大指标为频率特性、输出特性、调制特性（另有频谱特性、扫描特性）。\n' +
+      'B．错误。这三项是“频率特性”下的具体分项，不能并列成三大指标。\n' +
+      'C．错误。这三项属“输出特性”的分项。\n' +
+      'D．错误。这些属“频谱特性”指标。';
+    const got = R('explainDispText')(exp, 'DABC');
+    const lines = got.split('\n');
+    eq('选项分析按展示 A→B→C→D 排序（第 3 行）', lines[2].slice(0, 2), 'A．');
+    eq('展示 A 对应原 D 的分析', lines[2], 'A．错误。这些属“频谱特性”指标。');
+    eq('展示 B 对应原 A 的正确分析', lines[3],
+      'B．正确。三大指标为频率特性、输出特性、调制特性（另有频谱特性、扫描特性）。');
+    eq('展示 C 对应原 B 的分析', lines[4], 'C．错误。这三项是“频率特性”下的具体分项，不能并列成三大指标。');
+    eq('展示 D 对应原 C 的分析', lines[5], 'D．错误。这三项属“输出特性”的分项。');
+    eq('没有残留「A．正确」', got.indexOf('A．正确'), -1);
+    eq('map 为空时选项分析保持原顺序原文', R('explainDispText')(exp, null), exp);
+
+    // 反馈区：正确答案与逐项解析的字母、顺序全对应
+    const q = {
+      id: 'x43', type: 'single', stem: '评价正弦信号发生器性能的“三大指标”是：',
+      options: ['频率特性、输出特性、调制特性', '频率范围、频率准确度、频率稳定度',
+                '输出阻抗、输出电平、输出频响', '谐波寄生、相位噪声、剩余调频'],
+      answer: 'A', tags: ['第5章'], explanation: exp
+    };
+    const fb = R('objFeedbackHTML')(q, { ok: false, detail: '' }, null, 'DABC');
+    ok('反馈正确答案按展示映射为 B', /正确答案：<span class="ans">B<\/span>/.test(fb));
+    const seg = fb.slice(fb.indexOf('【选项分析】'));
+    eq('解析条目顺序 A→B→C→D', (seg.match(/class="ex-li"><span class="ex-dot"><\/span>[A-F]．/g) || [])
+      .map(x => x.replace(/^.*>/, '')).join(','), 'A．,B．,C．,D．');
+    ok('展示 B 那条写着「正确」，与「正确答案：B」自洽', /B．正确。三大指标为频率特性/.test(fb));
+    ok('展示 A 那条写着「错误」，与页面 A 选项自洽', /A．错误。这些属“频谱特性”指标/.test(fb));
+
+    // 半角点 / 顿号 / 冒号 / 括号等写法与行内引用一并换算
+    // map 'BCDA'：原 A→展示 D，原 B→展示 A，原 C→B，原 D→C
+    eq('半角点逐项行', R('explainDispText')('A. 错误。\nB. 正确。', 'BCDA'),
+      'A. 正确。\nD. 错误。');
+    eq('顿号与冒号写法', R('explainDispText')('A、错误：\nB: 正确：', 'BCDA'),
+      'A: 正确：\nD、错误：');
+    eq('行内选 X 与逐项行一起换算', R('explainDispText')('A．错误。选 B 才对\nB．正确。', 'BCDA'),
+      'A．正确。\nD．错误。选 A 才对');
+    eq('孤立逐项行只换字母不排序', R('explainDispText')('开头说明\nA．正确。\n结尾说明', 'BCDA'),
+      '开头说明\nD．正确。\n结尾说明');
+    eq('公式与英文型号不受影响',
+      R('explainDispText')('A．错误。AUTO_INCREMENT 与 80(C)5X 无关\nB．正确。β(F)=F−(F⊖B)', 'BCDA'),
+      'A．正确。β(F)=F−(F⊖B)\nD．错误。AUTO_INCREMENT 与 80(C)5X 无关');
   }
 
   report();
