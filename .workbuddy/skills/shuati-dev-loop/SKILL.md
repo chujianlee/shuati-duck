@@ -29,7 +29,7 @@ agent_created: true
    - 主程序改动 → 在 `tests/unit.js` 末尾新增对应 group，断言具体行为；
    - 流程/仓库/记忆/skill 改动 → 在 `tests/dev-loop.js` 新增断言。
 4. **跑测试**：
-   - `node tests/unit.js`（当前 1736 项，必须全绿）
+   - `node tests/unit.js`（当前 1754 项，必须全绿）
    - `node tests/dev-loop.js`（闭环门禁，必须全绿）
    - 涉及 UI/交互时跑对应 `.workbuddy/tmp/*-e2e.js` 真浏览器回归，并至少看一次截图。
 5. **同步桌面版**：改完 `index.html` 必跑 `node tools/build-desktop.js`（别手动复制）。涉及线上部署时改 `.publish/sw.js` 的 `CACHE` 版本 +1，且部署前须征得 HP 同意。
