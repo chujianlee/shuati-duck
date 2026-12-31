@@ -1566,9 +1566,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.44';
+const APP_VER = '18.45';
 const APP_VER_DATE = '12-31';
 const APP_VER_LOG = [
+  { v: '18.45', d: '12-31', t: '修「一行分号串起来的逐项解析仍然乱序」：解析里「A 错：…；B 对：…；C 对：…；D 错：…」按展示字母 A→B→C→D 重排，SQL 后面的注释跟回所属选项；多选题正确答案也按展示字母排序，不再出现「D、A」乱序与孤儿行' },
   { v: '18.44', d: '12-31', t: '手机端刷题页排版美化：顶部控制区压成一行（收藏/上一题缩成图标、去掉重复题号）、「✅ 已记熟」钉在题卡右上角不被长考点挤到单独一行、刷题时收起「今日待复习」横幅让吸底操作条紧贴导航条' },
   { v: '18.43', d: '12-31', t: '修「选项乱序后解析里的【选项分析】不跟着变」：逐项行 A．/B．/C．/D． 的开头字母换算成展示字母，并按展示 A→B→C→D 顺序重排，正确答案与解析条目一一对应、有顺序性' },
   { v: '18.42', d: '12-29', t: '修云服务分享链接「用过一次后再也导不进去」：按分享编号分别记已载入签名、加「🔄 重新载入当前分享题库」一键重导（按题干去重不动进度），手动粘贴 /?s=编号 也能直接识别，链接失效/删除给出明确提示' },
@@ -6151,7 +6152,8 @@ function dispAnswer(q, map) {
     const L = String(a == null ? '' : a).toUpperCase();
     return inv[L] || L;
   };
-  return Array.isArray(q.answer) ? q.answer.map(conv) : conv(q.answer);
+  // 多选题换算成展示字母后按 A→B→C→D 排好序，避免「正确答案：D、A」看着别扭
+  return Array.isArray(q.answer) ? q.answer.map(conv).sort() : conv(q.answer);
 }
 // 给只读展示函数用的「展示题」浅视图：绝不回写题库
 function dispView(q, map) {
@@ -6186,6 +6188,57 @@ function remapOptionAnalysis(text, conv) {
     ? p.lead + p.key + p.sp1 + p.sep + p.sp2 + p.body
     : p.line).join('\n');
 }
+/* 逐项解析写在一行、用分号串起来时（「A 错：…；B 对：…；C 对：…；D 错：…」），
+   explainHTML 按分号拆要点；选项乱序后要点仍是原题顺序（B、A、D、C），
+   且 SQL 语句后的分号会拆出「只查看不改动」这类孤儿行。
+   这里按「选项判定」分组，按展示字母 A→B→C→D 重排，组内附注跟回所属选项。 */
+function orderOptionAnalysis(text) {
+  const raw = String(text == null ? '' : text);
+  const vRe = /^(\s*)([A-F])(\s*)(?:[．.、:：\)）]|(?=不正确|正确|错误|对|错))/;
+  const parts = raw.split(/([；;\n]+)/);
+  const toks = [];
+  for (let i = 0; i < parts.length; i += 2) {
+    const m = parts[i].match(vRe);
+    let letter = m ? m[2] : '';
+    // 「A、D 是…」这类句内并列不是逐项判定，别当选项头
+    if (m && /[．.、:：\)）]/.test(m[4]) && !/^\s*(?:不正确|正确|错误|对|错)/.test(parts[i].slice(m[0].length))) letter = '';
+    toks.push({ text: parts[i], sepAfter: parts[i + 1] || '', letter });
+  }
+  // 拆成「前导 + 若干选项组」，每个组 = 判定行 + 跟在后面的附注行
+  const groups = [];
+  let pre = '', cur = null;
+  for (const t of toks) {
+    if (t.letter) {
+      if (cur) groups.push(cur);
+      cur = { letter: t.letter, head: t.text, conts: [], seps: [] };
+    } else if (cur) {
+      cur.conts.push(t.text);
+      cur.seps.push(t.sepAfter);
+    } else pre += t.text + t.sepAfter;
+  }
+  if (cur) groups.push(cur);
+  if (groups.length < 2 || new Set(groups.map(g => g.letter)).size < 2) return raw;
+  // 组间分隔符取原串里最常见的一种（分号或换行）
+  const sepCount = {};
+  for (const t of toks) {
+    if (/[；;\n]/.test(t.sepAfter)) {
+      const k = t.sepAfter === '\n' ? '\n' : '；';
+      sepCount[k] = (sepCount[k] || 0) + 1;
+    }
+  }
+  const mainSep = (sepCount['；'] || 0) >= (sepCount['\n'] || 0) ? '；' : '\n';
+  groups.sort((a, b) => 'ABCDEF'.indexOf(a.letter) - 'ABCDEF'.indexOf(b.letter));
+  const body = groups.map(g => {
+    let s = g.head;
+    // 只有带附注的组才把句尾句号让位给逗号，孤立组原样保留自己的标点
+    g.conts.forEach((c, i) => {
+      s = s.replace(/[。；;，,\s]+$/, '') + (g.seps[i] === '\n' ? '\n' : '，') +
+        c.replace(/^[，；;\s]+|[。\s]+$/g, '');
+    });
+    return s;
+  });
+  return pre + body.join(mainSep);
+}
 /* 解析正文里的选项字母引用，在选项乱序后也要跟着换成展示字母：
    「选 B」「B 项」「（A 错）」「→ B 对、A 错」「A、D 是…」都是原始字母，
    不换就会出现「正确答案：A」和解析里「（B 对）」自相矛盾。
@@ -6197,7 +6250,7 @@ function explainDispText(text, map) {
   const inv = {};
   for (let i = 0; i < map.length; i++) inv[map[i]] = 'ABCDEF'[i];
   const conv = L => inv[L] || L;
-  return remapOptionAnalysis(raw, conv)
+  return orderOptionAnalysis(remapOptionAnalysis(raw, conv)
     // 选 A / 选项 A
     .replace(/(选(?:项)?\s*)([A-F])(?![A-Za-z0-9_])/g, (m, a, L) => a + conv(L))
     // A 项 / A项
@@ -6206,7 +6259,7 @@ function explainDispText(text, map) {
     .replace(/(^|[^A-Za-z0-9_])([A-F])(?=\s*[对错](?![A-Za-z]))/g, (m, a, L) => a + conv(L))
     // 并列组：A、D 是… / A、B、C 都…（整组一起换，别只换头一个）
     .replace(/(^|[^A-Za-z0-9_])([A-F](?:\s*[、,，/]\s*[A-F]){1,5})(?=\s*(?:是|都|均|为|不|等|项|这|两|三))/g,
-      (m, a, grp) => a + grp.replace(/[A-F]/g, conv));
+      (m, a, grp) => a + grp.replace(/[A-F]/g, conv)));
 }
 // 按展示字母判分（gradeChoice 本体保持纯函数，单测口径不变）
 function gradeChoiceView(q, picked, idx) {

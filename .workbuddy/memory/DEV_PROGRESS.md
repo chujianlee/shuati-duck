@@ -4,17 +4,17 @@
 > 规则：**每次任务完成必须追加一条，只增不覆**；一行 = 一个独立问题。
 > 闭环口径见 `.workbuddy/skills/shuati-dev-loop/SKILL.md`：一次只解决一个问题 → 加有效测试 → 测试通过 → 写本条 → Git 提交 → 完善 skill。
 
-## 当前基线（2026-12-30）
+## 当前基线（2026-12-31）
 
 | 项 | 值 |
 |---|---|
-| 本地版本 | v18.44（`index.html` + `桌面版/刷题鸭.html`） |
-| Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `9df7407` |
-| 单测 | `node tests/unit.js` → 1767 项全绿 |
+| 本地版本 | v18.45（`index.html` + `桌面版/刷题鸭.html`） |
+| Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `f0cff6c` |
+| 单测 | `node tests/unit.js` → 1785 项全绿 |
 | 闭环验收 | `node tests/dev-loop.js` → 21/21；`v1842-cloud-e2e.js` 15/15（本地 HTML 顶替 + **真 ECS LIVE=1 双端 15/15**）；`v1843-api-test.py` 19/19、`v1843-admin-e2e.js` 14/14、`share-pkg-e2e` 13/13；回归 `v1841-e2e` 12/12 / `v1840-e2e` 13/13 / `v1839-e2e` 14/14 / `v1838-e2e` 13/13 / `v1833-e2e` 10/10 / `mobile-flow-e2e` 15/15 / `desktop-e2e` 15/15 |
 | 线上 | v18.44，SW `shuati-duck-v24`（2026-12-31 统一上线，链接 `?sharecode=IHSDFXOMZA` 不变）；四线 + ECS 一致 |
 | 分享包 | v18.44（`分享包/刷题鸭_分享版_v18.44/` + `.zip`，9 文件 / UTF-8 名标志 / 顶层文件夹，`share-pkg-e2e` 13/13） |
-| 未部署 | 无（线上 workbuddy.host / 分享包 / ECS 均 v18.44；ECS `banks.json` 题库数据、`config.json`、`shares` 与 `/client.zip` v18.44 已就位，服务端 10 份快照与资料删除已生效） |
+| 未部署 | v18.45（本地 + 桌面版已同步，线上 workbuddy.host / 分享包 / ECS 仍 v18.44，待 HP 同意「三处全同步」）；ECS `banks.json` 题库数据、`config.json`、`shares` 与 `/client.zip` v18.44 已就位，服务端 10 份快照与资料删除已生效 |
 
 ## 进度流水（append-only）
 
@@ -100,4 +100,5 @@
 | 12-30 | 文档 | README 与线上 v18.42 严重脱节（仍写已撤的「学习统计」页与「多设备同步」） | 按 v18.42 实际功能重写 `README.md`：六页总览、今日页可视化、错题折叠/按章连刷/已记熟/顺藤摸瓜、模考错题回顾、每日存档与合并留进度、云服务多链接分发与资料三级删除/误删找回/链接自检，删掉过期章节并补常见坑；同步补齐进度表基线哈希与 `project-facts.md` 线上版本状态 | 功能项与 `index.html` 逐条核对；`dev-loop.js` 21/21 | `87c84c3` |
 | 12-31 | 选项分析对齐 | HP 反馈「A、B 选项会使得下面的解析答案变更，但还是不同步：一是答案要有顺序性，二是两个要互相对应」，附截图（正确答案 B，解析却写「A．正确」） | 定位根因：v18.27 的 `explainDispText` 只换算句内引用（选 B / B 项 /（A 错）），而题库「【选项分析】」逐项行是 `A．正确。…`（全角句点 + 判定词），既没换算开头字母也没重排。新增 `remapOptionAnalysis(text, conv)`：认 `A．/B./C、/D:` 等分隔且正文以「正确/错误/对/错」开头（不误伤「A、D 是…」与公式），把开头字母换算成展示字母、连续 ≥2 条按展示 A→B→C→D 重排并保留原空格标点；`explainDispText` 先重排再换算行内引用，反馈与模考错题回顾共用 | `unit.js` 1754 项 / `v1843-e2e` 16/16（HP 截图同款题复现，正确答案 B、A→B→C→D 顺序、B．正确自洽、未乱序保原样、模考错题回顾一致、无 JS 报错 + 截图核验）/ 回归全绿；桌面版已同步，线上/分享包/ECS 待同步 | `44f4df8` |
 | 12-31 | 手机端美化 | HP 附手机截图「电脑端还行，手机端格式整体比较错乱，美化一下手机端、优化一些功能」 | 手机刷题页重排：① 顶部控制区压成一行（隐藏重复的 `#p-idx`，`#btn-star`/`#btn-prev` 用 `.lb-full`/`.lb-mini` 缩成 ☆/← 图标，进度条紧贴）；② 题卡元信息拆 `.q-meta` + `.q-meta-l`，「✅ 已记熟」钉在右上角不与长考点一起换行；③ 新增 `syncRunChrome()`（MutationObserver 监听 `#p-run` style + `go()` 同步）在刷题时给 `body` 挂 `.p-running`、收起「今日待复习」横幅并重测 `--tabbar-h`；④ `.p-actions` 改 fixed 贴着导航条并补足滚动留白；考点标签改完整换行不截断 | `unit.js` 1767 项 / `v1844-mobile-e2e` 18/18（顶栏 36px 单行、已记熟与题型同排右上、横幅收起/恢复、操作条 fixed 贴合、反馈态/模考计时态无溢出、桌面端不回退 + 手机端截图核验）；桌面版已同步，线上/分享包/ECS 待同步 | `0b92f0c` |
-| 12-31 | 部署 | HP 同意 v18.43 与 v18.44「三处全同步」 | v18.43 与 v18.44 先后上线：`.publish/index.html` 同步、SW `v22`→`v23`→`v24`、`workbuddy_sites_deploy` 重发 workbuddy.host（链接不变）、`build-share.js` + `zip-share.py` 重出分享包 v18.43/v18.44 + zip（SOP 版本号自动刷）、`aliyun_deploy.py` 更新 ECS 网页与 `/client.zip`，题库与分享配置不动 | 线上 curl 核验 workbuddy.host v18.44 / SW v24、ECS v18.44、`/admin.html` 与 `/client.zip` 200、9 科与分享链接原样；`LIVE=1 v1842-cloud-e2e` 15/15、`share-pkg-e2e` 13/13、`v1844-mobile-e2e` 18/18、`dev-loop.js` 21/21；五线一致 | 待提交 |
+| 12-31 | 部署 | HP 同意 v18.43 与 v18.44「三处全同步」 | v18.43 与 v18.44 先后上线：`.publish/index.html` 同步、SW `v22`→`v23`→`v24`、`workbuddy_sites_deploy` 重发 workbuddy.host（链接不变）、`build-share.js` + `zip-share.py` 重出分享包 v18.43/v18.44 + zip（SOP 版本号自动刷）、`aliyun_deploy.py` 更新 ECS 网页与 `/client.zip`，题库与分享配置不动 | 线上 curl 核验 workbuddy.host v18.44 / SW v24、ECS v18.44、`/admin.html` 与 `/client.zip` 200、9 科与分享链接原样；`LIVE=1 v1842-cloud-e2e` 15/15、`share-pkg-e2e` 13/13、`v1844-mobile-e2e` 18/18、`dev-loop.js` 21/21；五线一致 | `9df7407` |
+| 12-31 | 解析顺序 | HP 再反馈「A、B、C 选项解析下面还是乱序，顺序要视觉观感舒服、答案一对一」 | 定位到题库另一种解析写法：单行分号串 `A 错：…；B 对：SHOW GRANTS FOR 'reader'@'localhost'; 只查看不改动；C 对：…；D 错：…`，v18.43 的逐行 `remapOptionAnalysis` 覆盖不到，且 SQL 自带分号导致 `explainHTML` 拆出「只查看不改动」孤儿行。新增 `orderOptionAnalysis(text)`：按 `[；;\n]` 切分并识别选项判定头，把后续附注并入所属选项、按展示字母 A→B→C→D 重排后按原主分隔符拼回；`explainDispText` 出口再过一遍；同时 `dispAnswer` 对多选题换算后按展示字母排序，消除「正确答案：D、A」 | `unit.js` 1785 项 / `v1845-inline-order-e2e` 25/25（BADC 与 CDAB 两种映射、"A 对→B 错→C 错→D 对" 4 条无孤儿、SQL 附注跟回所属项、正确答案 A、D 有序、未乱序保原样、模考错题回顾与手机端一致、无溢出与 JS 报错 + 桌面/手机截图核验）/ 回归 `v1843-e2e` 16/16、`v1844-mobile-e2e` 18/18；桌面版已同步，线上/分享包/ECS 待同步 | 待提交 |
