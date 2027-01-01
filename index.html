@@ -1584,9 +1584,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.47';
+const APP_VER = '18.48';
 const APP_VER_DATE = '01-01';
 const APP_VER_LOG = [
+  { v: '18.48', d: '01-01', t: '修外来 JSON 题库「格式合法却导入不进去」：normQ 入口兼容 question/analysis/option_analysis、options:[{key,text}]、single_choice/true_false/short_answer/calculation 等常见字段，逐项解析字典并进标准格式；题库名支持 meta.title' },
   { v: '18.47', d: '01-01', t: '手机搬家闭环：新增「📋 复制备份」一键复制完整存档文本（剔除 AI Key），与「📋 粘贴备份」成对；手机端在数据管理首屏显示搬家条，桌面端收进「⋯ 更多」；同步修正手机数据引导与空存档条里复制/粘贴写反的文案' },
   { v: '18.46', d: '01-01', t: '解析乱序根治：所有导入/编辑/读档统一过 normQ 调 normalizeExplanation，把换行式「A．正确。…」与行内分号串「A 错：…；B 对：…」一次性洗成标准逐项格式「A 对：…/B 错：…」（按原题顺序、附注跟回所属项）；展示层只认这一种格式，按展示映射换算并排序，不再按题库写法打补丁' },
   { v: '18.45', d: '12-31', t: '修「一行分号串起来的逐项解析仍然乱序」：解析里「A 错：…；B 对：…；C 对：…；D 错：…」按展示字母 A→B→C→D 重排，SQL 后面的注释跟回所属选项；多选题正确答案也按展示字母排序，不再出现「D、A」乱序与孤儿行' },
@@ -3045,8 +3046,56 @@ function normalizeAnswer(type, ans) {
   return m ? m[0] : s(ans);
 }
 
+/* 外来题库字段兼容（v18.48）：AI 生成的题库常写 question / analysis / option_analysis /
+   options:[{key,text}] / single_choice 等，不是刷题鸭的 stem / explanation / 字符串数组 /
+   single|judge|essay。以前导入后题干全空、被去重过滤掉，看起来就像「导入不进去」。
+   这里在 normQ 入口做只读适配，不改原对象、不碰已有题库格式。 */
+const Q_TYPE_ALIAS = {
+  'single': 'single', 'single_choice': 'single', 'single-choice': 'single', 'choice': 'single',
+  'multiple': 'multiple', 'multiple_choice': 'multiple', 'multi': 'multiple', 'multi_choice': 'multiple',
+  'judge': 'judge', 'true_false': 'judge', 'true-false': 'judge', 'tf': 'judge', 'boolean': 'judge',
+  'blank': 'blank', 'fill_blank': 'blank', 'fill-in': 'blank',
+  'essay': 'essay', 'short_answer': 'essay', 'calculation': 'essay', 'solve': 'essay'
+};
+function exDictToText(d) {
+  if (d == null || d === '') return '';
+  if (typeof d !== 'object' || Array.isArray(d)) return String(d).trim();
+  const rows = [];
+  Object.keys(d).sort().forEach(k => {
+    const L = String(k).trim().toUpperCase().charAt(0);
+    if (!/[A-F]/.test(L)) return;
+    let body = String(d[k] == null ? '' : d[k]).trim();
+    const m = body.match(/^(不正确|不符合|正确|错误|对|错)\s*[。．.：:，,、]?\s*/);
+    const ok = m ? exVerdict(m[1]) : '对';
+    if (m) body = body.slice(m[0].length).trim();
+    rows.push(exStdLine(L, ok, body));
+  });
+  return rows.join('\n');
+}
+function adaptQFields(q) {
+  if (!q || typeof q !== 'object') return q || {};
+  const out = Object.assign({}, q);
+  if (!out.stem && (out.question || out.title)) out.stem = out.question || out.title;
+  const alias = Q_TYPE_ALIAS[String(out.type || '').trim().toLowerCase()];
+  if (alias) out.type = alias;
+  if (Array.isArray(out.options)) {
+    const first = out.options[0];
+    if (first && typeof first === 'object' && !Array.isArray(first)) {
+      out.options = out.options.map(o => String((o && (o.text != null ? o.text :
+        (o.content != null ? o.content : (o.label != null ? o.label : '')))) || '').trim());
+    }
+  } else if (out.options && typeof out.options === 'object') {
+    out.options = Object.keys(out.options).sort().map(k => String(out.options[k] || '').trim());
+  }
+  const ana = out.explanation != null ? String(out.explanation).trim() : '';
+  const body = !ana && out.analysis != null ? String(out.analysis).trim() : '';
+  const perOpt = exDictToText(out.option_analysis);
+  if (perOpt) out.explanation = [ana || body, perOpt].filter(Boolean).join('\n');
+  else if (!ana && body) out.explanation = body;
+  return out;
+}
 function normQ(q) {
-  q = q || {};
+  q = adaptQFields(q);
   const type = TYPES[q.type] ? q.type : 'single';
   const raw = (q.answer === undefined || q.answer === null) ? '' : q.answer;
   let ans;
@@ -5797,7 +5846,8 @@ function csvToQuestions(text) {
 function extractQuestions(data) {
   if (Array.isArray(data)) return { name: '', cat: '', questions: data.map(q => withCat(normQ(q), q)).filter(q => q.stem) };
   if (!data || typeof data !== 'object') throw new Error('文件内容不是有效的题库数据');
-  const name = String(data.name || '').trim(), cat = String(data.cat || '').trim();
+  const name = String(data.name || (data.meta && data.meta.title) || data.title || '').trim();
+  const cat = String(data.cat || '').trim();
   if (Array.isArray(data.cats) && data.cats.length) {
     const out = [];
     data.cats.forEach(c => {
@@ -6226,7 +6276,7 @@ function normalizeExplanation(text) {
       if (cur) groups.push(cur);
       cur = { letter: m[2], verdict: exVerdict(m[3]), body: m[4].trim(), conts: [] };
     } else if (cur) {
-      const add = seg.replace(/^[，；;\s]+|[。\s]+$/g, '');
+      const add = seg.replace(/^[，；;\s]+|\s+$/g, '');
       if (add) cur.conts.push(add);
     } else pre += seg + sepAfter;
   }
