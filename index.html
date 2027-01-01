@@ -1566,9 +1566,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.45';
-const APP_VER_DATE = '12-31';
+const APP_VER = '18.46';
+const APP_VER_DATE = '01-01';
 const APP_VER_LOG = [
+  { v: '18.46', d: '01-01', t: '解析乱序根治：所有导入/编辑/读档统一过 normQ 调 normalizeExplanation，把换行式「A．正确。…」与行内分号串「A 错：…；B 对：…」一次性洗成标准逐项格式「A 对：…/B 错：…」（按原题顺序、附注跟回所属项）；展示层只认这一种格式，按展示映射换算并排序，不再按题库写法打补丁' },
   { v: '18.45', d: '12-31', t: '修「一行分号串起来的逐项解析仍然乱序」：解析里「A 错：…；B 对：…；C 对：…；D 错：…」按展示字母 A→B→C→D 重排，SQL 后面的注释跟回所属选项；多选题正确答案也按展示字母排序，不再出现「D、A」乱序与孤儿行' },
   { v: '18.44', d: '12-31', t: '手机端刷题页排版美化：顶部控制区压成一行（收藏/上一题缩成图标、去掉重复题号）、「✅ 已记熟」钉在题卡右上角不被长考点挤到单独一行、刷题时收起「今日待复习」横幅让吸底操作条紧贴导航条' },
   { v: '18.43', d: '12-31', t: '修「选项乱序后解析里的【选项分析】不跟着变」：逐项行 A．/B．/C．/D． 的开头字母换算成展示字母，并按展示 A→B→C→D 顺序重排，正确答案与解析条目一一对应、有顺序性' },
@@ -3045,7 +3046,7 @@ function normQ(q) {
     stem: String(q.stem || '').trim(),
     options: Array.isArray(q.options) ? q.options.map(o => stripKey(String(o))) : [],
     answer: ans,
-    explanation: String(q.explanation || '').trim(),
+    explanation: normalizeExplanation(String(q.explanation || '').trim()),
     tags: Array.isArray(q.tags) ? q.tags.map(String) : (q.tags ? [String(q.tags)] : []),
     difficulty: Number(q.difficulty) || 3,
     source: q.source || '',
@@ -6159,98 +6160,65 @@ function dispAnswer(q, map) {
 function dispView(q, map) {
   return map ? Object.assign({}, q, { options: dispOptions(q, map), answer: dispAnswer(q, map) }) : q;
 }
-/* 「【选项分析】」逐项行：A．正确。… / B. 错误。… / C、错误：… / D) …
-   题库里的开头字母是原题字母，且按原题 A→B→C→D 排。选项乱序后必须做两件事：
-     ① 开头字母换成展示字母（两边互相对应）；
-     ② 连续 ≥2 条的选项分析按展示字母重排（答案有顺序性，不再「正确答案：B」却先讲 A．正确）。
-   全角句点「．」是这类题库最常见的写法，必须一并认。 */
-function remapOptionAnalysis(text, conv) {
-  // 必须带「正确 / 错误」等判定词，避免把正文里的「A、D 是等幅周期振荡」误当逐项分析
-  const re = /^(\s*)([A-F])(\s*)([．.、:：\)）])(\s*)((?=不正确|不符合|正确|错误|对|错).*)$/;
-  const parsed = String(text == null ? '' : text).split('\n').map(line => {
-    const m = line.match(re);
-    return m
-      ? { lead: m[1], key: conv(m[2]), sp1: m[3], sep: m[4], sp2: m[5], body: m[6], ok: true }
-      : { line, ok: false };
-  });
-  for (let i = 0; i < parsed.length; ) {
-    if (!parsed[i].ok) { i++; continue; }
-    let j = i;
-    while (j < parsed.length && parsed[j].ok) j++;
-    if (j - i >= 2) {
-      const run = parsed.slice(i, j);
-      run.sort((a, b) => 'ABCDEF'.indexOf(a.key) - 'ABCDEF'.indexOf(b.key));
-      for (let k = 0; k < run.length; k++) parsed[i + k] = run[k];
-    }
-    i = j;
-  }
-  return parsed.map(p => p.ok
-    ? p.lead + p.key + p.sp1 + p.sep + p.sp2 + p.body
-    : p.line).join('\n');
-}
-/* 逐项解析写在一行、用分号串起来时（「A 错：…；B 对：…；C 对：…；D 错：…」），
-   explainHTML 按分号拆要点；选项乱序后要点仍是原题顺序（B、A、D、C），
-   且 SQL 语句后的分号会拆出「只查看不改动」这类孤儿行。
-   这里按「选项判定」分组，按展示字母 A→B→C→D 重排，组内附注跟回所属选项。 */
-function orderOptionAnalysis(text) {
-  const raw = String(text == null ? '' : text);
-  const vRe = /^(\s*)([A-F])(\s*)(?:[．.、:：\)）]|(?=不正确|正确|错误|对|错))/;
+/* ============ 逐项解析「入库即规范化」（v18.46 根治，不再按格式打补丁） ============
+   题库里「选项分析」的写法五花八门：
+     ① 换行式：A．正确。… / B. 错误。…（全角句点 + 判定词）
+     ② 行内分号串：A 错：…；B 对：SHOW GRANTS FOR 'reader'@'localhost'; 只查看不改动；…
+   以前每发现一种写法就在展示层补一条正则，越补越绕。现在统一在 normQ（所有导入、
+   编辑、读档的必经之地）调 normalizeExplanation，把逐项解析一次性洗成唯一标准格式：
+     A 对：<说明>
+     B 错：<说明>
+   ——按原题 A→B→C→D 一行一条、判定词统一「对/错」、SQL 等自带分号后面的附注
+   跟回所属选项；普通解析（实测 7217/7358 道）一律原样不动。
+   展示层 explainDispText 只需认这一种格式，按 P.disp 换算开头字母并排序，
+   天然「一对一 + 有顺序性」，以后再有新写法也只改这一处。 */
+const EX_HEAD_RE = /^(\s*)[\(（]?([A-F])[\)）]?(?:\s*[．.、:：\)）]\s*|\s+)(不正确|不符合|正确|错误|对|错)\s*[：:。．,，、]?\s*(.*)$/;
+function exVerdict(w) { return /^(不正确|不符合|错误|错)$/.test(w) ? '错' : '对'; }
+function exStdLine(L, ok, body) { return L + ' ' + ok + '：' + body; }
+function normalizeExplanation(text) {
+  const raw = String(text == null ? '' : text).trim();
+  if (!raw || !/[；;\n]/.test(raw) || !/[A-F]/.test(raw)) return raw;
+  // ① 行内分号串（须切出 ≥2 个不同判定字母）：附注跟回所属选项，按原题字母排成标准多行
   const parts = raw.split(/([；;\n]+)/);
-  const toks = [];
-  for (let i = 0; i < parts.length; i += 2) {
-    const m = parts[i].match(vRe);
-    let letter = m ? m[2] : '';
-    // 「A、D 是…」这类句内并列不是逐项判定，别当选项头
-    if (m && /[．.、:：\)）]/.test(m[4]) && !/^\s*(?:不正确|正确|错误|对|错)/.test(parts[i].slice(m[0].length))) letter = '';
-    toks.push({ text: parts[i], sepAfter: parts[i + 1] || '', letter });
-  }
-  // 拆成「前导 + 若干选项组」，每个组 = 判定行 + 跟在后面的附注行
   const groups = [];
   let pre = '', cur = null;
-  for (const t of toks) {
-    if (t.letter) {
+  for (let i = 0; i < parts.length; i += 2) {
+    const seg = parts[i], sepAfter = parts[i + 1] || '';
+    const m = seg.match(EX_HEAD_RE);
+    if (m) {
       if (cur) groups.push(cur);
-      cur = { letter: t.letter, head: t.text, conts: [], seps: [] };
+      cur = { letter: m[2], verdict: exVerdict(m[3]), body: m[4].trim(), conts: [] };
     } else if (cur) {
-      cur.conts.push(t.text);
-      cur.seps.push(t.sepAfter);
-    } else pre += t.text + t.sepAfter;
+      const add = seg.replace(/^[，；;\s]+|[。\s]+$/g, '');
+      if (add) cur.conts.push(add);
+    } else pre += seg + sepAfter;
   }
   if (cur) groups.push(cur);
-  if (groups.length < 2 || new Set(groups.map(g => g.letter)).size < 2) return raw;
-  // 组间分隔符取原串里最常见的一种（分号或换行）
-  const sepCount = {};
-  for (const t of toks) {
-    if (/[；;\n]/.test(t.sepAfter)) {
-      const k = t.sepAfter === '\n' ? '\n' : '；';
-      sepCount[k] = (sepCount[k] || 0) + 1;
+  if (groups.length >= 2 && new Set(groups.map(g => g.letter)).size >= 2) {
+    groups.sort((a, b) => 'ABCDEF'.indexOf(a.letter) - 'ABCDEF'.indexOf(b.letter));
+    const body = groups.map(g => {
+      let s = g.body;
+      g.conts.forEach(c => { s = s.replace(/[。；;，,\s]+$/, '') + '，' + c; });
+      return exStdLine(g.letter, g.verdict, s);
+    });
+    return (pre.trim() ? pre.replace(/[\s；;]+$/, '') + '\n' : '') + body.join('\n');
+  }
+  // ② 换行式逐项：行首判定行（哪怕只有 1 条、正文为空）就位替换成标准行，保留前导/尾部说明
+  const lines = raw.split('\n');
+  let found = false;
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(EX_HEAD_RE);
+    if (m) {
+      lines[i] = exStdLine(m[2], exVerdict(m[3]), m[4].trim());
+      found = true;
     }
   }
-  const mainSep = (sepCount['；'] || 0) >= (sepCount['\n'] || 0) ? '；' : '\n';
-  groups.sort((a, b) => 'ABCDEF'.indexOf(a.letter) - 'ABCDEF'.indexOf(b.letter));
-  const body = groups.map(g => {
-    let s = g.head;
-    // 只有带附注的组才把句尾句号让位给逗号，孤立组原样保留自己的标点
-    g.conts.forEach((c, i) => {
-      s = s.replace(/[。；;，,\s]+$/, '') + (g.seps[i] === '\n' ? '\n' : '，') +
-        c.replace(/^[，；;\s]+|[。\s]+$/g, '');
-    });
-    return s;
-  });
-  return pre + body.join(mainSep);
+  return found ? lines.join('\n') : raw;
 }
-/* 解析正文里的选项字母引用，在选项乱序后也要跟着换成展示字母：
-   「选 B」「B 项」「（A 错）」「→ B 对、A 错」「A、D 是…」都是原始字母，
-   不换就会出现「正确答案：A」和解析里「（B 对）」自相矛盾。
-   只在明确的「选项引用」上下文替换，AUTO_INCREMENT / NULL / 80(C)5X / β(F) 这类
-   英文词、芯片型号、公式一律不碰；map 为空（判断/填空/简答/没开乱序）时原样返回。 */
-function explainDispText(text, map) {
-  const raw = String(text == null ? '' : text);
-  if (!map) return raw;
-  const inv = {};
-  for (let i = 0; i < map.length; i++) inv[map[i]] = 'ABCDEF'[i];
-  const conv = L => inv[L] || L;
-  return orderOptionAnalysis(remapOptionAnalysis(raw, conv)
+/* 只换算普通解析正文里的选项字母引用（标准逐项行由 explainDispText 单独处理，
+   避免开头字母被二次换算）。AUTO_INCREMENT / NULL / 80(C)5X / β(F) 一律不碰。 */
+function convInlineRefs(text, conv) {
+  return String(text == null ? '' : text)
     // 选 A / 选项 A
     .replace(/(选(?:项)?\s*)([A-F])(?![A-Za-z0-9_])/g, (m, a, L) => a + conv(L))
     // A 项 / A项
@@ -6259,7 +6227,34 @@ function explainDispText(text, map) {
     .replace(/(^|[^A-Za-z0-9_])([A-F])(?=\s*[对错](?![A-Za-z]))/g, (m, a, L) => a + conv(L))
     // 并列组：A、D 是… / A、B、C 都…（整组一起换，别只换头一个）
     .replace(/(^|[^A-Za-z0-9_])([A-F](?:\s*[、,，/]\s*[A-F]){1,5})(?=\s*(?:是|都|均|为|不|等|项|这|两|三))/g,
-      (m, a, grp) => a + grp.replace(/[A-F]/g, conv)));
+      (m, a, grp) => a + grp.replace(/[A-F]/g, conv));
+}
+/* 展示层：先归一化（兜底绕过 normQ 的文本），再按展示映射换算标准逐项行并排序。
+   逐项行与普通正文分别处理、绝不二次换算；map 为空时直接返回规范化文本。 */
+function explainDispText(text, map) {
+  const raw = normalizeExplanation(String(text == null ? '' : text));
+  if (!map) return raw;
+  const inv = {};
+  for (let i = 0; i < map.length; i++) inv[map[i]] = 'ABCDEF'[i];
+  const conv = L => inv[L] || L;
+  const lines = raw.split('\n');
+  const stdRe = /^(\s*)([A-F])(\s+)([对错])(\s*[：:]\s*)(.*)$/;
+  const out = [];
+  for (let i = 0; i < lines.length; ) {
+    if (!stdRe.test(lines[i])) { out.push(convInlineRefs(lines[i], conv)); i++; continue; }
+    const block = [];
+    while (i < lines.length) {
+      const m = lines[i].match(stdRe);
+      if (!m) break;
+      block.push({ lead: m[1], key: conv(m[2]), sp1: m[3], verdict: m[4], sp2: m[5], body: m[6] });
+      i++;
+    }
+    block.sort((a, b) => 'ABCDEF'.indexOf(a.key) - 'ABCDEF'.indexOf(b.key));
+    for (const b of block) {
+      out.push(b.lead + b.key + b.sp1 + b.verdict + b.sp2 + convInlineRefs(b.body, conv));
+    }
+  }
+  return out.join('\n');
 }
 // 按展示字母判分（gradeChoice 本体保持纯函数，单测口径不变）
 function gradeChoiceView(q, picked, idx) {

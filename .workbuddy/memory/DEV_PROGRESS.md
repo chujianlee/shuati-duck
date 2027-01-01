@@ -4,17 +4,17 @@
 > 规则：**每次任务完成必须追加一条，只增不覆**；一行 = 一个独立问题。
 > 闭环口径见 `.workbuddy/skills/shuati-dev-loop/SKILL.md`：一次只解决一个问题 → 加有效测试 → 测试通过 → 写本条 → Git 提交 → 完善 skill。
 
-## 当前基线（2026-12-31）
+## 当前基线（2027-01-01）
 
 | 项 | 值 |
 |---|---|
-| 本地版本 | v18.45（`index.html` + `桌面版/刷题鸭.html`） |
-| Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `ac7d79d` |
-| 单测 | `node tests/unit.js` → 1785 项全绿 |
+| 本地版本 | v18.46（`index.html` + `桌面版/刷题鸭.html`） |
+| Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `5fdbbd4` |
+| 单测 | `node tests/unit.js` → 1801 项全绿 |
 | 闭环验收 | `node tests/dev-loop.js` → 21/21；`v1842-cloud-e2e.js` 15/15（本地 HTML 顶替 + **真 ECS LIVE=1 双端 15/15**）；`v1843-api-test.py` 19/19、`v1843-admin-e2e.js` 14/14、`share-pkg-e2e` 13/13；回归 `v1841-e2e` 12/12 / `v1840-e2e` 13/13 / `v1839-e2e` 14/14 / `v1838-e2e` 13/13 / `v1833-e2e` 10/10 / `mobile-flow-e2e` 15/15 / `desktop-e2e` 15/15 |
 | 线上 | v18.45，SW `shuati-duck-v25`（2026-12-31 统一上线，链接 `?sharecode=IHSDFXOMZA` 不变）；四线 + ECS 一致 |
 | 分享包 | v18.45（`分享包/刷题鸭_分享版_v18.45/` + `.zip`，9 文件 / UTF-8 名标志 / 顶层文件夹，`share-pkg-e2e` 13/13） |
-| 未部署 | 无（线上 workbuddy.host / 分享包 / ECS 均 v18.45；ECS `banks.json` 题库数据、`config.json`、`shares` 与 `/client.zip` v18.45 已就位，服务端 10 份快照与资料删除已生效） |
+| 未部署 | v18.46（本地 + 桌面版已同步，线上 workbuddy.host / 分享包 / ECS 仍 v18.45，待 HP 同意「三处全同步」）；ECS `banks.json` 题库数据、`config.json`、`shares` 与 `/client.zip` v18.45 已就位，服务端 10 份快照与资料删除已生效 |
 
 ## 进度流水（append-only）
 
@@ -103,3 +103,4 @@
 | 12-31 | 部署 | HP 同意 v18.43 与 v18.44「三处全同步」 | v18.43 与 v18.44 先后上线：`.publish/index.html` 同步、SW `v22`→`v23`→`v24`、`workbuddy_sites_deploy` 重发 workbuddy.host（链接不变）、`build-share.js` + `zip-share.py` 重出分享包 v18.43/v18.44 + zip（SOP 版本号自动刷）、`aliyun_deploy.py` 更新 ECS 网页与 `/client.zip`，题库与分享配置不动 | 线上 curl 核验 workbuddy.host v18.44 / SW v24、ECS v18.44、`/admin.html` 与 `/client.zip` 200、9 科与分享链接原样；`LIVE=1 v1842-cloud-e2e` 15/15、`share-pkg-e2e` 13/13、`v1844-mobile-e2e` 18/18、`dev-loop.js` 21/21；五线一致 | `9df7407` |
 | 12-31 | 解析顺序 | HP 再反馈「A、B、C 选项解析下面还是乱序，顺序要视觉观感舒服、答案一对一」 | 定位到题库另一种解析写法：单行分号串 `A 错：…；B 对：SHOW GRANTS FOR 'reader'@'localhost'; 只查看不改动；C 对：…；D 错：…`，v18.43 的逐行 `remapOptionAnalysis` 覆盖不到，且 SQL 自带分号导致 `explainHTML` 拆出「只查看不改动」孤儿行。新增 `orderOptionAnalysis(text)`：按 `[；;\n]` 切分并识别选项判定头，把后续附注并入所属选项、按展示字母 A→B→C→D 重排后按原主分隔符拼回；`explainDispText` 出口再过一遍；同时 `dispAnswer` 对多选题换算后按展示字母排序，消除「正确答案：D、A」 | `unit.js` 1785 项 / `v1845-inline-order-e2e` 25/25（BADC 与 CDAB 两种映射、"A 对→B 错→C 错→D 对" 4 条无孤儿、SQL 附注跟回所属项、正确答案 A、D 有序、未乱序保原样、模考错题回顾与手机端一致、无溢出与 JS 报错 + 桌面/手机截图核验）/ 回归 `v1843-e2e` 16/16、`v1844-mobile-e2e` 18/18；桌面版已同步，线上/分享包/ECS 待同步 | `b9bb463` |
 | 12-31 | 部署 | HP 同意 v18.45「三处全同步」 | `.publish/index.html` 同步 v18.45、SW `v24`→`v25`；workbuddy.host 重发（链接 `?sharecode=IHSDFXOMZA` 不变）；`build-share.js` + `zip-share.py 18.45` 重出分享包与 zip（SOP 版本号自动刷）；`aliyun_deploy.py` 更新 ECS 网页与 `/client.zip` v18.45，题库数据与分享配置不动 | 线上 curl 核验 v18.45 / SW v25；ECS curl 核验 `APP_VER=18.45`、`/admin.html` 200、`/client.zip` 为 v18.45、manifest 9 科 785 题不变；`LIVE=1 v1842-cloud-e2e` 15/15、`share-pkg-e2e` 13/13、`dev-loop.js` 21/21；五线一致 | `1756b3f` |
+| 01-01 | 根治 | HP 选「把解析乱序从打补丁改成根治」：连着 v18.43/v18.45 都在补逐项解析格式，要求一次性解决 | 删掉 `remapOptionAnalysis` 与 `orderOptionAnalysis` 两条运行时补丁，改为 `normalizeExplanation(text)` 挂在 `normQ`（所有导入/编辑/读档的必经之地）：把换行式 `A．正确。…`、行内分号串 `A 错：…；B 对：SHOW GRANTS …; 只查看不改动`、括号式 `(A) 正确：…` 统一洗成唯一标准格式「A 对：…/B 错：…」（原题 A→B→C→D 一行一条、判定词归一、SQL 附注跟回所属项）；展示层 `explainDispText` 只认标准行 + `convInlineRefs` 保守换算正文，逐项行与正文分开处理不二次换算 | 全 7358 道真实题验证：恰好规范化 53 道逐项解析、幂等、普通解析零误伤；`unit.js` 1801 项 / `v1846-e2e` 17/17（读档即规范化 + 导入解析 + BADC/CDAB/DABC 三映射 + 模考错题回顾 + 手机端 + 截图核验）；回归 `v1843` 16/16、`v1845` 25/25、`v1844` 18/18、`v1842-cloud` 15/15、`dev-loop.js` 21/21；桌面版已同步，线上/分享包/ECS 待同步 | 待提交 |
