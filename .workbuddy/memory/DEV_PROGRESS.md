@@ -9,12 +9,12 @@
 | 项 | 值 |
 |---|---|
 | 本地版本 | v18.47（`index.html` + `桌面版/刷题鸭.html`） |
-| Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `9117600` |
+| Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `b689378` |
 | 单测 | `node tests/unit.js` → 1812 项全绿 |
 | 闭环验收 | `node tests/dev-loop.js` → 21/21；`v1842-cloud-e2e.js` 15/15（本地 HTML 顶替 + **真 ECS LIVE=1 双端 15/15**）；`v1843-api-test.py` 19/19、`v1843-admin-e2e.js` 14/14、`share-pkg-e2e` 13/13；回归 `v1841-e2e` 12/12 / `v1840-e2e` 13/13 / `v1839-e2e` 14/14 / `v1838-e2e` 13/13 / `v1833-e2e` 10/10 / `mobile-flow-e2e` 15/15 / `desktop-e2e` 15/15 |
-| 线上 | v18.45，SW `shuati-duck-v25`（2026-12-31 统一上线，链接 `?sharecode=IHSDFXOMZA` 不变） |
-| 分享包 | v18.45（`分享包/刷题鸭_分享版_v18.45/` + `.zip`，9 文件 / UTF-8 名标志 / 顶层文件夹，`share-pkg-e2e` 13/13） |
-| 未部署 | v18.46（解析乱序根治）+ v18.47（手机搬家一键复制）：均已本地 + 桌面版同步、已推送 GitHub，HP 选择 v18.46 先不部署；线上 workbuddy.host / 分享包 / ECS 仍 v18.45，待统一上线（SW `v25`→`v26`）；ECS `banks.json` 题库数据、`config.json`、`shares` 与 `/client.zip` v18.45 已就位，服务端 10 份快照与资料删除已生效 |
+| 线上 | v18.47，SW `shuati-duck-v26`（2027-01-01 统一上线，链接 `?sharecode=IHSDFXOMZA` 不变）；五线一致 |
+| 分享包 | v18.47（`分享包/刷题鸭_分享版_v18.47/` + `.zip`，9 文件 / UTF-8 名标志 / 顶层文件夹，`share-pkg-e2e` 13/13） |
+| 未部署 | 无（线上 workbuddy.host / 分享包 / ECS 均 v18.47；ECS `banks.json` 题库数据、`config.json`、`shares` 与 `/client.zip` v18.47 已就位，服务端 10 份快照与资料删除已生效） |
 
 ## 进度流水（append-only）
 
@@ -105,3 +105,4 @@
 | 12-31 | 部署 | HP 同意 v18.45「三处全同步」 | `.publish/index.html` 同步 v18.45、SW `v24`→`v25`；workbuddy.host 重发（链接 `?sharecode=IHSDFXOMZA` 不变）；`build-share.js` + `zip-share.py 18.45` 重出分享包与 zip（SOP 版本号自动刷）；`aliyun_deploy.py` 更新 ECS 网页与 `/client.zip` v18.45，题库数据与分享配置不动 | 线上 curl 核验 v18.45 / SW v25；ECS curl 核验 `APP_VER=18.45`、`/admin.html` 200、`/client.zip` 为 v18.45、manifest 9 科 785 题不变；`LIVE=1 v1842-cloud-e2e` 15/15、`share-pkg-e2e` 13/13、`dev-loop.js` 21/21；五线一致 | `1756b3f` |
 | 01-01 | 根治 | HP 选「把解析乱序从打补丁改成根治」：连着 v18.43/v18.45 都在补逐项解析格式，要求一次性解决 | 删掉 `remapOptionAnalysis` 与 `orderOptionAnalysis` 两条运行时补丁，改为 `normalizeExplanation(text)` 挂在 `normQ`（所有导入/编辑/读档的必经之地）：把换行式 `A．正确。…`、行内分号串 `A 错：…；B 对：SHOW GRANTS …; 只查看不改动`、括号式 `(A) 正确：…` 统一洗成唯一标准格式「A 对：…/B 错：…」（原题 A→B→C→D 一行一条、判定词归一、SQL 附注跟回所属项）；展示层 `explainDispText` 只认标准行 + `convInlineRefs` 保守换算正文，逐项行与正文分开处理不二次换算 | 全 7358 道真实题验证：恰好规范化 53 道逐项解析、幂等、普通解析零误伤；`unit.js` 1801 项 / `v1846-e2e` 17/17（读档即规范化 + 导入解析 + BADC/CDAB/DABC 三映射 + 模考错题回顾 + 手机端 + 截图核验）；回归 `v1843` 16/16、`v1845` 25/25、`v1844` 18/18、`v1842-cloud` 15/15、`dev-loop.js` 21/21；桌面版已同步，线上/分享包/ECS 待同步 | `959eb4c` |
 | 01-01 | 手机搬家 | HP 选「第三优先：云端的体面和手机端搬家」，按单问题闭环先做能立刻落地的手机端搬家 | 补齐手机搬家闭环：新增 `copyBackupText()` 一键复制完整存档文本（**剔除 `S.ai.key`**，发微信/备忘录不留 Key），与已有「📋 粘贴备份文本」成对；抽屉加 `#btn-copy-backup`，手机端在数据管理首屏加 `#phone-move` 搬家条（「📋 复制备份 / 📋 粘贴备份」，桌面隐藏不破坏瘦身）；`copyOrShow` 支持自定义提示与标题；修正空存档条里「点粘贴复制文字」的写反文案，手机引导与入口卡文案同步改为「复制备份 → 粘贴备份」 | `unit.js` 1812 项 / `v1847-move-e2e` 18/18（手机首屏搬家条可见、复制完整存档剔除 Key、粘贴走覆盖二次确认且「先不覆盖」零改动、桌面搬家条隐藏但抽屉可用、无溢出与 JS 报错 + 手机截图核验）；回归 `v1846` 17/17、`v1843` 16/16、`v1845` 25/25、`v1844` 18/18、`mobile-flow` 15/15、`desktop` 15/15；桌面版已同步，上线待定 | `9117600` |
+| 01-01 | 部署 | HP 同意 v18.46 + v18.47「三处全同步」 | `.publish/index.html` 同步 v18.47、SW `v25`→`v26`；workbuddy.host 重发（链接 `?sharecode=IHSDFXOMZA` 不变）；`build-share.js` + `zip-share.py 18.47` 重出分享包与 zip（SOP 版本号自动刷）；`aliyun_deploy.py` 更新 ECS 网页与 `/client.zip` v18.47，题库数据与分享配置不动 | 线上 curl 核验 v18.47 / SW v26；ECS curl 核验 `APP_VER=18.47`、`/admin.html` 200、`/client.zip` 为 v18.47、manifest 9 科 785 题不变；`LIVE=1 v1842-cloud-e2e` 15/15、`share-pkg-e2e` 13/13、`dev-loop.js` 21/21；五线一致 | 待提交 |
