@@ -2959,7 +2959,7 @@ group('自动备份到文件（数据不丢）');
     eq('触屏且不能自动备份时应引导', R9('shouldShowPhoneDataTip()'), true);
     await R9('showPhoneDataTip()');
     ok('手机引导弹窗出现', R9('$("#modal-root").innerHTML').indexOf('手机上的题，这样保险') >= 0);
-    ok('讲了主屏幕 / 导出 / 粘贴三条路', /加到主屏幕/.test(R9('$("#modal-root").innerHTML')) && /导出备份文件/.test(R9('$("#modal-root").innerHTML')) && /粘贴备份文本/.test(R9('$("#modal-root").innerHTML')));
+    ok('讲了主屏幕 / 复制备份 / 粘贴三条路', /加到主屏幕/.test(R9('$("#modal-root").innerHTML')) && /复制备份/.test(R9('$("#modal-root").innerHTML')) && /粘贴备份/.test(R9('$("#modal-root").innerHTML')));
     eq('弹出即记 seen', R9('S.touchTipSeen'), true);
     eq('再不该弹', R9('shouldShowPhoneDataTip()'), false);
     // 互斥：能自动备份（桌面 Chrome/Edge）的走桌面引导，不弹手机引导
@@ -4178,7 +4178,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.46', /const APP_VER = '18\.46'/.test(html2));
+    ok('版本号升到 18.47', /const APP_VER = '18\.47'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4549,8 +4549,12 @@ group('自动备份到文件（数据不丢）');
     ok('设置页各视图 section 仍成对',
       (html4.match(/<section class="view/g) || []).length === (html4.match(/<\/section>/g) || []).length);
     const dmMain = st.slice(st.indexOf('💾 数据管理'), st.indexOf('id="dm-more-box"'));
-    ok('数据管理主行只留导出/导入/更多', /btn-backup/.test(dmMain) && /btn-restore/.test(dmMain) &&
-      /id="dm-more"/.test(dmMain) && !/btn-wipe/.test(dmMain) && !/btn-paste-restore/.test(dmMain));
+    const dmRow = dmMain.slice(dmMain.indexOf('<div class="row">'), dmMain.indexOf('</div>'));
+    ok('数据管理主行只留导出/导入/更多', /btn-backup/.test(dmRow) && /btn-restore/.test(dmRow) &&
+      /id="dm-more"/.test(dmRow) && !/btn-copy-backup-phone/.test(dmRow));
+    ok('手机搬家条提供复制/粘贴成对入口、抽屉低频项不漏到主区',
+      /id="btn-copy-backup-phone"/.test(dmMain) && /id="btn-paste-restore-phone"/.test(dmMain) &&
+      !/btn-wipe/.test(dmMain) && !/btn-recover/.test(dmMain));
     const dmBox = st.slice(st.indexOf('id="dm-more-box"'));
     ok('低频数据操作收进更多抽屉', ['btn-paste-restore', 'btn-recover', 'btn-slim', 'btn-reorg', 'btn-autobak', 'btn-wipe']
       .every(id => dmBox.indexOf('id="' + id + '"') > 0));
@@ -4796,7 +4800,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsB = require('fs'), pB = require('path');
     const htmlB = fsB.readFileSync(pB.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.46', /const APP_VER = '18\.46'/.test(htmlB));
+    ok('版本号升到 18.47', /const APP_VER = '18\.47'/.test(htmlB));
     ok('新增 pickerSyncExpand', /function pickerSyncExpand\(selId, groups, val, lastVal, expanded\)/.test(htmlB));
     ok('选中值变化时只同步一次自动展开', /if \(pickerSyncExpand\(selId, groups, val, box\._lastVal, PICKER_STATE\.expanded\)\) box\._lastVal = val;/.test(htmlB));
     ok('渲染只认 expanded，不再强制展开当前分类', /const open = !!PICKER_STATE\.expanded\[key\];/.test(htmlB));
@@ -4842,7 +4846,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsC = require('fs'), pC = require('path');
     const htmlC = fsC.readFileSync(pC.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.46', /const APP_VER = '18\.46'/.test(htmlC));
+    ok('版本号升到 18.47', /const APP_VER = '18\.47'/.test(htmlC));
     const secOfC = id => {
       const m = htmlC.match(new RegExp('<section class="view(?: on)?" id="view-' + id + '">'));
       const a = m ? m.index : -1;
@@ -4900,7 +4904,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsD = require('fs'), pD = require('path');
     const htmlD = fsD.readFileSync(pD.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.46', /const APP_VER = '18\.46'/.test(htmlD));
+    ok('版本号升到 18.47', /const APP_VER = '18\.47'/.test(htmlD));
     ok('新增 autoDiscoverShare', /async function autoDiscoverShare\(force\)/.test(htmlD));
     ok('启动立即调用自动发现（下载卡即时显示）', /try \{ autoDiscoverShare\(\); \} catch \(e\) \{\}/.test(htmlD));
     ok('只在 http(s) 下探测自身来源', /location\.protocol/.test(htmlD) && /https\?:\$/.test(htmlD));
@@ -4919,7 +4923,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsE = require('fs'), pE = require('path');
     const htmlE = fsE.readFileSync(pE.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.46', /const APP_VER = '18\.46'/.test(htmlE));
+    ok('版本号升到 18.47', /const APP_VER = '18\.47'/.test(htmlE));
     const m = htmlE.match(/<section class="view(?: on)?" id="view-import">/);
     const a = m ? m.index : -1, b = htmlE.indexOf('</section>', a);
     const imp = a < 0 || b < 0 ? '' : htmlE.slice(a, b);
@@ -4939,7 +4943,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsF = require('fs'), pF = require('path');
     const htmlF = fsF.readFileSync(pF.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.46', /const APP_VER = '18\.46'/.test(htmlF));
+    ok('版本号升到 18.47', /const APP_VER = '18\.47'/.test(htmlF));
     ok('独立统计页已撤掉', !/id="view-stats"/.test(htmlF) && !/data-view="stats"/.test(htmlF));
     const mw = htmlF.match(/<section class="view" id="view-wrong">/);
     const aw = mw ? mw.index : -1, bw = htmlF.indexOf('</section>', aw);
@@ -4989,7 +4993,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsG = require('fs'), pG = require('path');
     const htmlG = fsG.readFileSync(pG.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.46', /const APP_VER = '18\.46'/.test(htmlG));
+    ok('版本号升到 18.47', /const APP_VER = '18\.47'/.test(htmlG));
     ok('默认激活视图是今日', /<section class="view on" id="view-today">/.test(htmlG));
     ok('导入页不再是默认激活', /<section class="view" id="view-import">/.test(htmlG));
     ok('导航第一项是今日', /<button data-view="today" class="on">/.test(htmlG));
@@ -5034,7 +5038,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsH = require('fs'), pH = require('path');
     const htmlH = fsH.readFileSync(pH.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.46', /const APP_VER = '18\.46'/.test(htmlH));
+    ok('版本号升到 18.47', /const APP_VER = '18\.47'/.test(htmlH));
     const m = htmlH.match(/<section class="view" id="view-wrong">/);
     const a = m ? m.index : -1, b = htmlH.indexOf('</section>', a);
     const wr = a < 0 || b < 0 ? '' : htmlH.slice(a, b);
@@ -5076,7 +5080,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsI = require('fs'), pI = require('path');
     const htmlI = fsI.readFileSync(pI.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.46', /const APP_VER = '18\.46'/.test(htmlI));
+    ok('版本号升到 18.47', /const APP_VER = '18\.47'/.test(htmlI));
     ok('新增 originSim', /function originSim\(q, origin\)/.test(htmlI));
     ok('新增 kmPreviewHTML', /function kmPreviewHTML\(q\)/.test(htmlI));
     ok('topicPick 计入与原题相似度', /if \(opts\.origin\) s \+= originSim\(q, opts\.origin\);/.test(htmlI));
@@ -5116,7 +5120,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsJ = require('fs'), pJ = require('path');
     const htmlJ = fsJ.readFileSync(pJ.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.46', /const APP_VER = '18\.46'/.test(htmlJ));
+    ok('版本号升到 18.47', /const APP_VER = '18\.47'/.test(htmlJ));
     ok('新增 shareIdFromUrl', /function shareIdFromUrl\(\)/.test(htmlJ));
     ok('manifest 与 public-banks 都带 ?s= 查询',
       /fetch\('manifest\.json' \+ sq/.test(htmlJ) && /fetch\('public-banks\.json' \+ sq/.test(htmlJ));
@@ -5142,7 +5146,7 @@ group('自动备份到文件（数据不丢）');
     const fsJ = require('fs'), pJ = require('path');
     const htmlJ = fsJ.readFileSync(pJ.join(ROOT, 'index.html'), 'utf8');
     const mob = htmlJ.slice(htmlJ.indexOf('@media (max-width:820px){'), htmlJ.indexOf('/* ==================== 打印复习单'));
-    ok('版本号升到 18.46', /const APP_VER = '18\.46'/.test(htmlJ));
+    ok('版本号升到 18.47', /const APP_VER = '18\.47'/.test(htmlJ));
     ok('手机端解析字号 ≥ 15px（原来 13px）', /\.expl\{padding:12px 13px;font-size:15px\}/.test(mob));
     ok('手机端反馈与结构化解析小字同放大', /\.feedback\{padding:12px 13px;font-size:14\.5px\}/.test(mob) &&
       /\.ex-key\{font-size:13\.5px\}/.test(mob) && /\.exself \.expl,\.exans \.r,\.exmore \.expl\{font-size:14px\}/.test(mob));
@@ -5159,7 +5163,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsK = require('fs'), pK = require('path');
     const htmlK = fsK.readFileSync(pK.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.46', /const APP_VER = '18\.46'/.test(htmlK));
+    ok('版本号升到 18.47', /const APP_VER = '18\.47'/.test(htmlK));
     ok('导航不再有学习统计页签', !/data-view="stats"/.test(htmlK));
     ok('统计视图整段已删', !/id="view-stats"/.test(htmlK) && !/id="s-more-box"/.test(htmlK));
     ok('今日页去掉「看统计」入口', !/id="today-stats"/.test(htmlK));
@@ -5194,7 +5198,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsL = require('fs'), pL = require('path');
     const htmlL = fsL.readFileSync(pL.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.46', /const APP_VER = '18\.46'/.test(htmlL));
+    ok('版本号升到 18.47', /const APP_VER = '18\.47'/.test(htmlL));
     const a = htmlL.indexOf('<section class="view" id="view-wrong">');
     const b = htmlL.indexOf('</section>', a);
     const wg = a < 0 || b < 0 ? '' : htmlL.slice(a, b);
@@ -5228,7 +5232,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsM = require('fs'), pM = require('path');
     const htmlM = fsM.readFileSync(pM.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.46', /const APP_VER = '18\.46'/.test(htmlM));
+    ok('版本号升到 18.47', /const APP_VER = '18\.47'/.test(htmlM));
     ok('题目卡右上角有「✅ 已记熟」按钮，仅未作答且非模考时出现',
       /id="btn-familiar" title="已经记熟，不用再反复复习">✅ 已记熟/.test(htmlM) &&
       /\.q-meta #btn-familiar\{flex:none;margin-left:auto\}/.test(htmlM) &&
@@ -5259,7 +5263,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsN = require('fs'), pN = require('path');
     const htmlN = fsN.readFileSync(pN.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.46', /const APP_VER = '18\.46'/.test(htmlN));
+    ok('版本号升到 18.47', /const APP_VER = '18\.47'/.test(htmlN));
     const mN = htmlN.match(/<section class="view on" id="view-today">/);
     const aN = mN ? mN.index : -1, bN = htmlN.indexOf('</section>', aN);
     const tdN = aN < 0 || bN < 0 ? '' : htmlN.slice(aN, bN);
@@ -5314,7 +5318,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsO = require('fs'), pO = require('path');
     const htmlO = fsO.readFileSync(pO.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.46', /const APP_VER = '18\.46'/.test(htmlO));
+    ok('版本号升到 18.47', /const APP_VER = '18\.47'/.test(htmlO));
     ok('分享链接解析与科目勾选面板齐备',
       /id="btn-cloud-reload"/.test(htmlO) && /id="cloud-hint"/.test(htmlO) &&
       /function shareApiUrlFromInput\(raw\)/.test(htmlO) && /function shareIdFromInput\(raw\)/.test(htmlO) &&
@@ -5553,6 +5557,34 @@ group('自动备份到文件（数据不丢）');
     const R2 = boot({ storage: seed });
     ok('老存档读档时解析已自动规范化',
       /A 对：计量三特征。\nB 错：这只是测量。/.test(R2('S.banks[0].questions[0].explanation')));
+  }
+
+  /* ==================== v18.47 手机搬家：一键复制备份 ==================== */
+  group('v18.47 手机搬家一键复制备份（与粘贴成对、剔除 AI Key）');
+  {
+    const fsS = require('fs'), pS = require('path');
+    const htmlS = fsS.readFileSync(pS.join(ROOT, 'index.html'), 'utf8');
+    ok('新增 copyBackupText 一键复制完整存档', /async function copyBackupText\(\)/.test(htmlS));
+    ok('复制备份剔除 AI Key',
+      /Object\.assign\(\{\}, S, \{ ai: Object\.assign\(\{\}, \(S\.ai \|\| \{\}\), \{ key: '' \}\) \}\)/.test(htmlS));
+    ok('copyOrShow 支持自定义成功提示与标题', /async function copyOrShow\(text, okMsg, title\)/.test(htmlS));
+    ok('复制/粘贴入口齐全（抽屉 + 手机首屏）',
+      ['btn-copy-backup', 'btn-copy-backup-phone', 'btn-paste-restore-phone'].every(id => htmlS.indexOf('id="' + id + '"') >= 0));
+    ok('手机搬家条只在手机端显示',
+      /\.phone-move\{display:none/.test(htmlS) && /@media \(max-width:820px\)\{\s*\.phone-move\{display:block/.test(htmlS));
+    ok('空存档条不再把复制/粘贴写反',
+      htmlS.indexOf('点「📋 复制备份」复制一段文字发微信，在这边点「📋 粘贴备份」') >= 0);
+    ok('手机数据引导改用复制备份而非导出文件',
+      htmlS.indexOf('「📋 复制备份」，') >= 0 && htmlS.indexOf('「📋 粘贴备份」，') >= 0);
+
+    const R = boot({});
+    R('S.ai = { endpoint: "https://x", key: "SECRET_KEY_TEST", model: "m" };');
+    R('copyOrShow = async function(t){ window.__copiedText = t; return true; };');
+    R('copyBackupText()');
+    const copied = JSON.parse(R('window.__copiedText'));
+    eq('复制出来的备份不含 AI Key', copied.ai.key, '');
+    eq('其余 AI 配置照常保留', copied.ai.endpoint + '|' + copied.ai.model, 'https://x|m');
+    eq('复制出来的备份是完整存档', typeof copied.banks + '|' + typeof copied.log, 'object|object');
   }
 
   report();

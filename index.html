@@ -697,6 +697,14 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
   .desk-only{display:none!important}
 }
 
+/* 手机搬家条：只给手机端第一屏用，桌面端收在「⋯ 更多」里不占地方 */
+.phone-move{display:none;padding:10px 12px;margin-top:10px;border-radius:12px;
+  background:linear-gradient(135deg,rgba(124,92,255,.08),rgba(56,189,190,.08));
+  border:1px solid rgba(124,92,255,.18)}
+@media (max-width:820px){
+  .phone-move{display:block}
+}
+
 /* ==================================================================
    练习页：手机上把「跳过 / 提交答案 / 下一题」吸底，拇指刚好够得到
    ================================================================== */
@@ -1292,6 +1300,15 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
           <input type="file" id="restore-file" class="file-hidden"
             accept=".json,application/json,text/plain" />
         </div>
+        <div id="phone-move" class="phone-move">
+          <div class="muted" style="font-size:11.5px;line-height:1.6">
+            📱 <b>换手机 / 清缓存前</b>：点「复制备份」发微信给自己，新设备点「粘贴备份」，不用找文件
+          </div>
+          <div class="row" style="gap:8px;margin-top:8px">
+            <button class="btn sm primary" id="btn-copy-backup-phone">📋 复制备份</button>
+            <button class="btn sm" id="btn-paste-restore-phone">📋 粘贴备份</button>
+          </div>
+        </div>
         <div id="storage-meter" class="muted" style="font-size:11.5px;margin-top:10px"></div>
         <div class="muted" style="font-size:11.5px;margin-top:6px">
           数据只在本机浏览器，<b>换电脑 / 清缓存前先导出一份</b>。
@@ -1299,6 +1316,7 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
         <div id="dm-more-box" class="more-box" style="display:none">
           <div class="row" style="gap:8px;flex-wrap:wrap">
             <span class="more-lab">搬运与找回</span>
+            <button class="btn sm" id="btn-copy-backup" title="一键复制整份备份文本，微信发给自己最方便（不含 AI Key）">📋 复制备份文本</button>
             <button class="btn sm" id="btn-paste-restore" title="手机搬家：复制一段文本就行，不用找文件">📋 粘贴备份文本</button>
             <button class="btn sm" id="btn-recover" title="从自动备份 / 快照里找回">🛟 找回数据</button>
           </div>
@@ -1566,9 +1584,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.46';
+const APP_VER = '18.47';
 const APP_VER_DATE = '01-01';
 const APP_VER_LOG = [
+  { v: '18.47', d: '01-01', t: '手机搬家闭环：新增「📋 复制备份」一键复制完整存档文本（剔除 AI Key），与「📋 粘贴备份」成对；手机端在数据管理首屏显示搬家条，桌面端收进「⋯ 更多」；同步修正手机数据引导与空存档条里复制/粘贴写反的文案' },
   { v: '18.46', d: '01-01', t: '解析乱序根治：所有导入/编辑/读档统一过 normQ 调 normalizeExplanation，把换行式「A．正确。…」与行内分号串「A 错：…；B 对：…」一次性洗成标准逐项格式「A 对：…/B 错：…」（按原题顺序、附注跟回所属项）；展示层只认这一种格式，按展示映射换算并排序，不再按题库写法打补丁' },
   { v: '18.45', d: '12-31', t: '修「一行分号串起来的逐项解析仍然乱序」：解析里「A 错：…；B 对：…；C 对：…；D 错：…」按展示字母 A→B→C→D 重排，SQL 后面的注释跟回所属选项；多选题正确答案也按展示字母排序，不再出现「D、A」乱序与孤儿行' },
   { v: '18.44', d: '12-31', t: '手机端刷题页排版美化：顶部控制区压成一行（收藏/上一题缩成图标、去掉重复题号）、「✅ 已记熟」钉在题卡右上角不被长考点挤到单独一行、刷题时收起「今日待复习」横幅让吸底操作条紧贴导航条' },
@@ -1782,7 +1801,7 @@ function showFreshStartTip() {
       + '<div class="fw-detail">'
       + '这个窗口只看到 8 道内置示例题 —— 手机网页版和电脑双击打开是<b>两套分开的存档</b>，题在另一边。想在这里接着刷，二选一：'
       + '<br>① 去你平时加题的那个打开方式，点「设置 → 数据管理 → ⬇ 导出备份文件」，把文件发到这个设备，回来点「⬆ 导入备份」；'
-      + '<br>② 手机 ↔ 电脑搬家：在那边点「📋 粘贴备份文本」复制一段文字，在这边粘贴即可。'
+      + '<br>② 手机 ↔ 电脑搬家：在那边点「📋 复制备份」复制一段文字发微信，在这边点「📋 粘贴备份」即可。'
       + '<br>想彻底不再丢：在有题的设备上开启「🔒 自动备份到文件」。'
       + '<div class="row"><button id="fresh-import">⬆ 导入备份</button>'
       + '<button id="fresh-paste">📋 粘贴备份文本</button>'
@@ -5146,6 +5165,24 @@ $('#btn-backup').onclick = () => {
   save();
   toast('已导出，出题量变化时记得再导一份');
 };
+/* 手机搬家闭环（v18.47）：手机端导出 .json 不好发微信，一键复制整段文本就行。
+   复制版剔除 ai.key（微信/备忘录不安全），换机后在新设备重填一次即可。
+   粘贴侧沿用已有的 #btn-paste-restore（覆盖恢复会先走二次确认）。 */
+async function copyBackupText() {
+  const n = countQs(S);
+  const safe = Object.assign({}, S, { ai: Object.assign({}, (S.ai || {}), { key: '' }) });
+  const okCopied = await copyOrShow(JSON.stringify(safe, null, 2),
+    '已复制完整备份（' + n + ' 题，不含 AI Key），发微信给自己，新设备点「📋 粘贴备份」',
+    '复制下面的备份文本');
+  if (okCopied) {
+    S.lastExportQ = n;
+    exportNagShown = false;
+    save();
+  }
+}
+$('#btn-copy-backup').onclick = copyBackupText;
+$('#btn-copy-backup-phone').onclick = copyBackupText;
+$('#btn-paste-restore-phone').onclick = () => $('#btn-paste-restore').click();
 
 /* ---------- 📤 共享题库包：只导题目与科目分类，绝不带 Key 和做题进度 ----------
    刻意用顶层 cats（不是 banks）：banks 会被 parseBankFile 误判成「备份」，
@@ -9745,13 +9782,15 @@ function isIOS() {
       (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);   // iPadOS 13+ 伪装成 Mac
   } catch (e) { return false; }
 }
-async function copyOrShow(text) {
+async function copyOrShow(text, okMsg, title) {
   try {
     await navigator.clipboard.writeText(text);
-    toast('已复制，粘贴到微信「文件传输助手」发给自己最稳');
+    toast(okMsg || '已复制，粘贴到微信「文件传输助手」发给自己最稳', 'long');
+    return true;
   } catch (e) {
-    modal('复制下面的网址', '<textarea rows="2" style="width:100%;font-size:13px">' +
+    modal(title || '复制下面的网址', '<textarea rows="2" style="width:100%;font-size:13px">' +
       esc(text) + '</textarea>', null, '关闭');
+    return false;
   }
 }
 /* 二维码：按需从 CDN 懒加载（约 55KB，不影响首屏；unpkg 优先——实测这台机器
@@ -9811,7 +9850,7 @@ function renderEntryCard() {
   if (isLocal) {
     html += '<p class="muted" style="font-size:12.5px;line-height:1.8;margin-bottom:10px">' +
       '你现在是<b>双击本地文件</b>打开的，手机用不了这个地址。手机上刷题请用下面的线上网址——' +
-      '两边的题库各自独立，搬家走「⬆ 导入备份 / 📋 粘贴备份文本」。</p>';
+      '两边的题库各自独立，搬家走「📋 复制备份 / 📋 粘贴备份」。</p>';
   } else {
     html += '<p class="muted" style="font-size:12.5px;line-height:1.8;margin-bottom:10px">' +
       (onPhone
@@ -9891,10 +9930,10 @@ function showPhoneDataTip() {
       '数据 7 天不打开就可能被系统清掉；加了之后跟 App 一样稳，打开还快。' +
       '<span id="pwa-install-slot">' + installBtn + '</span>' +
       '<br><span class="muted" style="font-size:11.5px">错过了也没关系：设置 → 📲 手机端入口，随时能再装。</span></li>' +
-      '<li><b>攒一阵就导出一份</b>：设置 → 数据管理 →「⬇ 导出备份文件」，' +
-      '存到微信「文件传输助手」——换手机、清缓存都不怕，拿文件点「⬆ 导入备份」全量回来</li>' +
-      '<li><b>有电脑常用</b>：设置 → 数据管理 →「📋 粘贴备份文本」，' +
-      '复制一段文字发到微信，另一边粘贴，题库就搬过来了</li></ol>' +
+      '<li><b>攒一阵就复制一份备份</b>：设置 → 数据管理 →「📋 复制备份」，' +
+      '发到微信「文件传输助手」——换手机、清缓存都不怕（不含 AI Key，新设备重填一次）</li>' +
+      '<li><b>换机 / 从电脑搬过来</b>：新设备设置 → 数据管理 →「📋 粘贴备份」，' +
+      '把那段文字贴进去，题库和错题进度全量回来</li></ol>' +
       '<p class="muted" style="font-size:11.5px;line-height:1.7;margin:0">' +
       '顺便：答题时左右滑动题目卡片 = 上一题 / 下一题。</p>',
     () => {
