@@ -4178,7 +4178,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.54', /const APP_VER = '18\.54'/.test(html2));
+    ok('版本号升到 18.55', /const APP_VER = '18\.55'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4800,7 +4800,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsB = require('fs'), pB = require('path');
     const htmlB = fsB.readFileSync(pB.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.54', /const APP_VER = '18\.54'/.test(htmlB));
+    ok('版本号升到 18.55', /const APP_VER = '18\.55'/.test(htmlB));
     ok('新增 pickerSyncExpand', /function pickerSyncExpand\(selId, groups, val, lastVal, expanded\)/.test(htmlB));
     ok('选中值变化时只同步一次自动展开', /if \(pickerSyncExpand\(selId, groups, val, box\._lastVal, PICKER_STATE\.expanded\)\) box\._lastVal = val;/.test(htmlB));
     ok('渲染只认 expanded，不再强制展开当前分类', /const open = !!PICKER_STATE\.expanded\[key\];/.test(htmlB));
@@ -4846,7 +4846,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsC = require('fs'), pC = require('path');
     const htmlC = fsC.readFileSync(pC.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.54', /const APP_VER = '18\.54'/.test(htmlC));
+    ok('版本号升到 18.55', /const APP_VER = '18\.55'/.test(htmlC));
     const secOfC = id => {
       const m = htmlC.match(new RegExp('<section class="view(?: on)?" id="view-' + id + '">'));
       const a = m ? m.index : -1;
@@ -4904,7 +4904,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsD = require('fs'), pD = require('path');
     const htmlD = fsD.readFileSync(pD.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.54', /const APP_VER = '18\.54'/.test(htmlD));
+    ok('版本号升到 18.55', /const APP_VER = '18\.55'/.test(htmlD));
     ok('新增 autoDiscoverShare', /async function autoDiscoverShare\(force\)/.test(htmlD));
     ok('启动立即调用自动发现（下载卡即时显示）', /try \{ autoDiscoverShare\(\); \} catch \(e\) \{\}/.test(htmlD));
     ok('只在 http(s) 下探测自身来源', /location\.protocol/.test(htmlD) && /https\?:\$/.test(htmlD));
@@ -4923,7 +4923,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsE = require('fs'), pE = require('path');
     const htmlE = fsE.readFileSync(pE.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.54', /const APP_VER = '18\.54'/.test(htmlE));
+    ok('版本号升到 18.55', /const APP_VER = '18\.55'/.test(htmlE));
     const m = htmlE.match(/<section class="view(?: on)?" id="view-import">/);
     const a = m ? m.index : -1, b = htmlE.indexOf('</section>', a);
     const imp = a < 0 || b < 0 ? '' : htmlE.slice(a, b);
@@ -4943,7 +4943,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsF = require('fs'), pF = require('path');
     const htmlF = fsF.readFileSync(pF.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.54', /const APP_VER = '18\.54'/.test(htmlF));
+    ok('版本号升到 18.55', /const APP_VER = '18\.55'/.test(htmlF));
     ok('独立统计页已撤掉', !/id="view-stats"/.test(htmlF) && !/data-view="stats"/.test(htmlF));
     const mw = htmlF.match(/<section class="view" id="view-wrong">/);
     const aw = mw ? mw.index : -1, bw = htmlF.indexOf('</section>', aw);
@@ -4993,7 +4993,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsG = require('fs'), pG = require('path');
     const htmlG = fsG.readFileSync(pG.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.54', /const APP_VER = '18\.54'/.test(htmlG));
+    ok('版本号升到 18.55', /const APP_VER = '18\.55'/.test(htmlG));
     ok('默认激活视图是今日', /<section class="view on" id="view-today">/.test(htmlG));
     ok('导入页不再是默认激活', /<section class="view" id="view-import">/.test(htmlG));
     ok('导航第一项是今日', /<button data-view="today" class="on">/.test(htmlG));
@@ -5038,7 +5038,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsH = require('fs'), pH = require('path');
     const htmlH = fsH.readFileSync(pH.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.54', /const APP_VER = '18\.54'/.test(htmlH));
+    ok('版本号升到 18.55', /const APP_VER = '18\.55'/.test(htmlH));
     const m = htmlH.match(/<section class="view" id="view-wrong">/);
     const a = m ? m.index : -1, b = htmlH.indexOf('</section>', a);
     const wr = a < 0 || b < 0 ? '' : htmlH.slice(a, b);
@@ -5080,7 +5080,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsI = require('fs'), pI = require('path');
     const htmlI = fsI.readFileSync(pI.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.54', /const APP_VER = '18\.54'/.test(htmlI));
+    ok('版本号升到 18.55', /const APP_VER = '18\.55'/.test(htmlI));
     ok('新增 originSim', /function originSim\(q, origin\)/.test(htmlI));
     ok('新增 kmPreviewHTML', /function kmPreviewHTML\(q\)/.test(htmlI));
     ok('topicPick 计入与原题相似度', /if \(opts\.origin\) s \+= originSim\(q, opts\.origin\);/.test(htmlI));
@@ -5120,7 +5120,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsJ = require('fs'), pJ = require('path');
     const htmlJ = fsJ.readFileSync(pJ.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.54', /const APP_VER = '18\.54'/.test(htmlJ));
+    ok('版本号升到 18.55', /const APP_VER = '18\.55'/.test(htmlJ));
     ok('新增 shareIdFromUrl', /function shareIdFromUrl\(\)/.test(htmlJ));
     ok('manifest 与 public-banks 都带 ?s= 查询',
       /fetchShareJSON\('manifest\.json' \+ sq/.test(htmlJ) && /fetchShareJSON\('public-banks\.json' \+ sq/.test(htmlJ));
@@ -5146,7 +5146,7 @@ group('自动备份到文件（数据不丢）');
     const fsJ = require('fs'), pJ = require('path');
     const htmlJ = fsJ.readFileSync(pJ.join(ROOT, 'index.html'), 'utf8');
     const mob = htmlJ.slice(htmlJ.indexOf('@media (max-width:820px){'), htmlJ.indexOf('/* ==================== 打印复习单'));
-    ok('版本号升到 18.54', /const APP_VER = '18\.54'/.test(htmlJ));
+    ok('版本号升到 18.55', /const APP_VER = '18\.55'/.test(htmlJ));
     ok('手机端解析字号 ≥ 15px（原来 13px）', /\.expl\{padding:12px 13px;font-size:15px\}/.test(mob));
     ok('手机端反馈与结构化解析小字同放大', /\.feedback\{padding:12px 13px;font-size:14\.5px\}/.test(mob) &&
       /\.ex-key\{font-size:13\.5px\}/.test(mob) && /\.exself \.expl,\.exans \.r,\.exmore \.expl\{font-size:14px\}/.test(mob));
@@ -5163,7 +5163,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsK = require('fs'), pK = require('path');
     const htmlK = fsK.readFileSync(pK.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.54', /const APP_VER = '18\.54'/.test(htmlK));
+    ok('版本号升到 18.55', /const APP_VER = '18\.55'/.test(htmlK));
     ok('导航不再有学习统计页签', !/data-view="stats"/.test(htmlK));
     ok('统计视图整段已删', !/id="view-stats"/.test(htmlK) && !/id="s-more-box"/.test(htmlK));
     ok('今日页去掉「看统计」入口', !/id="today-stats"/.test(htmlK));
@@ -5198,7 +5198,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsL = require('fs'), pL = require('path');
     const htmlL = fsL.readFileSync(pL.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.54', /const APP_VER = '18\.54'/.test(htmlL));
+    ok('版本号升到 18.55', /const APP_VER = '18\.55'/.test(htmlL));
     const a = htmlL.indexOf('<section class="view" id="view-wrong">');
     const b = htmlL.indexOf('</section>', a);
     const wg = a < 0 || b < 0 ? '' : htmlL.slice(a, b);
@@ -5232,7 +5232,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsM = require('fs'), pM = require('path');
     const htmlM = fsM.readFileSync(pM.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.54', /const APP_VER = '18\.54'/.test(htmlM));
+    ok('版本号升到 18.55', /const APP_VER = '18\.55'/.test(htmlM));
     ok('题目卡右上角有「✅ 已记熟」按钮，仅未作答且非模考时出现',
       /id="btn-familiar" title="已经记熟，不用再反复复习">✅ 已记熟/.test(htmlM) &&
       /\.q-meta #btn-familiar\{flex:none;margin-left:auto\}/.test(htmlM) &&
@@ -5263,7 +5263,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsN = require('fs'), pN = require('path');
     const htmlN = fsN.readFileSync(pN.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.54', /const APP_VER = '18\.54'/.test(htmlN));
+    ok('版本号升到 18.55', /const APP_VER = '18\.55'/.test(htmlN));
     const mN = htmlN.match(/<section class="view on" id="view-today">/);
     const aN = mN ? mN.index : -1, bN = htmlN.indexOf('</section>', aN);
     const tdN = aN < 0 || bN < 0 ? '' : htmlN.slice(aN, bN);
@@ -5318,7 +5318,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsO = require('fs'), pO = require('path');
     const htmlO = fsO.readFileSync(pO.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.54', /const APP_VER = '18\.54'/.test(htmlO));
+    ok('版本号升到 18.55', /const APP_VER = '18\.55'/.test(htmlO));
     ok('分享链接解析与科目勾选面板齐备',
       /id="btn-cloud-reload"/.test(htmlO) && /id="cloud-hint"/.test(htmlO) &&
       /function shareApiUrlFromInput\(raw\)/.test(htmlO) && /function shareIdFromInput\(raw\)/.test(htmlO) &&
@@ -5592,7 +5592,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsV = require('fs'), pV = require('path');
     const htmlV = fsV.readFileSync(pV.join(ROOT, 'index.html'), 'utf8');
-    ok('APP_VER 已升级到 18.54', /const APP_VER = '18\.54';/.test(htmlV));
+    ok('APP_VER 已升级到 18.55', /const APP_VER = '18\.55';/.test(htmlV));
     ok('normQ 入口统一适配外来字段', /function normQ\(q\) \{\s*q = adaptQFields\(q\);/.test(htmlV));
     ok('题库名识别 meta.title', /data\.meta && data\.meta\.title/.test(htmlV));
 
@@ -5661,7 +5661,7 @@ group('自动备份到文件（数据不丢）');
   group('v18.49 JSON 带图导入（imgData → IndexedDB → 导出内联）');
   {
     const htmlI = require('fs').readFileSync(require('path').join(ROOT, 'index.html'), 'utf8');
-    ok('APP_VER 已升级到 18.54', /const APP_VER = '18\.54';/.test(htmlI));
+    ok('APP_VER 已升级到 18.55', /const APP_VER = '18\.55';/.test(htmlI));
     ok('IndexedDB 升级到 v3 并建 images 库',
       /db\.open\(AUTOBAK_DB, 3\)/.test(htmlI) && /createObjectStore\(IMG_STORE\)/.test(htmlI));
     ok('共享题库白名单放行 img / imgData', /'needAnswer', 'img', 'imgData'/.test(htmlI));
@@ -5718,7 +5718,7 @@ group('自动备份到文件（数据不丢）');
     const html50 = fs50.readFileSync(p50.join(ROOT, 'index.html'), 'utf8');
     const sw50 = fs50.readFileSync(p50.join(ROOT, '.publish/sw.js'), 'utf8');
     const srv50 = fs50.readFileSync(p50.join(ROOT, '.workbuddy/tmp/shuati_server.py'), 'utf8');
-    ok('APP_VER 升到 18.54', /const APP_VER = '18\.54';/.test(html50));
+    ok('APP_VER 升到 18.55', /const APP_VER = '18\.55';/.test(html50));
     ok('版本说明含本次修复', /分享编辑后立刻重建清单/.test(html50));
     ok('SW 缓存版本升到 v28', /const CACHE = 'shuati-duck-v28'/.test(sw50));
     ok('SW 对清单与题库包走网络优先', /manifest\|public-banks/.test(sw50) && /await fetch\(req\)/.test(sw50));
@@ -5757,7 +5757,7 @@ group('自动备份到文件（数据不丢）');
     const html51 = fs51.readFileSync(p51.join(ROOT, 'index.html'), 'utf8');
     const adm51 = fs51.readFileSync(p51.join(ROOT, '.workbuddy/tmp/admin.html'), 'utf8');
     const srv51 = fs51.readFileSync(p51.join(ROOT, '.workbuddy/tmp/shuati_server.py'), 'utf8');
-    ok('APP_VER 升到 18.54', /const APP_VER = '18\.54';/.test(html51));
+    ok('APP_VER 升到 18.55', /const APP_VER = '18\.55';/.test(html51));
     ok('版本说明含三处白名单一致', /clean_q 白名单补齐 img \/ imgData/.test(html51));
     ok('前端 SHARE_Q_KEYS 放行 img / imgData', /'needAnswer', 'img', 'imgData'/.test(html51));
     ok('管理台 Q_KEYS 放行 img / imgData', /'needAnswer', 'img', 'imgData'/.test(adm51));
@@ -5771,7 +5771,7 @@ group('自动备份到文件（数据不丢）');
     const fs52 = require('fs'), p52 = require('path');
     const html52 = fs52.readFileSync(p52.join(ROOT, 'index.html'), 'utf8');
     const srv52 = fs52.readFileSync(p52.join(ROOT, '.workbuddy/tmp/shuati_server.py'), 'utf8');
-    ok('APP_VER 升到 18.54', /const APP_VER = '18\.54';/.test(html52));
+    ok('APP_VER 升到 18.55', /const APP_VER = '18\.55';/.test(html52));
     ok('版本说明含 gzip', /启用 gzip/.test(html52));
     ok('服务端引入 gzip 模块', /^import gzip$/m.test(srv52));
     ok('按 Accept-Encoding 压缩大响应并声明 Vary',
@@ -5786,7 +5786,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fs53 = require('fs'), p53 = require('path');
     const html53 = fs53.readFileSync(p53.join(ROOT, 'index.html'), 'utf8');
-    ok('APP_VER 升到 18.54', /const APP_VER = '18\.54';/.test(html53));
+    ok('APP_VER 升到 18.55', /const APP_VER = '18\.55';/.test(html53));
     ok('KPI 带迷你进度条样式', /\.kpi \.k-bar i/.test(html53));
     ok('科目卡带建议先刷标记与分隔色', /dk-flag/.test(html53) && /--dk-c:/.test(html53));
     ok('底部快捷条已瘦身', /class="today-quick"/.test(html53));
@@ -5834,7 +5834,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fs54 = require('fs'), p54 = require('path');
     const html54 = fs54.readFileSync(p54.join(ROOT, 'index.html'), 'utf8');
-    ok('APP_VER 升到 18.54', /const APP_VER = '18\.54';/.test(html54));
+    ok('APP_VER 升到 18.55', /const APP_VER = '18\.55';/.test(html54));
     ok('有错题分布条与空态瘦身样式', /id="w-dist"/.test(html54) && /\.w-dist \.wd-bar/.test(html54) && /\.w-empty-slim/.test(html54));
     ok('今日到期/复习卡有独立 id 可显隐', /id="w-due-card"/.test(html54) && /id="w-rev-card"/.test(html54));
     ok('科目色板全局共用', /const DECK_COLORS =/.test(html54) && /DECK_COLORS\[i % DECK_COLORS\.length\]/.test(html54));
@@ -5879,6 +5879,45 @@ group('自动备份到文件（数据不丢）');
     eq('点错因分布直接套用筛选', R('WF.cause'), 'A');
     R('window.__catEl.onclick(); window.__causeEl.onclick();');
     eq('再点一次取消筛选', R('WF.cat') + '|' + R('WF.cause'), '|');
+  }
+
+  /* ==================== v18.55 题库管理可视化 ==================== */
+  group('v18.55 题库管理可视化');
+  {
+    const fs55 = require('fs'), p55 = require('path');
+    const html55 = fs55.readFileSync(p55.join(ROOT, 'index.html'), 'utf8');
+    ok('APP_VER 升到 18.55', /const APP_VER = '18\.55';/.test(html55));
+    ok('正确率微条样式在位', /\.q-acc i\.low\{background:var\(--err\)\}/.test(html55));
+    ok('手机端题库管理按钮收紧', /#bank-mgr \.btn\.sm\{padding:6px 9px/.test(html55));
+
+    const R = boot({});
+    const base = { id:'x1', type:'single', stem:'题目', options:['a','b'], answer:'A',
+      explanation:'', tags:[], difficulty:1, source:'', needAnswer:false, st:{seen:0,ok:0,no:0} };
+    const weak = R(`qItemHTML(Object.assign(${JSON.stringify(base)}, {st:{seen:10,ok:3}}), 0, false, false)`);
+    ok('低正确率题目带红色微条', /class="q-acc"/.test(weak) && /class="low" style="width:30%"/.test(weak));
+    const good = R(`qItemHTML(Object.assign(${JSON.stringify(base)}, {st:{seen:10,ok:9}}), 0, false, false)`);
+    ok('高正确率微条用绿色且 90%', /style="width:90%"/.test(good) && !/class="low"/.test(good));
+    const wm = R(`qItemHTML(Object.assign(${JSON.stringify(base)}, {st:{seen:10,ok:3}}), 0, false, true)`);
+    ok('错题本列表不重复画正确率条', wm.indexOf('class="q-acc"') < 0);
+    const odd = R(`qItemHTML(Object.assign(${JSON.stringify(base)}, {st:{seen:10,ok:30}}), 0, false, false)`);
+    ok('异常正确率限幅 100%', /正确率 100%/.test(odd) && /width:100%/.test(odd));
+
+    R(`S.banks = [
+      { id:'b1', name:'A', cat:'数据库', questions:[${JSON.stringify(base)}] },
+      { id:'b2', name:'B', cat:'信号', questions:[${JSON.stringify(base)}] }
+    ];`);
+    R('renderCatOverview()');
+    const ov = R('$("#cat-overview").innerHTML');
+    ok('分类总览带科目色与点击目标', /data-ov-cat="数据库"/.test(ov) && /background:#6c5ce7/.test(ov) && /background:#0984e3/.test(ov));
+    R(`(function () {
+      var box = document.querySelector('#cat-overview');
+      box._qa = box._qa || {};
+      box._qa['[data-ov-cat]'] = [{ dataset: { ovCat: '信号' }, onclick: null }];
+      renderCatOverview();
+      window.__ovEl = box._qa['[data-ov-cat]'][0];
+    })();`);
+    R('window.__ovEl.onclick()');
+    eq('点分类总览行直接筛该科', R('filters.cat'), '信号');
   }
 
   report();

@@ -509,6 +509,12 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
 .w-dist .wd-cause span:hover,.w-dist .wd-cause span.on{background:var(--brand-soft);color:var(--brand);font-weight:700}
 .w-dist .wd-empty{font-size:12px;color:var(--text-3)}
 .w-empty-slim{font-size:12px;color:var(--text-3);padding:14px 4px;text-align:center;background:var(--surface-2);border-radius:10px}
+/* 题库管理题目列表正确率微条（v18.55） */
+.q-acc{height:3px;border-radius:99px;background:var(--surface-2);margin-top:8px;overflow:hidden}
+.q-acc i{display:block;height:100%;background:var(--ok);border-radius:99px}
+.q-acc i.low{background:var(--err)}
+.ov-row{cursor:pointer}
+.ov-row:hover{background:var(--brand-soft);border-radius:8px}
 #w-flt-now{font-size:12px;line-height:1.7}
 #w-flt-foot .btn{touch-action:manipulation}
 /* ---------- 错因标签（v18.9）----------
@@ -658,6 +664,8 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
   .deck{gap:10px;padding:12px}
   .deck .dk-meta{font-size:11px;max-width:118px}
   .deck .dk-flag{margin-left:0;margin-top:4px}
+  #bank-mgr .row{gap:6px}
+  #bank-mgr .btn.sm{padding:6px 9px;font-size:12px}
   .stat{padding:13px 14px}
   .stat .vl{font-size:22px}
   .empty{padding:30px 14px}
@@ -1616,9 +1624,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.54';
+const APP_VER = '18.55';
 const APP_VER_DATE = '01-02';
 const APP_VER_LOG = [
+  { v: '18.55', d: '01-02', t: '题库管理可视化：题目列表加正确率微条（低于 70% 标红，扫一眼就找出薄弱题）、正确率上限限幅防异常超 100%；分类进度总览改用科目色并支持点行直接筛该科；手机端题库管理顶栏按钮收紧' },
   { v: '18.54', d: '01-02', t: '错题本可视化与瘦身：全部错题上方新增科目占比分布条 + 错因三档分布（点一下直接筛科目/错因，与今日页同科目色）；今日复习为空时整卡收起、空态压成一行淡条，不再占两张大空卡' },
   { v: '18.53', d: '01-02', t: '今日页可视化重做：无到期任务时圆环改显示今日已刷完成度（不再摆刺眼 0%）、4 张数据卡加迷你进度条、科目卡加粗渐变条与「建议先刷」标记和错题数、7 天图空态提示、底部快捷条瘦身，并对缺字段的旧日志兜底防 undefined' },
   { v: '18.52', d: '01-02', t: '云端分享传输加固：动态题库包 / 清单按 Accept-Encoding 启用 gzip（大包 1.3MB → 约百 KB），手机端弱网载入更快更不易断；浏览器自动解压，前端零改动' },
@@ -4567,16 +4576,21 @@ function catOverview() {
 function renderCatOverview() {
   const box = $('#cat-overview');
   if (!box) return;
-  box.innerHTML = catOverview().map(o => {
+  box.innerHTML = catOverview().map((o, i) => {
     const done = o.q - o.need;
     const pct = o.q ? Math.round(done / o.q * 100) : 100;
-    return '<div class="ov-row">' +
+    return '<div class="ov-row" data-ov-cat="' + esc(o.cat) + '" title="点一下只看这一科">' +
       '<span class="ov-cat">' + (o.cat === DEFAULT_CAT ? '未分类' : '📁 ' + esc(o.cat)) + '</span>' +
       '<span class="ov-stat">题库 ' + o.banks + ' · 题 ' + o.q + '</span>' +
-      '<span class="ov-bar"><i style="width:' + pct + '%"></i></span>' +
+      '<span class="ov-bar"><i style="width:' + pct + '%;background:' + DECK_COLORS[i % DECK_COLORS.length] + '"></i></span>' +
       '<span class="ov-need ' + (o.need ? 'has' : '') + '">' + (o.need ? '待补 ' + o.need : '已完善') + '</span>' +
       '</div>';
   }).join('');
+  $$('[data-ov-cat]', box).forEach(el => el.onclick = () => {
+    const c = el.dataset.ovCat;
+    filters.cat = filters.cat === c ? '' : c;
+    renderCatBar(); renderQList(); syncFilterClear();
+  });
 }
 $('#bank-sel').onchange = e => { S.activeBank = e.target.value; filters.cat = ''; save(); renderLibrary(); };
 
@@ -5071,7 +5085,7 @@ function filtered() {
 }
 
 function qItemHTML(q, i, pendingMode, wrongMode) {
-  const acc = q.st.seen ? Math.round(q.st.ok / q.st.seen * 100) : 0;
+  const acc = q.st.seen ? Math.min(100, Math.round(q.st.ok / q.st.seen * 100)) : 0;
   const ansTxt = Array.isArray(q.answer) ? q.answer.join('、') : q.answer;
   const pick = selecting ? '<input type="checkbox" class="q-pick" data-q="' + q.id + '"' +
     (picked.has(q.id) ? ' checked' : '') + ' />' : '';
@@ -5093,6 +5107,8 @@ function qItemHTML(q, i, pendingMode, wrongMode) {
         (q.wrong ? '<span class="chip err">错 ' + q.wrong.cnt + ' 次</span>' : '') +
         (q.cause ? '<span class="chip warn" title="' + esc(CAUSE_TIP[q.cause] || '') + '">🏷️ ' + CAUSES[q.cause] + '</span>' : '') +
       '</div>' +
+      (!wrongMode && q.st.seen ? '<div class="q-acc" title="累计正确率 ' + acc + '%"><i class="' +
+        (acc < 70 ? 'low' : '') + '" style="width:' + acc + '%"></i></div>' : '') +
       (wrongMode ? causeChipsHTML(q) : '') +
     '</div>' +
     '<div class="acts">' +
