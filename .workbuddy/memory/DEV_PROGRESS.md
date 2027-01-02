@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | 本地版本 | v18.55（`index.html` + `桌面版/刷题鸭.html`） |
-| Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `b9d1bba` |
+| Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `feaa269` |
 | 单测 | `node tests/unit.js` → 1926 项全绿 |
 | 闭环验收 | `node tests/dev-loop.js` → 21/21；`v1842-cloud-e2e.js` 15/15（本地 HTML 顶替 + **真 ECS LIVE=1 双端 15/15**）；`v1843-api-test.py` 19/19、`v1843-admin-e2e.js` 14/14、`share-pkg-e2e` 13/13；回归 `v1841-e2e` 12/12 / `v1840-e2e` 13/13 / `v1839-e2e` 14/14 / `v1838-e2e` 13/13 / `v1833-e2e` 10/10 / `mobile-flow-e2e` 15/15 / `desktop-e2e` 15/15 |
 | 线上 | v18.52，SW `shuati-duck-v28`（2027-01-02 三处全同步上线，链接 `?sharecode=IHSDFXOMZA` 不变）；五线一致 |
@@ -115,4 +115,4 @@
 | 01-02 | 部署 | HP 同意 v18.49～v18.52「三处全同步」上线 | `.publish/index.html` 同步 v18.52、SW `v27`→`v28`；workbuddy.host 重发（链接 `?sharecode=IHSDFXOMZA` 不变）；`build-share.js` + `zip-share.py 18.52` 重出分享包与 zip（SOP 版本号自动刷）；`aliyun_deploy.py` 同步 ECS 网页、新 `server.py`（分享更新同步 + 图片白名单 + gzip）、SW v28 与 `/client.zip` v18.52，题库数据与分享配置不动 | 线上 curl 核验 v18.52 / SW v28；ECS 核验 v18.52 / SW v28 / `no-store` + `gzip`（医学 1.3MB→247KB）/ 3 条分享 200；`LIVE=1 v1842-cloud-e2e` 15/15、`share-pkg-e2e` 13/13、`dev-loop.js` 21/21；五线一致 | `efd46fb` |
 | 01-02 | 可视化 | HP 反馈「整体比较一般，比如可视化、错题本、题库管理」；先真浏览器三屏截图审查，确认今日页明明刷了 32 题圆环却摆 0%、7 天柱差异弱、5 个科目长得一模一样看不出主攻哪科 | `APP_VER` 18.53：无到期时圆环改显示今日已刷完成度（30 题一日目标），已刷够到期时标题改「今天到期的 N 题已刷够 🎉」与 100% 自洽；4 张 KPI 加迷你进度条并对缺字段的旧日志兜底防 `undefined`；科目卡加粗 8px 彩色渐变条 + 「🔖 建议先刷」+「已掌握 X/Y 题 · 错题 Z 道」，按到期优先/掌握度低排序；7 天图无数据给空态提示；底部工具卡收成一行淡色快捷条 | `unit.js` 1903 项 / 桌面与手机双端截图核验 / `dev-loop.js` 21/21；桌面版已同步，线上/分享包/ECS 待部署 | `e65aa3d` |
 | 01-02 | 错题本可视化 | 截图审查发现「今日复习」空态占一整张 ~180px 大卡，全部错题 15 组同高平铺看不出主攻哪科 | `APP_VER` 18.54：抽出全局 `DECK_COLORS` 与今日页共用科目色；全部错题上方新增 `#w-dist` 科目占比分布条 + 图例 + 错因三档分布，点色段/图例直接筛科目或错因（再点取消），统计全量错题不受当前筛选影响；今日复习为 0 时整卡 `#w-rev-card` 收起，两个空态压成一行 `.w-empty-slim` 淡条（保留「答对后会自动排进来」说明） | `unit.js` 1917 项 / 桌面与手机双端截图核验 / `dev-loop.js` 21/21；桌面版已同步，线上/分享包/ECS 待部署 | `b9d1bba` |
-| 01-02 | 题库可视化 | 三屏审查题库管理：题目只有彩色正确率数字 chip、异常数据能显示 >100%、分类总览默认收起且单色、手机顶栏按钮占多行 | `APP_VER` 18.55：`qItemHTML` 正确率限幅 100% 并新增 `.q-acc` 3px 微条（<70% 标红，仅题库管理列表显示避免错题本重复）；`renderCatOverview` 改用 `DECK_COLORS` 科目色且点行直接筛该科（仍默认收起尊重界面减法）；手机端 `#bank-mgr` 按钮收紧 | `unit.js` 1926 项 / 桌面与手机双端截图核验 / `dev-loop.js` 21/21；桌面版已同步，线上/分享包/ECS 待部署 | 待提交 |
+| 01-02 | 题库可视化 | 三屏审查题库管理：题目只有彩色正确率数字 chip、异常数据能显示 >100%、分类总览默认收起且单色、手机顶栏按钮占多行 | `APP_VER` 18.55：`qItemHTML` 正确率限幅 100% 并新增 `.q-acc` 3px 微条（<70% 标红，仅题库管理列表显示避免错题本重复）；`renderCatOverview` 改用 `DECK_COLORS` 科目色且点行直接筛该科（仍默认收起尊重界面减法）；手机端 `#bank-mgr` 按钮收紧 | `unit.js` 1926 项 / 桌面与手机双端截图核验 / `dev-loop.js` 21/21；桌面版已同步，线上/分享包/ECS 待部署 | `feaa269` |
