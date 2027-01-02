@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | 本地版本 | v18.53（`index.html` + `桌面版/刷题鸭.html`） |
-| Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `efd46fb` |
+| Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `e65aa3d` |
 | 单测 | `node tests/unit.js` → 1903 项全绿 |
 | 闭环验收 | `node tests/dev-loop.js` → 21/21；`v1842-cloud-e2e.js` 15/15（本地 HTML 顶替 + **真 ECS LIVE=1 双端 15/15**）；`v1843-api-test.py` 19/19、`v1843-admin-e2e.js` 14/14、`share-pkg-e2e` 13/13；回归 `v1841-e2e` 12/12 / `v1840-e2e` 13/13 / `v1839-e2e` 14/14 / `v1838-e2e` 13/13 / `v1833-e2e` 10/10 / `mobile-flow-e2e` 15/15 / `desktop-e2e` 15/15 |
 | 线上 | v18.52，SW `shuati-duck-v28`（2027-01-02 三处全同步上线，链接 `?sharecode=IHSDFXOMZA` 不变）；五线一致 |
@@ -113,4 +113,4 @@
 | 01-02 | 云端带图 | 继续查整体链路：v18.49 已放行前端 `SHARE_Q_KEYS` 与管理台 `Q_KEYS` 的 `img`/`imgData`，但 ECS `shuati_server.py` 的 `Q_KEYS` 仍是旧 9 字段，`clean_q()` 会把带图题目一上传就洗掉图片 | `APP_VER` 18.51：`shuati_server.py` 的 `Q_KEYS` 补齐 `img`、`imgData`，三处白名单一致；上传与分享（默认 `/public-banks.json` 与 `/public-banks.json?s=`）完整保留内联图片 | `unit.js` 1881 项 / `v1851-cloud-img-e2e` 7/7（隔离真服务端：上传带图题库后默认包与指定分享包都保留 `imgData` 与 `im_` 短 ID）；桌面版已同步，线上/分享包/ECS 待部署 | `c1edc44` |
 | 01-02 | 云端传输 | 大分享包（医学 2039 题 1.3MB，带图后更大）经 HTTP/1.0 明文传输，手机弱网慢且易断，体感「分享不稳」 | `APP_VER` 18.52：`shuati_server.py` 引入 gzip，`_send()` 按 `Accept-Encoding` 对 >1KB 动态 JSON 压缩并声明 `Content-Encoding: gzip` + `Vary`，仍带 `no-store`；浏览器自动解压，前端零改动 | `unit.js` 1886 项 / `v1852-gzip-e2e` 9/9（2000 题 793037→7702 字节即 1%、1f8b 魔数、解压内容与 identity 完全一致、长度自洽）；桌面版已同步，线上/分享包/ECS 待部署 | `9b44f7f` |
 | 01-02 | 部署 | HP 同意 v18.49～v18.52「三处全同步」上线 | `.publish/index.html` 同步 v18.52、SW `v27`→`v28`；workbuddy.host 重发（链接 `?sharecode=IHSDFXOMZA` 不变）；`build-share.js` + `zip-share.py 18.52` 重出分享包与 zip（SOP 版本号自动刷）；`aliyun_deploy.py` 同步 ECS 网页、新 `server.py`（分享更新同步 + 图片白名单 + gzip）、SW v28 与 `/client.zip` v18.52，题库数据与分享配置不动 | 线上 curl 核验 v18.52 / SW v28；ECS 核验 v18.52 / SW v28 / `no-store` + `gzip`（医学 1.3MB→247KB）/ 3 条分享 200；`LIVE=1 v1842-cloud-e2e` 15/15、`share-pkg-e2e` 13/13、`dev-loop.js` 21/21；五线一致 | `efd46fb` |
-| 01-02 | 可视化 | HP 反馈「整体比较一般，比如可视化、错题本、题库管理」；先真浏览器三屏截图审查，确认今日页明明刷了 32 题圆环却摆 0%、7 天柱差异弱、5 个科目长得一模一样看不出主攻哪科 | `APP_VER` 18.53：无到期时圆环改显示今日已刷完成度（30 题一日目标），已刷够到期时标题改「今天到期的 N 题已刷够 🎉」与 100% 自洽；4 张 KPI 加迷你进度条并对缺字段的旧日志兜底防 `undefined`；科目卡加粗 8px 彩色渐变条 + 「🔖 建议先刷」+「已掌握 X/Y 题 · 错题 Z 道」，按到期优先/掌握度低排序；7 天图无数据给空态提示；底部工具卡收成一行淡色快捷条 | `unit.js` 1903 项 / 桌面与手机双端截图核验 / `dev-loop.js` 21/21；桌面版已同步，线上/分享包/ECS 待部署 | 待提交 |
+| 01-02 | 可视化 | HP 反馈「整体比较一般，比如可视化、错题本、题库管理」；先真浏览器三屏截图审查，确认今日页明明刷了 32 题圆环却摆 0%、7 天柱差异弱、5 个科目长得一模一样看不出主攻哪科 | `APP_VER` 18.53：无到期时圆环改显示今日已刷完成度（30 题一日目标），已刷够到期时标题改「今天到期的 N 题已刷够 🎉」与 100% 自洽；4 张 KPI 加迷你进度条并对缺字段的旧日志兜底防 `undefined`；科目卡加粗 8px 彩色渐变条 + 「🔖 建议先刷」+「已掌握 X/Y 题 · 错题 Z 道」，按到期优先/掌握度低排序；7 天图无数据给空态提示；底部工具卡收成一行淡色快捷条 | `unit.js` 1903 项 / 桌面与手机双端截图核验 / `dev-loop.js` 21/21；桌面版已同步，线上/分享包/ECS 待部署 | `e65aa3d` |
