@@ -210,6 +210,14 @@ label.fld{display:block;font-size:12px;color:var(--text-2);margin-bottom:5px}
 .q-meta #btn-familiar{flex:none;margin-left:auto}
 /* 题目切换入场过渡，提升流畅度 */
 #p-card.q-anim{animation:qIn .26s cubic-bezier(.22,.61,.36,1)}
+.q-img{display:block;max-width:100%;max-height:280px;margin:10px 0 4px;border-radius:10px;cursor:zoom-in;
+  background:var(--surface-2);border:1px solid var(--border);object-fit:contain}
+.q-img:not(.loaded){opacity:.25}
+.q-img.missing{opacity:.35;cursor:not-allowed}
+#img-lightbox{position:fixed;inset:0;z-index:350;display:none;align-items:center;justify-content:center;
+  padding:20px;background:rgba(10,12,24,.86);cursor:zoom-out}
+#img-lightbox.on{display:flex}
+#img-lightbox img{max-width:96vw;max-height:92vh;object-fit:contain;border-radius:8px}
 @keyframes qIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
 /* 收藏按钮 */
 .btn.star.on{background:var(--warn-soft);color:var(--warn);border-color:var(--warn-soft)}
@@ -1371,6 +1379,7 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
   </main>
 </div>
 <div id="modal-root"></div>
+<div id="img-lightbox" title="点击关闭"></div>
 <div id="toast-root"></div>
 
 <script>
@@ -1584,9 +1593,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.48';
-const APP_VER_DATE = '01-01';
+const APP_VER = '18.49';
+const APP_VER_DATE = '01-02';
 const APP_VER_LOG = [
+  { v: '18.49', d: '01-02', t: 'JSON 带图导入：题目支持 imgData（Base64 DataURL）内联图片，导入时压缩存进 IndexedDB、S 里只留短 ID 不撑爆 5MB；刷题页与模考错题回顾显示图片并可点击放大；导出题库/备份/共享包/云端上传自动内联回 imgData，发给别人不丢图' },
   { v: '18.48', d: '01-01', t: '修外来 JSON 题库「格式合法却导入不进去」：normQ 入口兼容 question/analysis/option_analysis、options:[{key,text}]、single_choice/true_false/short_answer/calculation 等常见字段，逐项解析字典并进标准格式；题库名支持 meta.title' },
   { v: '18.47', d: '01-01', t: '手机搬家闭环：新增「📋 复制备份」一键复制完整存档文本（剔除 AI Key），与「📋 粘贴备份」成对；手机端在数据管理首屏显示搬家条，桌面端收进「⋯ 更多」；同步修正手机数据引导与空存档条里复制/粘贴写反的文案' },
   { v: '18.46', d: '01-01', t: '解析乱序根治：所有导入/编辑/读档统一过 normQ 调 normalizeExplanation，把换行式「A．正确。…」与行内分号串「A 错：…；B 对：…」一次性洗成标准逐项格式「A 对：…/B 错：…」（按原题顺序、附注跟回所属项）；展示层只认这一种格式，按展示映射换算并排序，不再按题库写法打补丁' },
@@ -2262,6 +2272,7 @@ const AUTOBAK_KEY = 'autobak';
 /* 本机第二副本（IndexedDB）：不依赖任何用户授权，和 localStorage 是两套存储。
    localStorage 被「清除网站数据」清掉、或配额写满时，这份往往还在 —— 开机能一键捞回来。 */
 const MIRROR_STORE = 'mirror';
+const IMG_STORE = 'images';
 const MIRROR_KEY = 'last';
 const MIRROR_GAP = 5000;         // 两次镜像写入最小间隔（答题是高频操作）
 const AUTOBAK_GAP = 3000;        // 两次写入最小间隔（答题是高频操作，不必每题都写）
@@ -2289,11 +2300,12 @@ const autoBakStore = (() => {
     const db = idb();
     if (!db) return Promise.resolve(null);
     return new Promise((res, rej) => {
-      // 版本 2：新增 mirror 库（老库只剩 handles，升级时补建，不能删老库）
-      const rq = db.open(AUTOBAK_DB, 2);
+      // 版本 3：v18.49 新增 images 库（题目图片只进 IndexedDB，不进 localStorage）
+      const rq = db.open(AUTOBAK_DB, 3);
       rq.onupgradeneeded = () => {
         try { if (!rq.result.objectStoreNames.contains(AUTOBAK_STORE)) rq.result.createObjectStore(AUTOBAK_STORE); } catch (e) {}
         try { if (!rq.result.objectStoreNames.contains(MIRROR_STORE)) rq.result.createObjectStore(MIRROR_STORE); } catch (e) {}
+        try { if (!rq.result.objectStoreNames.contains(IMG_STORE)) rq.result.createObjectStore(IMG_STORE); } catch (e) {}
       };
       rq.onsuccess = () => res(rq.result);
       rq.onerror = () => rej(rq.error || new Error('indexedDB 失败'));
@@ -2327,6 +2339,8 @@ const autoBakStore = (() => {
     mirrorGet() { return readKey(MIRROR_STORE, MIRROR_KEY); },
     mirrorPut(rec) { return writeKey(MIRROR_STORE, MIRROR_KEY, rec); },
     mirrorClear() { return writeKey(MIRROR_STORE, MIRROR_KEY, null); },
+    imgPut(id, dataUrl) { return writeKey(IMG_STORE, id, dataUrl); },
+    imgGet(id) { return readKey(IMG_STORE, id); },
     get() {
       return openDb().then(d => {
         if (!d) return mem;
@@ -2358,6 +2372,188 @@ const autoBakStore = (() => {
     }
   };
 })();
+
+/* ==================== 题目图片（v18.49）：JSON 内联 → IndexedDB → 导出再内联 ====================
+   铁律：图片二进制绝不进 localStorage。S 里只留 'im_xxx' 短 ID，
+   导入时把 imgData（DataURL）压缩后写进 IndexedDB；导出/分享/备份时再把 ID 换回 imgData。
+   5MB 上限、_bak/_snaps/镜像/自动备份全不受影响，JSON 文件照样能带图发给别人。 */
+const IMG_CACHE = new Map();
+const IMG_ID_RE = /^im_[A-Za-z0-9_-]+$/;
+const DATA_IMG_RE = /^data:image\/(?:png|jpe?g|gif|webp|bmp);base64,[A-Za-z0-9+/=\s]+$/i;
+let imgSeq = 0;
+function newImgId() {
+  return 'im_' + Date.now().toString(36) + '_' + (++imgSeq).toString(36) +
+    '_' + Math.random().toString(36).slice(2, 6);
+}
+function isDataImg(v) { return DATA_IMG_RE.test(String(v || '').trim()); }
+function compressImgDataUrl(dataUrl, maxSide, quality) {
+  const src = String(dataUrl || '').trim();
+  if (!isDataImg(src)) return Promise.resolve('');
+  const cap = Number(maxSide) || 1200, q = quality == null ? 0.78 : quality;
+  if (typeof document === 'undefined' || !document.createElement) return Promise.resolve(src);
+  return new Promise(res => {
+    try {
+      const img = new Image();
+      img.onerror = () => res(src);
+      img.onload = () => {
+        try {
+          const w = img.naturalWidth || img.width || 0, h = img.naturalHeight || img.height || 0;
+          if (!w || !h) return res(src);
+          const scale = Math.min(1, cap / Math.max(w, h));
+          const cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+          const cv = document.createElement('canvas');
+          cv.width = cw; cv.height = ch;
+          const cx = cv.getContext && cv.getContext('2d');
+          if (!cx) return res(src);
+          cx.drawImage(img, 0, 0, cw, ch);
+          const mime = /^data:image\/png/i.test(src) ? 'image/png' : 'image/jpeg';
+          const out = cv.toDataURL(mime, q);
+          res(out && out.length < src.length ? out : src);
+        } catch (e) { res(src); }
+      };
+      img.src = src;
+    } catch (e) { res(src); }
+  });
+}
+async function imgPut(id, dataUrl) {
+  const id2 = IMG_ID_RE.test(String(id || '')) ? String(id) : newImgId();
+  IMG_CACHE.set(id2, dataUrl);
+  await autoBakStore.imgPut(id2, dataUrl);
+  return id2;
+}
+function imgGetSync(id) { return IMG_CACHE.get(String(id || '')) || ''; }
+async function imgGet(id) {
+  const k = String(id || '');
+  if (IMG_CACHE.has(k)) return IMG_CACHE.get(k);
+  const v = await autoBakStore.imgGet(k);
+  if (v) IMG_CACHE.set(k, v);
+  return v || '';
+}
+function inlineImgOf(q) {
+  if (!q || typeof q !== 'object') return '';
+  const cands = [q.imgData, q.image, q.img_url, q.img, q.imageData];
+  for (const c of cands) if (isDataImg(c)) return String(c).trim();
+  return '';
+}
+/* 导入前调用：把每题的 data:image 内联图压进 IDB、换成短 ID，原地改题目对象 */
+async function absorbImages(arr) {
+  if (!Array.isArray(arr)) return 0;
+  let n = 0;
+  for (const q of arr) {
+    const inline = inlineImgOf(q);
+    if (!inline) continue;
+    const data = await compressImgDataUrl(inline);
+    if (!data) continue;
+    const id = await imgPut('', data);
+    ['imgData', 'image', 'img_url', 'imageData'].forEach(k => { if (q[k] !== undefined) delete q[k]; });
+    q.img = id;
+    n++;
+  }
+  return n;
+}
+async function absorbImagesInState(d) {
+  if (!d || !Array.isArray(d.banks)) return 0;
+  let n = 0;
+  for (const b of d.banks) if (b && Array.isArray(b.questions)) n += await absorbImages(b.questions);
+  return n;
+}
+/* 必须在 parseBankFile / parseQuestions（内部走 normQ 白名单）之前调用：
+   先解析原始 JSON 文本把 imgData 拆进 IDB、换成 img ID，再交给常规解析。
+   否则 imgData 会在 normQ 重建时被洗掉，导入后就没图了。 */
+async function absorbImagesInText(text) {
+  let d;
+  try {
+    const s = String(text || '').replace(/^\uFEFF/, '')
+      .replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+    d = JSON.parse(s);
+  } catch (e) { return String(text || ''); }   // CSV / 非 JSON 原样交回
+  const arrs = [];
+  if (Array.isArray(d)) arrs.push(d);
+  else if (d && typeof d === 'object') {
+    if (Array.isArray(d.questions)) arrs.push(d.questions);
+    if (Array.isArray(d.data)) arrs.push(d.data);
+    if (Array.isArray(d.cats)) (d.cats || []).forEach(c => c && Array.isArray(c.questions) && arrs.push(c.questions));
+  }
+  let n = 0;
+  for (const arr of arrs) n += await absorbImages(arr);
+  return n ? JSON.stringify(d) : String(text || '');
+}
+async function ensureImgCache(d) {
+  const ids = new Set();
+  const scan = arr => (Array.isArray(arr) ? arr : []).forEach(q => {
+    if (q && IMG_ID_RE.test(String(q.img || '')) && !IMG_CACHE.has(q.img)) ids.add(q.img);
+  });
+  if (d && Array.isArray(d.banks)) d.banks.forEach(b => b && scan(b.questions));
+  else scan(d);
+  await Promise.all(Array.from(ids).map(id => imgGet(id)));
+}
+/* 导出前调用：深拷贝并把 img ID 换回 imgData，不污染 S */
+function transformHydrated(obj) {
+  const copy = JSON.parse(JSON.stringify(obj || {}));
+  const walk = arr => {
+    if (!Array.isArray(arr)) return;
+    arr.forEach(q => {
+      if (!q || typeof q !== 'object') return;
+      const inline = inlineImgOf(q);
+      if (inline) q.imgData = inline;
+      else if (IMG_ID_RE.test(String(q.img || ''))) {
+        const data = imgGetSync(q.img);
+        if (data) q.imgData = data;
+      }
+      ['img', 'image', 'img_url', 'imageData'].forEach(k => { delete q[k]; });
+    });
+  };
+  if (Array.isArray(copy)) walk(copy);
+  else if (Array.isArray(copy.questions)) walk(copy.questions);
+  else if (Array.isArray(copy.banks)) copy.banks.forEach(b => b && walk(b.questions));
+  else if (Array.isArray(copy.cats)) (copy.cats || []).forEach(c => {
+    if (Array.isArray(c.questions)) walk(c.questions);
+    (c.banks || []).forEach(b => b && walk(b.questions));
+  });
+  return copy;
+}
+function hydrateImagesSync(obj) { return transformHydrated(obj); }
+async function hydrateImages(obj) { await ensureImgCache(obj); return transformHydrated(obj); }
+function qImgHTML(q) {
+  const id = q && String(q.img || '');
+  if (!IMG_ID_RE.test(id) && !isDataImg(id)) return '';
+  return '<img class="q-img" data-img-id="' + esc(id) + '" alt="题目图片" loading="lazy" />';
+}
+async function bindQImgs(root) {
+  bindQImgLightbox();
+  const scope = root || document;
+  if (!scope || !scope.querySelectorAll) return;
+  const nodes = Array.from(scope.querySelectorAll('img.q-img[data-img-id]'));
+  await Promise.all(nodes.map(async el => {
+    const id = el.getAttribute('data-img-id') || '';
+    const data = isDataImg(id) ? id : await imgGet(id);
+    if (data) { el.src = data; el.classList.add('loaded'); }
+    else { el.classList.add('missing'); el.title = '图片未随备份带来，请重新导入原图'; }
+  }));
+}
+let imgLightboxBound = false;
+function bindQImgLightbox() {
+  if (imgLightboxBound || typeof document === 'undefined' || !document.addEventListener) return;
+  imgLightboxBound = true;
+  document.addEventListener('click', async e => {
+    const box = document.getElementById('img-lightbox');
+    if (!box) return;
+    if (box.classList && box.classList.contains('on')) { box.classList.remove('on'); box.innerHTML = ''; return; }
+    const el = e.target && e.target.closest ? e.target.closest('img.q-img') : null;
+    if (!el || (el.classList && el.classList.contains('missing'))) return;
+    const id = el.getAttribute('data-img-id') || '';
+    const data = el.getAttribute('src') || (isDataImg(id) ? id : await imgGet(id));
+    if (!data) return;
+    box.innerHTML = '<img src="' + data + '" alt="题目大图" />';
+    box.classList.add('on');
+  });
+  document.addEventListener('keydown', e => {
+    const box = document.getElementById('img-lightbox');
+    if (e.key === 'Escape' && box && box.classList && box.classList.contains('on')) {
+      box.classList.remove('on'); box.innerHTML = '';
+    }
+  });
+}
 
 /* 写一次文件。json = 完整存档字符串（save() 里算好的那份，紧凑格式即可，
    导入备份按 JSON 解析，不挑格式）。force = 绕过节流（开启时/恢复授权时/关页前）。 */
@@ -2394,6 +2590,9 @@ async function autoBakWrite(json, force) {
 /* save() 挂钩：节流触发，失败静默（刷题不能被打断） */
 function maybeAutoBak(json) {
   if (!autoBakHandle || !autoBakOn()) return;
+  if (/"img":"im_/.test(json)) {
+    try { json = JSON.stringify(hydrateImagesSync(JSON.parse(json))); } catch (e) {}
+  }
   autoBakWrite(json, false).then(wrote => { if (wrote) renderAutoBak(); }).catch(() => {});
 }
 
@@ -2417,7 +2616,7 @@ function dailyBakExport(force) {
   // 同一天点第二次「现在存一份」→ 加序号，免得浏览器把它存成「(1)」「(2)」
   const name = '刷题鸭备份_' + day + (times > 0 ? '_' + (times + 1) : '') + '.json';
   try {
-    download(name, JSON.stringify(S, null, 2));
+    download(name, JSON.stringify(hydrateImagesSync(S), null, 2));
   } catch (e) { return false; }
   S.dailyBak.day = day;
   S.dailyBak.at = Date.now();
@@ -2620,7 +2819,7 @@ async function autoBakOpen() {
   S.autoBak.on = true;
   S.autoBak.name = (h && h.name) || '刷题鸭自动备份.json';
   const remembered = await autoBakStore.set(h);   // false = 没能记住句柄（重启后要重新选文件）
-  await autoBakWrite(JSON.stringify(S), true);   // 立刻写一份，让文件当场有内容
+  await autoBakWrite(JSON.stringify(hydrateImagesSync(S)), true);   // 立刻写一份，让文件当场有内容
   save();                                        // 把 autoBak 状态也落进存档
   renderAutoBak();
   if (remembered) toast('🔒 自动备份已开启，之后每次保存都会自动写入这个文件', 'long');
@@ -3137,7 +3336,10 @@ function normQ(q) {
       ? { lv: Math.max(1, Math.min(3, Number(q.km.lv) || 1)),
           streak: Math.max(0, Number(q.km.streak) || 0),
           last: Number(q.km.last) || null }
-      : null
+      : null,
+    /* 题目图片（v18.49）：只存 IndexedDB 的短 ID；imgData 内联图会先经 absorbImages 拆走，
+       绝不允许 DataURL 混进 S（否则几张图就撑爆 5MB localStorage）。 */
+    img: IMG_ID_RE.test(String(q.img || '')) ? String(q.img) : ''
   };
 }
 /* 章节标签 _cat 必须活着走出 normQ。
@@ -3986,13 +4188,13 @@ function setManualImport(open) {
 $('#manual-toggle').onclick = () => setManualImport($('#manual-box').style.display === 'none');
 setManualImport(false);
 
-$('#btn-parse').onclick = () => {
+$('#btn-parse').onclick = async () => {
   const raw = $('#paste-json').value.trim();
   if (!raw) return toast('先把 AI 返回的 JSON 粘进来');
   const v = $('#paste-bank').value || 'auto';
   const defCat = v.indexOf('cat:') === 0 ? v.slice(4) : '';
   try {
-    pending = parseQuestions(raw, defCat);
+    pending = parseQuestions(await absorbImagesInText(raw), defCat);
     renderPending();
     toast('解析出 ' + pending.length + ' 道题');
   } catch (e) {
@@ -5086,10 +5288,10 @@ function exportScope() {
   if (filters.cat) return { name: filters.cat, questions: scopeQs() };
   return bank();
 }
-$('#btn-export-json').onclick = () => {
+$('#btn-export-json').onclick = async () => {
   const b = exportScope();
-  download(safeFileName(b.name, '题库') + '.json',
-    JSON.stringify({ name: b.name, cat: b.cat || '', questions: b.questions }, null, 2));
+  const pack = await hydrateImages({ name: b.name, cat: b.cat || '', questions: b.questions });
+  download(safeFileName(b.name, '题库') + '.json', JSON.stringify(pack, null, 2));
 };
 $('#btn-export-csv').onclick = () => {
   const b = exportScope();
@@ -5207,8 +5409,8 @@ async function exportDocx(mode) {
 }
 $('#btn-export-docx').onclick = () => exportDocx('full');
 $('#btn-export-quiz').onclick = () => exportDocx('quiz');
-$('#btn-backup').onclick = () => {
-  download('刷题鸭备份_' + today() + '.json', JSON.stringify(S, null, 2));
+$('#btn-backup').onclick = async () => {
+  download('刷题鸭备份_' + today() + '.json', JSON.stringify(await hydrateImages(S), null, 2));
   S.lastExportQ = countQs(S);      // 记下导出时的题数，之后攒够 30 道再提醒
   exportNagShown = false;
   save();
@@ -5219,7 +5421,8 @@ $('#btn-backup').onclick = () => {
    粘贴侧沿用已有的 #btn-paste-restore（覆盖恢复会先走二次确认）。 */
 async function copyBackupText() {
   const n = countQs(S);
-  const safe = Object.assign({}, S, { ai: Object.assign({}, (S.ai || {}), { key: '' }) });
+  const safe = await hydrateImages(S);
+  safe.ai = Object.assign({}, (safe.ai || {}), { key: '' });
   const okCopied = await copyOrShow(JSON.stringify(safe, null, 2),
     '已复制完整备份（' + n + ' 题，不含 AI Key），发微信给自己，新设备点「📋 粘贴备份」',
     '复制下面的备份文本');
@@ -5237,7 +5440,7 @@ $('#btn-paste-restore-phone').onclick = () => $('#btn-paste-restore').click();
    刻意用顶层 cats（不是 banks）：banks 会被 parseBankFile 误判成「备份」，
    别人拖进导入页就会弹覆盖确认；cats[].banks 是嵌套的，安全。 */
 const SHARE_Q_KEYS = ['type', 'stem', 'options', 'answer', 'explanation',
-  'tags', 'difficulty', 'source', 'needAnswer'];
+  'tags', 'difficulty', 'source', 'needAnswer', 'img', 'imgData'];
 function cleanShareQ(q) {
   const o = {};
   SHARE_Q_KEYS.forEach(k => { if (q && q[k] !== undefined && q[k] !== null) o[k] = q[k]; });
@@ -5258,8 +5461,8 @@ function buildSharePack() {
     cats: Array.from(cats, ([cat, banks]) => ({ cat: cat, banks: banks }))
   };
 }
-function exportSharePack() {
-  const pack = buildSharePack();
+async function exportSharePack() {
+  const pack = await hydrateImages(buildSharePack());
   const n = pack.cats.reduce((a, c) => a + c.banks.reduce((x, b) => x + b.questions.length, 0), 0);
   download('刷题鸭共享题库_' + today() + '.json', JSON.stringify(pack, null, 2));
   toast('📤 已导出 ' + pack.cats.length + ' 个科目 / ' + n + ' 道题（不含 Key 与做题进度）', 'long');
@@ -6090,8 +6293,8 @@ async function importBankFiles(items) {
   if (items.length === 1) {
     const it = items[0];
     try {
-      const pack = parseBankFile(it.file.name, await it.file.text());
-      if (pack.backup) return await applyBackupPack(pack, it.file.name);
+      const pack = parseBankFile(it.file.name, await absorbImagesInText(await it.file.text()));
+      if (pack.backup) { await absorbImagesInState(pack.data); return await applyBackupPack(pack, it.file.name); }
       if (!pack.questions.length) { toast('这个文件里没解析出题目'); return 0; }
       openImportModal(pack, it.file.name);
       return 1;
@@ -6103,7 +6306,10 @@ async function importBankFiles(items) {
   const packs = [];
   for (const it of items) {
     let pack = null;
-    try { pack = parseBankFile(it.file.name, await it.file.text()); }
+    try {
+      pack = parseBankFile(it.file.name, await absorbImagesInText(await it.file.text()));
+      if (pack && pack.backup) await absorbImagesInState(pack.data);
+    }
     catch (err) { toast('解析失败：' + it.file.name + '（' + err.message + '）', 'long'); }
     packs.push({ it: it, pack: pack });
   }
@@ -6601,7 +6807,7 @@ function renderQ() {
     (!P.examMode && !P.answered
       ? '<button class="btn sm ghost" id="btn-familiar" title="已经记熟，不用再反复复习">✅ 已记熟</button>'
       : '') +
-    '</div><div class="stem-box">' + nl2br(q.stem) + '</div>';
+    '</div><div class="stem-box">' + nl2br(q.stem) + '</div>' + qImgHTML(q);
 
   if (q.type === 'single' || q.type === 'multiple') {
     h += opts.map((o, i) => {
@@ -6649,6 +6855,7 @@ function renderQ() {
   }
   h += '<div id="fb-slot"></div>';
   $('#p-card').innerHTML = h;
+  bindQImgs($('#p-card'));
   // 同步收藏按钮状态
   const sb = $('#btn-star');
   if (sb) {
@@ -7893,7 +8100,7 @@ function exReviewRowHTML(q, r, disp) {
   const det = r && r.detail
     ? '<div class="muted" style="font-size:12px;margin-top:6px">' + esc(r.detail) + '</div>' : '';
   return '<div class="exq" data-exq="' + esc(q.id) + '">' +
-    '<div class="st">' + nl2br(q.stem) + '</div>' +
+    '<div class="st">' + nl2br(q.stem) + '</div>' + qImgHTML(q) +
     '<div class="exans">' +
       '<div class="r ' + (ok ? 'good' : 'bad') + '"><span class="k">你的答案</span><span>' +
         esc(qPickedFull(vq, r ? r.picked : null)) + '</span></div>' +
@@ -7923,6 +8130,7 @@ function paintExReview() {
     '<div class="empty" style="padding:14px"><div class="big">🎉</div><div>这一页没有题</div></div>';
   bindCauseChips($('#ex-review-body'));
   bindKMBtns($('#ex-review-body'));
+  bindQImgs($('#ex-review-body'));
 }
 /* 结算页的事件统一委托到 #p-done：分页 / 展开 / 再练同考点
    都靠 data 属性，不逐个绑 —— 切页重绘 innerHTML 后不用重新挂。 */
@@ -10033,7 +10241,7 @@ function showCrashBar(msg) {
     const x = document.querySelector('#crash-x');
     if (x) x.onclick = () => { b.remove(); refreshTopbars(); };
     const ce = document.querySelector('#crash-export');
-    if (ce) ce.onclick = () => { try { download('刷题鸭备份_紧急_' + today() + '.json', JSON.stringify(S, null, 2)); } catch (e) {} };
+    if (ce) ce.onclick = () => { try { download('刷题鸭备份_紧急_' + today() + '.json', JSON.stringify(hydrateImagesSync(S), null, 2)); } catch (e) {} };
     const cr = document.querySelector('#crash-reload');
     if (cr) cr.onclick = () => { try { location.reload(); } catch (e) {} };
   } catch (e) { /* 兜底的兜底：连提示都弹不出来也不能再抛 */ }
@@ -10094,6 +10302,8 @@ if (shouldShowApiSetup()) showApiSetup();
 try { setTimeout(() => { autoSync(); }, 2000); } catch (e) {}
 // 恢复自动备份的文件连接（必须晚于上面的 load()：这时才知道 autoBak.on；失败静默）
 try { setTimeout(() => { autoBakResume(); }, 1500); } catch (e) {}
+// 预载题目图片到内存缓存（导出/分享时同步内联要用；失败静默）
+try { setTimeout(() => { bindQImgLightbox(); ensureImgCache(S); }, 600); } catch (e) {}
 // 没开过自动备份就引导一次（一次性）：防丢的「最后一公里」只能由用户点一下，
 // 这里负责让这一次点击发生——之后每次保存自动备份，再不用管
 try { setTimeout(() => { if (shouldShowAutoBakTip()) showAutoBakTip(); else maybeShowAutoBakBar(); }, 2500); } catch (e) {}

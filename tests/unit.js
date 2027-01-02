@@ -1032,14 +1032,14 @@ group('AI 接口与密钥');
     `);
     const fileName = () => R('document._elements[document._elements.length - 1].download');
 
-    R("document.querySelector('#btn-export-json').onclick()");
+    await R("document.querySelector('#btn-export-json').onclick()");
     eq('导出 JSON 的文件名已清洗', fileName(), '期末 冲刺 重点.json');
     R("document.querySelector('#btn-export-csv').onclick()");
     eq('导出 CSV 的文件名已清洗', fileName(), '期末 冲刺 重点.csv');
 
     // 全非法字符的题库名不会导出成 ".json" 这种怪文件
     R("S.banks = [makeBank('///', [P.list[0] || " + JSON.stringify(q) + "])]; S.activeBank = S.banks[0].id;");
-    R("document.querySelector('#btn-export-json').onclick()");
+    await R("document.querySelector('#btn-export-json').onclick()");
     eq('全非法字符时用回退名', fileName(), '题库.json');
   }
 
@@ -4178,7 +4178,7 @@ group('自动备份到文件（数据不丢）');
     const n1 = (html2.match(/<section class="view/g) || []).length;
     const n2 = (html2.match(/<\/section>/g) || []).length;
     eq('section 开合仍然成对', n1, n2);
-    ok('版本号升到 18.48', /const APP_VER = '18\.48'/.test(html2));
+    ok('版本号升到 18.49', /const APP_VER = '18\.49'/.test(html2));
   }
 
   /* ==================== v18.16 桌面简洁化 ==================== */
@@ -4800,7 +4800,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsB = require('fs'), pB = require('path');
     const htmlB = fsB.readFileSync(pB.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.48', /const APP_VER = '18\.48'/.test(htmlB));
+    ok('版本号升到 18.49', /const APP_VER = '18\.49'/.test(htmlB));
     ok('新增 pickerSyncExpand', /function pickerSyncExpand\(selId, groups, val, lastVal, expanded\)/.test(htmlB));
     ok('选中值变化时只同步一次自动展开', /if \(pickerSyncExpand\(selId, groups, val, box\._lastVal, PICKER_STATE\.expanded\)\) box\._lastVal = val;/.test(htmlB));
     ok('渲染只认 expanded，不再强制展开当前分类', /const open = !!PICKER_STATE\.expanded\[key\];/.test(htmlB));
@@ -4846,7 +4846,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsC = require('fs'), pC = require('path');
     const htmlC = fsC.readFileSync(pC.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.48', /const APP_VER = '18\.48'/.test(htmlC));
+    ok('版本号升到 18.49', /const APP_VER = '18\.49'/.test(htmlC));
     const secOfC = id => {
       const m = htmlC.match(new RegExp('<section class="view(?: on)?" id="view-' + id + '">'));
       const a = m ? m.index : -1;
@@ -4904,7 +4904,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsD = require('fs'), pD = require('path');
     const htmlD = fsD.readFileSync(pD.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.48', /const APP_VER = '18\.48'/.test(htmlD));
+    ok('版本号升到 18.49', /const APP_VER = '18\.49'/.test(htmlD));
     ok('新增 autoDiscoverShare', /async function autoDiscoverShare\(force\)/.test(htmlD));
     ok('启动立即调用自动发现（下载卡即时显示）', /try \{ autoDiscoverShare\(\); \} catch \(e\) \{\}/.test(htmlD));
     ok('只在 http(s) 下探测自身来源', /location\.protocol/.test(htmlD) && /https\?:\$/.test(htmlD));
@@ -4923,7 +4923,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsE = require('fs'), pE = require('path');
     const htmlE = fsE.readFileSync(pE.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.48', /const APP_VER = '18\.48'/.test(htmlE));
+    ok('版本号升到 18.49', /const APP_VER = '18\.49'/.test(htmlE));
     const m = htmlE.match(/<section class="view(?: on)?" id="view-import">/);
     const a = m ? m.index : -1, b = htmlE.indexOf('</section>', a);
     const imp = a < 0 || b < 0 ? '' : htmlE.slice(a, b);
@@ -4943,7 +4943,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsF = require('fs'), pF = require('path');
     const htmlF = fsF.readFileSync(pF.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.48', /const APP_VER = '18\.48'/.test(htmlF));
+    ok('版本号升到 18.49', /const APP_VER = '18\.49'/.test(htmlF));
     ok('独立统计页已撤掉', !/id="view-stats"/.test(htmlF) && !/data-view="stats"/.test(htmlF));
     const mw = htmlF.match(/<section class="view" id="view-wrong">/);
     const aw = mw ? mw.index : -1, bw = htmlF.indexOf('</section>', aw);
@@ -4993,7 +4993,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsG = require('fs'), pG = require('path');
     const htmlG = fsG.readFileSync(pG.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.48', /const APP_VER = '18\.48'/.test(htmlG));
+    ok('版本号升到 18.49', /const APP_VER = '18\.49'/.test(htmlG));
     ok('默认激活视图是今日', /<section class="view on" id="view-today">/.test(htmlG));
     ok('导入页不再是默认激活', /<section class="view" id="view-import">/.test(htmlG));
     ok('导航第一项是今日', /<button data-view="today" class="on">/.test(htmlG));
@@ -5038,7 +5038,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsH = require('fs'), pH = require('path');
     const htmlH = fsH.readFileSync(pH.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.48', /const APP_VER = '18\.48'/.test(htmlH));
+    ok('版本号升到 18.49', /const APP_VER = '18\.49'/.test(htmlH));
     const m = htmlH.match(/<section class="view" id="view-wrong">/);
     const a = m ? m.index : -1, b = htmlH.indexOf('</section>', a);
     const wr = a < 0 || b < 0 ? '' : htmlH.slice(a, b);
@@ -5080,7 +5080,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsI = require('fs'), pI = require('path');
     const htmlI = fsI.readFileSync(pI.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.48', /const APP_VER = '18\.48'/.test(htmlI));
+    ok('版本号升到 18.49', /const APP_VER = '18\.49'/.test(htmlI));
     ok('新增 originSim', /function originSim\(q, origin\)/.test(htmlI));
     ok('新增 kmPreviewHTML', /function kmPreviewHTML\(q\)/.test(htmlI));
     ok('topicPick 计入与原题相似度', /if \(opts\.origin\) s \+= originSim\(q, opts\.origin\);/.test(htmlI));
@@ -5120,7 +5120,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsJ = require('fs'), pJ = require('path');
     const htmlJ = fsJ.readFileSync(pJ.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.48', /const APP_VER = '18\.48'/.test(htmlJ));
+    ok('版本号升到 18.49', /const APP_VER = '18\.49'/.test(htmlJ));
     ok('新增 shareIdFromUrl', /function shareIdFromUrl\(\)/.test(htmlJ));
     ok('manifest 与 public-banks 都带 ?s= 查询',
       /fetch\('manifest\.json' \+ sq/.test(htmlJ) && /fetch\('public-banks\.json' \+ sq/.test(htmlJ));
@@ -5146,7 +5146,7 @@ group('自动备份到文件（数据不丢）');
     const fsJ = require('fs'), pJ = require('path');
     const htmlJ = fsJ.readFileSync(pJ.join(ROOT, 'index.html'), 'utf8');
     const mob = htmlJ.slice(htmlJ.indexOf('@media (max-width:820px){'), htmlJ.indexOf('/* ==================== 打印复习单'));
-    ok('版本号升到 18.48', /const APP_VER = '18\.48'/.test(htmlJ));
+    ok('版本号升到 18.49', /const APP_VER = '18\.49'/.test(htmlJ));
     ok('手机端解析字号 ≥ 15px（原来 13px）', /\.expl\{padding:12px 13px;font-size:15px\}/.test(mob));
     ok('手机端反馈与结构化解析小字同放大', /\.feedback\{padding:12px 13px;font-size:14\.5px\}/.test(mob) &&
       /\.ex-key\{font-size:13\.5px\}/.test(mob) && /\.exself \.expl,\.exans \.r,\.exmore \.expl\{font-size:14px\}/.test(mob));
@@ -5163,7 +5163,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsK = require('fs'), pK = require('path');
     const htmlK = fsK.readFileSync(pK.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.48', /const APP_VER = '18\.48'/.test(htmlK));
+    ok('版本号升到 18.49', /const APP_VER = '18\.49'/.test(htmlK));
     ok('导航不再有学习统计页签', !/data-view="stats"/.test(htmlK));
     ok('统计视图整段已删', !/id="view-stats"/.test(htmlK) && !/id="s-more-box"/.test(htmlK));
     ok('今日页去掉「看统计」入口', !/id="today-stats"/.test(htmlK));
@@ -5198,7 +5198,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsL = require('fs'), pL = require('path');
     const htmlL = fsL.readFileSync(pL.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.48', /const APP_VER = '18\.48'/.test(htmlL));
+    ok('版本号升到 18.49', /const APP_VER = '18\.49'/.test(htmlL));
     const a = htmlL.indexOf('<section class="view" id="view-wrong">');
     const b = htmlL.indexOf('</section>', a);
     const wg = a < 0 || b < 0 ? '' : htmlL.slice(a, b);
@@ -5232,7 +5232,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsM = require('fs'), pM = require('path');
     const htmlM = fsM.readFileSync(pM.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.48', /const APP_VER = '18\.48'/.test(htmlM));
+    ok('版本号升到 18.49', /const APP_VER = '18\.49'/.test(htmlM));
     ok('题目卡右上角有「✅ 已记熟」按钮，仅未作答且非模考时出现',
       /id="btn-familiar" title="已经记熟，不用再反复复习">✅ 已记熟/.test(htmlM) &&
       /\.q-meta #btn-familiar\{flex:none;margin-left:auto\}/.test(htmlM) &&
@@ -5263,7 +5263,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsN = require('fs'), pN = require('path');
     const htmlN = fsN.readFileSync(pN.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.48', /const APP_VER = '18\.48'/.test(htmlN));
+    ok('版本号升到 18.49', /const APP_VER = '18\.49'/.test(htmlN));
     const mN = htmlN.match(/<section class="view on" id="view-today">/);
     const aN = mN ? mN.index : -1, bN = htmlN.indexOf('</section>', aN);
     const tdN = aN < 0 || bN < 0 ? '' : htmlN.slice(aN, bN);
@@ -5318,7 +5318,7 @@ group('自动备份到文件（数据不丢）');
   {
     const fsO = require('fs'), pO = require('path');
     const htmlO = fsO.readFileSync(pO.join(ROOT, 'index.html'), 'utf8');
-    ok('版本号升到 18.48', /const APP_VER = '18\.48'/.test(htmlO));
+    ok('版本号升到 18.49', /const APP_VER = '18\.49'/.test(htmlO));
     ok('分享链接解析与科目勾选面板齐备',
       /id="btn-cloud-reload"/.test(htmlO) && /id="cloud-hint"/.test(htmlO) &&
       /function shareApiUrlFromInput\(raw\)/.test(htmlO) && /function shareIdFromInput\(raw\)/.test(htmlO) &&
@@ -5566,7 +5566,7 @@ group('自动备份到文件（数据不丢）');
     const htmlS = fsS.readFileSync(pS.join(ROOT, 'index.html'), 'utf8');
     ok('新增 copyBackupText 一键复制完整存档', /async function copyBackupText\(\)/.test(htmlS));
     ok('复制备份剔除 AI Key',
-      /Object\.assign\(\{\}, S, \{ ai: Object\.assign\(\{\}, \(S\.ai \|\| \{\}\), \{ key: '' \}\) \}\)/.test(htmlS));
+      /safe\.ai = Object\.assign\(\{\}, \(safe\.ai \|\| \{\}\), \{ key: '' \}\);/.test(htmlS));
     ok('copyOrShow 支持自定义成功提示与标题', /async function copyOrShow\(text, okMsg, title\)/.test(htmlS));
     ok('复制/粘贴入口齐全（抽屉 + 手机首屏）',
       ['btn-copy-backup', 'btn-copy-backup-phone', 'btn-paste-restore-phone'].every(id => htmlS.indexOf('id="' + id + '"') >= 0));
@@ -5580,19 +5580,19 @@ group('自动备份到文件（数据不丢）');
     const R = boot({});
     R('S.ai = { endpoint: "https://x", key: "SECRET_KEY_TEST", model: "m" };');
     R('copyOrShow = async function(t){ window.__copiedText = t; return true; };');
-    R('copyBackupText()');
+    await R('copyBackupText()');
     const copied = JSON.parse(R('window.__copiedText'));
     eq('复制出来的备份不含 AI Key', copied.ai.key, '');
     eq('其余 AI 配置照常保留', copied.ai.endpoint + '|' + copied.ai.model, 'https://x|m');
     eq('复制出来的备份是完整存档', typeof copied.banks + '|' + typeof copied.log, 'object|object');
   }
 
-  /* ==================== v18.48 外来 JSON 题库字段兼容 ==================== */
-  group('v18.48 外来 JSON 题库字段兼容（合法 JSON 不再导不进去）');
+  /* ==================== v18.49 外来 JSON 题库字段兼容 ==================== */
+  group('v18.49 外来 JSON 题库字段兼容（合法 JSON 不再导不进去）');
   {
     const fsV = require('fs'), pV = require('path');
     const htmlV = fsV.readFileSync(pV.join(ROOT, 'index.html'), 'utf8');
-    ok('APP_VER 已升级到 18.48', /const APP_VER = '18\.48';/.test(htmlV));
+    ok('APP_VER 已升级到 18.49', /const APP_VER = '18\.49';/.test(htmlV));
     ok('normQ 入口统一适配外来字段', /function normQ\(q\) \{\s*q = adaptQFields\(q\);/.test(htmlV));
     ok('题库名识别 meta.title', /data\.meta && data\.meta\.title/.test(htmlV));
 
@@ -5655,6 +5655,60 @@ group('自动备份到文件（数据不丢）');
         /A 对：计量三特征/.test(sc.explanation) && /B 错：“溯源性”/.test(sc.explanation));
       eq('章节识别为 _cat', sc._cat, '第1章');
     }
+  }
+
+  /* ==================== v18.49 JSON 带图导入：IDB 存图、S 只留短 ID、导出再内联 ==================== */
+  group('v18.49 JSON 带图导入（imgData → IndexedDB → 导出内联）');
+  {
+    const htmlI = require('fs').readFileSync(require('path').join(ROOT, 'index.html'), 'utf8');
+    ok('APP_VER 已升级到 18.49', /const APP_VER = '18\.49';/.test(htmlI));
+    ok('IndexedDB 升级到 v3 并建 images 库',
+      /db\.open\(AUTOBAK_DB, 3\)/.test(htmlI) && /createObjectStore\(IMG_STORE\)/.test(htmlI));
+    ok('共享题库白名单放行 img / imgData', /'needAnswer', 'img', 'imgData'/.test(htmlI));
+    ok('管理员后台白名单放行 img / imgData',
+      /'needAnswer', 'img', 'imgData'/.test(require('fs').readFileSync(require('path').join(ROOT, '.workbuddy/tmp/admin.html'), 'utf8')));
+
+    const R = boot({ extraGlobals: { indexedDB: fakeIDB() } });
+    const tiny = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    ok('识别合法 DataURL', R(`isDataImg(${JSON.stringify(tiny)})`) === true);
+    ok('拒绝非图片字符串', R("isDataImg('https://example.com/a.png')") === false);
+    ok('拒绝非法图片 ID', R("IMG_ID_RE.test('bad-id')") === false);
+
+    const qs = [
+      { type: 'single', stem: '如图电路', options: ['A', 'B'], answer: 'A', imgData: tiny },
+      { type: 'single', stem: '外部字段写法', options: ['A', 'B'], answer: 'B', image: tiny },
+      { type: 'judge', stem: '无图题', answer: 'T' }
+    ];
+    R(`window.__qs = ${JSON.stringify(qs)};`);
+    const n = await R('absorbImages(window.__qs)');
+    const out = R('window.__qs');
+    const preText = await R(`absorbImagesInText(${JSON.stringify(JSON.stringify({ name: '带图库', questions: qs }))})`);
+    const prePack = JSON.parse(preText);
+    ok('absorbImagesInText 在 normQ 之前拆图并换成 img ID', /^im_/.test(prePack.questions[0].img) && !prePack.questions[0].imgData);
+    eq('absorbImagesInText 对非 JSON 原样返回', await R("absorbImagesInText('type,stem\\njudge,地球是圆的')"), 'type,stem\njudge,地球是圆的');
+    eq('absorbImages 处理 2 张内联图', n, 2);
+    ok('内联字段被换成短 ID 并清掉 imgData', /^im_/.test(out[0].img) && out[0].imgData === undefined);
+    ok('image 别名同样被拆走', /^im_/.test(out[1].img) && out[1].image === undefined);
+    eq('无图题不受影响', out[2].img, undefined);
+    ok('图片已写入 IndexedDB', await R(`imgGet(${JSON.stringify(out[0].img)})`) === tiny);
+
+    const q = R(`normQ(${JSON.stringify(out[0])})`);
+    eq('normQ 白名单保留 img ID', q.img, out[0].img);
+    eq('normQ 拒绝把 DataURL 混进 S',
+      R(`normQ({type:'single',stem:'x',options:['a','b'],answer:'A',img:${JSON.stringify(tiny)}}).img`), '');
+    ok('qImgHTML 生成带 data-img-id 的占位图',
+      R('qImgHTML({img:"im_abc123"})').indexOf('data-img-id="im_abc123"') >= 0);
+    eq('无图题不生成图片标签', R('qImgHTML({})'), '');
+
+    const state = { banks: [{ questions: [q, out[2]] }] };
+    const hyd = await R(`hydrateImages(${JSON.stringify(state)})`);
+    eq('导出时 ID 换回 imgData', hyd.banks[0].questions[0].imgData, tiny);
+    eq('导出后不再留 img ID', hyd.banks[0].questions[0].img, undefined);
+    eq('原 S 未被污染', state.banks[0].questions[0].img, out[0].img);
+    eq('同步版 hydrateImagesSync 同样可用',
+      R(`hydrateImagesSync(${JSON.stringify(state)}).banks[0].questions[0].imgData`), tiny);
+    eq('已内联对象重复 hydrate 仍是同一张图',
+      (await R(`hydrateImages(${JSON.stringify(hyd)})`)).banks[0].questions[0].imgData, tiny);
   }
 
   report();

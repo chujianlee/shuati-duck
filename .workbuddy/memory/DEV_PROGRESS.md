@@ -8,13 +8,13 @@
 
 | 项 | 值 |
 |---|---|
-| 本地版本 | v18.48（`index.html` + `桌面版/刷题鸭.html`） |
+| 本地版本 | v18.49（`index.html` + `桌面版/刷题鸭.html`） |
 | Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `4b82601` |
-| 单测 | `node tests/unit.js` → 1839 项全绿 |
+| 单测 | `node tests/unit.js` → 1862 项全绿 |
 | 闭环验收 | `node tests/dev-loop.js` → 21/21；`v1842-cloud-e2e.js` 15/15（本地 HTML 顶替 + **真 ECS LIVE=1 双端 15/15**）；`v1843-api-test.py` 19/19、`v1843-admin-e2e.js` 14/14、`share-pkg-e2e` 13/13；回归 `v1841-e2e` 12/12 / `v1840-e2e` 13/13 / `v1839-e2e` 14/14 / `v1838-e2e` 13/13 / `v1833-e2e` 10/10 / `mobile-flow-e2e` 15/15 / `desktop-e2e` 15/15 |
 | 线上 | v18.48，SW `shuati-duck-v27`（2027-01-01 统一上线，链接 `?sharecode=IHSDFXOMZA` 不变）；五线一致 |
 | 分享包 | v18.48（`分享包/刷题鸭_分享版_v18.48/` + `.zip`，9 文件 / UTF-8 名标志 / 顶层文件夹，`share-pkg-e2e` 13/13） |
-| 未部署 | 无（线上 workbuddy.host / 分享包 / ECS 均 v18.48；ECS `banks.json` 题库数据、`config.json`、`shares` 与 `/client.zip` v18.48 已就位） |
+| 未部署 | v18.49（本地 + 桌面版已就位；线上 workbuddy.host / 分享包 / ECS 仍 v18.48，待 HP 同意后同步） |
 
 ## 进度流水（append-only）
 
@@ -108,3 +108,4 @@
 | 01-01 | 部署 | HP 同意 v18.46 + v18.47「三处全同步」 | `.publish/index.html` 同步 v18.47、SW `v25`→`v26`；workbuddy.host 重发（链接 `?sharecode=IHSDFXOMZA` 不变）；`build-share.js` + `zip-share.py 18.47` 重出分享包与 zip（SOP 版本号自动刷）；`aliyun_deploy.py` 更新 ECS 网页与 `/client.zip` v18.47，题库数据与分享配置不动 | 线上 curl 核验 v18.47 / SW v26；ECS curl 核验 `APP_VER=18.47`、`/admin.html` 200、`/client.zip` 为 v18.47、manifest 9 科 785 题不变；`LIVE=1 v1842-cloud-e2e` 15/15、`share-pkg-e2e` 13/13、`dev-loop.js` 21/21；五线一致 | `3b16a68` |
 | 01-01 | 导入兼容 | HP 拿来一份合法 JSON 题库却「导入刷题鸭进不去」 | 根因：外来字段结构与刷题鸭不一致（`question` / `analysis` / `option_analysis` 字典 / `options:[{key,text}]` / `single_choice`、`true_false`、`short_answer`、`calculation` / `√×` / 题库名在 `meta.title`），109 道题全因空题干被过滤。在唯一入库入口 `normQ` 前加 `adaptQFields()` + `Q_TYPE_ALIAS` + `exDictToText()` 只读适配，字典逐项解析洗进 v18.46 标准格式；`extractQuestions` 支持 `meta.title`；顺手修 `normalizeExplanation` 分号续句吞句号 | `unit.js` 1839 项 / `v1848-import-e2e` 16/16（用户真实文件 109 题、49/37/23 分布、章节归属、逐项解析标准格式、答对反馈、判断 √× 判分、错题本、手机端导入无溢出、无 JS 报错）；回归 `v1846` 17/17、`v1847` 18/18、`v1843` 16/16、`v1844` 18/18、`mobile-flow` 15/15、`bank-import` 6/6、`dev-loop.js` 21/21；桌面版已同步，后经三处全同步上线 | `66d76d2` |
 | 01-01 | 部署 | HP 选「三处全同步（推荐）」上线 v18.48 | `.publish/index.html` 同步 v18.48、SW `v26`→`v27`；workbuddy.host 重发（链接 `?sharecode=IHSDFXOMZA` 不变）；`build-share.js` + `zip-share.py 18.48` 重出分享包与 zip（SOP 版本号自动刷）；`aliyun_deploy.py` 更新 ECS 网页与 `/client.zip` v18.48，题库数据与分享配置不动 | 线上 curl 核验 v18.48 / SW v27；ECS curl 核验 `APP_VER=18.48`、SW v27、`/admin.html` 200、`/client.zip` 为 v18.48、manifest 9 科 785 题不变；`LIVE=1 v1842-cloud-e2e` 15/15、`share-pkg-e2e` 13/13、`dev-loop.js` 21/21；五线一致 | `4b82601` |
+| 01-02 | 功能 | HP 要能用 JSON 直接导带图题目（信号与系统电路图等），确认走最小版而非全套手动加图 UI | `APP_VER` 18.49：JSON 支持 `imgData`（Base64 DataURL，亦认 `image`/`img_url` 内联写法）；**在 `parseBankFile`/`parseQuestions` 之前调 `absorbImagesInText()` 先拆图**（否则 `normQ` 白名单会先洗掉 `imgData`），压缩后写进 IndexedDB `shuati_duck_fs` v3 新增 `images` 库，`S` 里只留 `im_xxx` 短 ID、`normQ` 白名单拒绝 DataURL 混入；`renderQ`/`paintExReview` 用 `qImgHTML` + `bindQImgs` 显示并支持点击全屏大图（z350）；导出题库/备份/共享包/复制备份/每日存档/自动备份统一经 `hydrateImages`/`hydrateImagesSync` 内联回 `imgData`；`SHARE_Q_KEYS` 与 `admin.html Q_KEYS` 放行 | `unit.js` 1862 项 / `v1849-img-e2e` 15/15（真实 PNG 导入、IDB 落盘、localStorage 零 DataURL、刷题页显示与放大、Esc 关闭、导出再内联、换环境通过覆盖恢复二次确认重建图库、手机端无溢出 + 截图核验）；回归 `v1848` 16/16、`v1847` 18/18、`v1846` 17/17、`mobile-flow` 15/15、`bank-import` 6/6、`dailybak` 9/9、`dev-loop.js` 21/21；桌面版已同步，上线待定 | `待提交` |
