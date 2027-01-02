@@ -496,6 +496,19 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
 .wfl .chip{font-size:12px;line-height:1.5}
 .wfl select{font-size:13px;padding:5px 8px;max-width:380px;flex:0 1 auto}
 .w-mini-stat{font-size:12px;color:var(--text-3);margin:-10px 0 14px;line-height:1.6}
+/* 错题分布条（v18.54）：一眼看出哪科错得最多，点一下直接筛那一科 */
+.w-dist .wd-bar{display:flex;height:12px;border-radius:99px;overflow:hidden;gap:2px;background:var(--surface-2)}
+.w-dist .wd-bar span{display:block;height:100%;cursor:pointer;transition:opacity .15s}
+.w-dist .wd-bar span:hover{opacity:.7}
+.w-dist .wd-lg{display:flex;gap:6px 14px;flex-wrap:wrap;margin-top:9px;font-size:11.5px;color:var(--text-2)}
+.w-dist .wd-lg span{display:inline-flex;align-items:center;gap:5px;cursor:pointer;padding:2px 7px;border-radius:99px}
+.w-dist .wd-lg span:hover,.w-dist .wd-lg span.on{background:var(--brand-soft);color:var(--brand);font-weight:700}
+.w-dist .wd-lg b{width:9px;height:9px;border-radius:3px;display:inline-block;flex-shrink:0}
+.w-dist .wd-cause{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11.5px;color:var(--text-3)}
+.w-dist .wd-cause span{cursor:pointer;padding:2px 7px;border-radius:99px}
+.w-dist .wd-cause span:hover,.w-dist .wd-cause span.on{background:var(--brand-soft);color:var(--brand);font-weight:700}
+.w-dist .wd-empty{font-size:12px;color:var(--text-3)}
+.w-empty-slim{font-size:12px;color:var(--text-3);padding:14px 4px;text-align:center;background:var(--surface-2);border-radius:10px}
 #w-flt-now{font-size:12px;line-height:1.7}
 #w-flt-foot .btn{touch-action:manipulation}
 /* ---------- 错因标签（v18.9）----------
@@ -1196,7 +1209,7 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
           <div class="row" id="w-flt-foot" style="margin-top:12px;gap:8px;flex-wrap:wrap"></div>
         </div>
       </div>
-      <div class="card">
+      <div class="card" id="w-due-card">
         <div class="row">
           <h3 style="margin:0">🔥 今日到期 <span class="chip err" id="w-due">0</span></h3>
           <button class="btn sm ghost" id="w-due-toggle" title="收起/展开今日到期列表">收起 ▴</button>
@@ -1207,7 +1220,7 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
         </div>
         <div id="w-due-list" style="margin-top:12px"></div>
       </div>
-      <div class="card">
+      <div class="card" id="w-rev-card">
         <div class="row">
           <h3 style="margin:0">🔁 今日复习 <span class="chip b" id="w-rev">0</span></h3>
           <button class="btn sm ghost" id="w-rev-toggle" title="收起/展开今日复习列表">收起 ▴</button>
@@ -1224,7 +1237,8 @@ body.has-topbar{padding-top:var(--topbar-h,46px)}
           <button class="btn sm" id="btn-print-sheet" title="把到期的题印成 A4，答案可印在文末">🖨️ 打印复习单</button>
           <button class="btn sm danger" id="btn-clear-wrong">清空错题本</button>
         </div>
-        <div id="w-list" style="margin-top:12px"></div>
+        <div id="w-dist" class="w-dist" style="margin-top:12px"></div>
+        <div id="w-list"></div>
       </div>
       <div class="card" id="w-km-card">
         <div class="row">
@@ -1602,9 +1616,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.53';
+const APP_VER = '18.54';
 const APP_VER_DATE = '01-02';
 const APP_VER_LOG = [
+  { v: '18.54', d: '01-02', t: '错题本可视化与瘦身：全部错题上方新增科目占比分布条 + 错因三档分布（点一下直接筛科目/错因，与今日页同科目色）；今日复习为空时整卡收起、空态压成一行淡条，不再占两张大空卡' },
   { v: '18.53', d: '01-02', t: '今日页可视化重做：无到期任务时圆环改显示今日已刷完成度（不再摆刺眼 0%）、4 张数据卡加迷你进度条、科目卡加粗渐变条与「建议先刷」标记和错题数、7 天图空态提示、底部快捷条瘦身，并对缺字段的旧日志兜底防 undefined' },
   { v: '18.52', d: '01-02', t: '云端分享传输加固：动态题库包 / 清单按 Accept-Encoding 启用 gzip（大包 1.3MB → 约百 KB），手机端弱网载入更快更不易断；浏览器自动解压，前端零改动' },
   { v: '18.51', d: '01-02', t: '云端分享带图题库不再丢图：ECS 服务端 clean_q 白名单补齐 img / imgData，与前端 SHARE_Q_KEYS、管理台 Q_KEYS 三处一致' },
@@ -1863,6 +1878,8 @@ const INTERVALS = [1, 2, 4, 7, 15, 30]; // 艾宾浩斯间隔（天）
    C 没还原 —— 知道原理，算/写的时候错了 → 限时手算、检查步骤
    只三档，不再细分：标签一多就没人愿意标，标不动的功能等于没有。 */
 const CAUSES = { A: '记茬了', B: '推不出', C: '没还原' };
+/* 科目色板：今日页科目条与错题本分布条共用，颜色对得上才认得出是哪一科 */
+const DECK_COLORS = ['#6c5ce7', '#0984e3', '#00b894', '#e17055', '#f39c12'];
 const CAUSE_TIP = {
   A: '记茬了：知识点本身没记住，或者记混了',
   B: '推不出：概念记住了，但推不到答案那一步',
@@ -9001,6 +9018,52 @@ $('#w-rev-toggle').onclick = () => toggleWrongSection('rev');
 setWrongFilterFold(false);
 setWrongKmFold(false);
 
+/* 错题分布条（v18.54）：按科目占比一眼看出主攻哪科，点一段直接套用科目筛选；
+   统计全量错题（不受当前筛选影响），这样筛着某一科时仍能看清全貌 */
+function wrongDistHTML() {
+  const byCat = new Map();
+  let total = 0;
+  const causes = { A: 0, B: 0, C: 0, '': 0 };
+  (S.banks || []).forEach(b => {
+    const cat = String(b.cat || DEFAULT_CAT || '未分类');
+    (b.questions || []).forEach(q => {
+      if (!q.wrong) return;
+      total++;
+      byCat.set(cat, (byCat.get(cat) || 0) + 1);
+      const c = q.cause && causes[q.cause] !== undefined ? q.cause : '';
+      causes[c]++;
+    });
+  });
+  if (!total) return '<div class="wd-empty">暂时没有错题，先去刷题吧</div>';
+  const rows = Array.from(byCat, ([cat, n]) => ({ cat: cat, n: n })).sort((a, b) => b.n - a.n);
+  const bar = rows.map((r, i) => '<span style="width:' + (r.n / total * 100).toFixed(2) +
+    '%;background:' + DECK_COLORS[i % DECK_COLORS.length] + '" data-wcat="' + esc(r.cat) +
+    '" title="' + esc(r.cat) + '：' + r.n + ' 道（' + Math.round(r.n / total * 100) + '%）"></span>').join('');
+  const lg = rows.map((r, i) => '<span data-wcat="' + esc(r.cat) + '" class="' +
+    (WF.cat === r.cat ? 'on' : '') + '"><b style="background:' + DECK_COLORS[i % DECK_COLORS.length] +
+    '"></b>' + esc(r.cat) + ' ' + r.n + ' 道</span>').join('');
+  const cs = ['A', 'B', 'C'].map(k => '<span data-wcause="' + k + '" class="' +
+    (WF.cause === k ? 'on' : '') + '">' + CAUSES[k] + ' ' + causes[k] + '</span>').join('') +
+    (causes[''] ? '<span data-wcause="" class="' + (WF.cause === WF_NOCAUSE ? 'on' : '') +
+      '">未标 ' + causes[''] + '</span>' : '');
+  return '<div class="wd-bar" title="按科目看错题占比，点一段直接筛这一科">' + bar + '</div>' +
+    '<div class="wd-lg">' + lg + '</div>' +
+    '<div class="wd-cause">错因分布：' + cs + '</div>';
+}
+function bindWrongDist() {
+  const box = $('#w-dist'); if (!box) return;
+  $$('[data-wcat]', box).forEach(el => el.onclick = () => {
+    const v = el.dataset.wcat || '';
+    WF.cat = (WF.cat && WF.cat === v) ? '' : v;
+    WF.bank = '';
+    saveWF(); renderWrong();
+  });
+  $$('[data-wcause]', box).forEach(el => el.onclick = () => {
+    const v = el.dataset.wcause ? el.dataset.wcause : WF_NOCAUSE;
+    WF.cause = (WF.cause && WF.cause === v) ? '' : v;
+    saveWF(); renderWrong();
+  });
+}
 function renderWrong() {
   renderWF();
   renderTopicMastery();
@@ -9012,19 +9075,19 @@ function renderWrong() {
   setTxt('w-due', due.length);
   setTxt('w-all', all.length);
   const tail = on ? '<div style="font-size:12px;margin-top:6px">当前筛选：' + esc(wfLabel()) + ' —— 想换范围点上面的「清除筛选」</div>' : '';
+  const revCard = $('#w-rev-card');
+  if (revCard) revCard.style.display = dueRev.length ? '' : 'none';
   const boxRev = $('#w-rev-list');
   if (boxRev) boxRev.innerHTML = dueRev.length
     ? dueRev.slice(0, 20).map((q, i) => qItemHTML(q, i, false, true)).join('')
-    : '<div class="empty" style="padding:26px"><div class="big">✨</div><div>' +
-      (on ? '这个范围里今天没有要复习的题' : '今天没有到期要复习的题') + '</div>' +
-      '<div style="font-size:12px;margin-top:6px">' +
-      (on ? '换个分类看看，或点「清除筛选」看全部' : '刷过的题答对后会自动排进来，明天开始就有') + '</div></div>' + tail;
+    : '<div class="w-empty-slim">' + (on ? '这个范围里今天没有要复习的题' : '今天没有到期要复习的题，答对后会自动排进来') + '</div>' + tail;
   const boxDue = $('#w-due-list');
   if (boxDue) boxDue.innerHTML = due.length
     ? due.slice(0, 20).map((q, i) => qItemHTML(q, i, false, true)).join('')
-    : '<div class="empty" style="padding:26px"><div class="big">✨</div><div>' +
-      (on ? '这个范围里今天没有到期的错题' : '今天没有到期要复习的错题') + '</div>' +
-      (on ? '<div style="font-size:12px;margin-top:6px">换个分类，或看下面的「全部错题」</div>' : '') + '</div>' + tail;
+    : '<div class="w-empty-slim">' + (on ? '这个范围里今天没有到期的错题' : '今天没有到期要复习的错题，下面可刷全部错题') + '</div>' + tail;
+  const boxDist = $('#w-dist');
+  if (boxDist) boxDist.innerHTML = wrongDistHTML();
+  bindWrongDist();
   const boxAll = $('#w-list');
   if (boxAll) boxAll.innerHTML = all.length
     ? '<div class="muted" style="font-size:12.5px;margin-bottom:8px">' +
@@ -9346,16 +9409,14 @@ function renderToday() {
   $('#today-kpis').innerHTML = todayKpisHTML(S.log, plan);
   $('#today-week').innerHTML = todayWeekHTML(S.log);
   const decks = todayDecksHTML();
-  const DK_COLORS = ['linear-gradient(90deg,#6c5ce7,#a29bfe)', 'linear-gradient(90deg,#0984e3,#74b9ff)',
-    'linear-gradient(90deg,#00b894,#55efc4)', 'linear-gradient(90deg,#e17055,#fab1a0)',
-    'linear-gradient(90deg,#f39c12,#ffeaa7)'];
   const focus = decks.length && decks[0].due ? decks[0].cat : '';
   $('#today-decks').innerHTML = decks.length ? decks.map((d, i) =>
     '<div class="deck" data-cat="' + esc(d.cat) + '" title="点一下直接刷「' + esc(d.cat) + '」">' +
       '<span class="dk-ico">📁</span>' +
       '<div class="dk-main"><div class="dk-nm">' + esc(d.cat) +
         (d.cat === focus ? '<span class="dk-flag">🔖 建议先刷</span>' : '') + '</div>' +
-        '<div class="dk-bar"><i style="width:' + d.pct + '%;--dk-c:' + DK_COLORS[i % DK_COLORS.length] + '"></i></div>' +
+        '<div class="dk-bar"><i style="width:' + d.pct + '%;--dk-c:' +
+          DECK_COLORS[i % DECK_COLORS.length] + '"></i></div>' +
         '<div class="dk-sub">已掌握 ' + d.mastered + ' / ' + d.total + ' 题 · 错题 ' + d.wrong + ' 道</div></div>' +
       '<div class="dk-meta">' +
         (d.due ? '<span class="chip err" style="margin-right:6px">到期 ' + d.due + '</span>' : '') +
