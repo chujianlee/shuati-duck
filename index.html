@@ -1593,9 +1593,10 @@ function loadScript(src) {
    用户没法确认自己眼前的是哪一版。我在本地说「已经部署了」，他在手机上说
    「没变化」，两边说的可能都是真话（手机浏览器还在读缓存里的旧页面）。
    现在把版本号写在设置页，一眼可对账。每次改动这里 +1，并更新一句说明。 */
-const APP_VER = '18.49';
+const APP_VER = '18.50';
 const APP_VER_DATE = '01-02';
 const APP_VER_LOG = [
+  { v: '18.50', d: '01-02', t: '云端分享稳定性：分享编辑后立刻重建清单并改用分享自己的 updatedAt，已载入过的链接能收到更新；动态分享接口加 no-store、SW 对清单走网络优先，不再卡在旧缓存或反复弹更新；分享拉取加 20 秒超时与 HTTPS 页面填 HTTP 链接的明确提示' },
   { v: '18.49', d: '01-02', t: 'JSON 带图导入：题目支持 imgData（Base64 DataURL）内联图片，导入时压缩存进 IndexedDB、S 里只留短 ID 不撑爆 5MB；刷题页与模考错题回顾显示图片并可点击放大；导出题库/备份/共享包/云端上传自动内联回 imgData，发给别人不丢图' },
   { v: '18.48', d: '01-01', t: '修外来 JSON 题库「格式合法却导入不进去」：normQ 入口兼容 question/analysis/option_analysis、options:[{key,text}]、single_choice/true_false/short_answer/calculation 等常见字段，逐项解析字典并进标准格式；题库名支持 meta.title' },
   { v: '18.47', d: '01-01', t: '手机搬家闭环：新增「📋 复制备份」一键复制完整存档文本（剔除 AI Key），与「📋 粘贴备份」成对；手机端在数据管理首屏显示搬家条，桌面端收进「⋯ 更多」；同步修正手机数据引导与空存档条里复制/粘贴写反的文案' },
@@ -5531,6 +5532,23 @@ function shareSeenClear(sid) {
   delete m[sid || ''];
   try { storage.setItem(SHARE_SEEN_KEY, JSON.stringify(m)); } catch (e) {}
 }
+/* 云端分享包 / 清单统一拉取：20 秒超时不干等，HTTPS 页面填 HTTP 链接直接说清原因 */
+async function fetchShareJSON(url, hint404) {
+  if (typeof location !== 'undefined' && location.protocol === 'https:' && /^http:\/\//i.test(url)) {
+    throw new Error('这是 HTTP 链接，当前页面是 HTTPS，浏览器会拦截；请把链接粘贴到浏览器地址栏直接打开');
+  }
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), 20000) : 0;
+  try {
+    const r = await fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined });
+    if (r.status === 404) throw new Error(hint404 || '分享链接已失效或已被删除，请让提供者重新生成');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw new Error('拉取超时（20 秒），网络慢或服务器忙，请重试');
+    throw e;
+  } finally { if (timer) clearTimeout(timer); }
+}
 function openSharePackModal(pack, sid, sig, man) {
   const total = pack.cats.reduce((a, c) => a + (c.banks || []).reduce((x, b) => x + (b.questions || []).length, 0), 0);
   const rows = pack.cats.map((c, i) => {
@@ -5571,13 +5589,10 @@ async function pullSharePack() {
   const sid = shareIdFromInput(raw);
   let pack;
   try {
-    const r = await fetch(url, { cache: 'no-store' });
-    if (r.status === 404) throw new Error('分享链接已失效或已被删除，请让提供者重新生成');
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    pack = await r.json();
+    pack = await fetchShareJSON(url);
   } catch (e) {
     setCloudHint('拉取失败：' + e.message);
-    return toast('拉取失败：' + e.message + '（检查地址，或让提供者在服务器开 CORS）', 'long');
+    return toast('拉取失败：' + e.message, 'long');
   }
   if (!pack || pack.sharepack !== 1 || !Array.isArray(pack.cats) || !pack.cats.length) {
     setCloudHint('这个地址不是刷题鸭共享题库包（缺少 sharepack / cats）');
@@ -5586,11 +5601,8 @@ async function pullSharePack() {
   try { storage.setItem(SHARE_URL_KEY, raw); } catch (e) {}
   let sig = '', man = null;
   try {
-    const mr = await fetch(url.replace(/\/public-banks\.json/i, '/manifest.json'), { cache: 'no-store' });
-    if (mr.ok) {
-      man = await mr.json();
-      if (man && man.total) sig = sid + '|' + String(man.updatedAt || '') + '|' + man.total;
-    }
+    man = await fetchShareJSON(url.replace(/\/public-banks\.json/i, '/manifest.json'));
+    if (man && man.total) sig = sid + '|' + String(man.updatedAt || '') + '|' + man.total;
   } catch (e) {}
   return openSharePackModal(pack, sid, sig, man);
 }
@@ -5627,16 +5639,14 @@ async function autoDiscoverShare(force) {
   const sq = sid ? ('?s=' + encodeURIComponent(sid)) : '';
   let man;
   try {
-    const r = await fetch('manifest.json' + sq, { cache: 'no-store' });
-    if (!r.ok) {
-      if (sid && r.status === 404) {
-        setCloudHint('分享链接已失效或已被删除（' + sid + '）');
-        toast('分享链接已失效或已被删除，请让提供者重新生成', 'long');
-      }
-      return false;
+    man = await fetchShareJSON('manifest.json' + sq, '分享链接已失效或已被删除，请让提供者重新生成');
+  } catch (e) {
+    if (sid && /失效|已被删除/.test(e.message)) {
+      setCloudHint('分享链接已失效或已被删除（' + sid + '）');
+      toast(e.message, 'long');
     }
-    man = await r.json();
-  } catch (e) { return false; }
+    return false;
+  }
   applyClientCard(man);
   if (!man || !man.autoLoad || !man.total || !Array.isArray(man.cats) || !man.cats.length) {
     if (sid) setCloudHint('这个分享链接未开放题库自动载入');
@@ -5652,10 +5662,7 @@ async function autoDiscoverShare(force) {
   setCloudHint('发现云端分享：' + man.cats.length + ' 个科目 / ' + man.total + ' 题（更新于 ' + (man.updatedAt || '未知') + '）');
   const load = async () => {
     try {
-      const r = await fetch('public-banks.json' + sq, { cache: 'no-store' });
-      if (r.status === 404) throw new Error('分享链接已失效或已被删除');
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const pack = await r.json();
+      const pack = await fetchShareJSON('public-banks.json' + sq);
       if (!pack || pack.sharepack !== 1 || !Array.isArray(pack.cats)) throw new Error('题库包格式不对');
       await importBankFiles(sharePackToItems(pack, null));
       shareSeenSet(sid, sig);
