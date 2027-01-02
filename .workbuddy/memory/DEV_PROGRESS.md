@@ -8,13 +8,13 @@
 
 | 项 | 值 |
 |---|---|
-| 本地版本 | v18.51（`index.html` + `桌面版/刷题鸭.html`） |
+| 本地版本 | v18.52（`index.html` + `桌面版/刷题鸭.html`） |
 | Git | 本地 `main`，公开远端 `https://github.com/chujianlee/shuati-duck`（历史与工作树均无 Key 与私人题库，每轮自动推送）；最近提交 `c1edc44` |
-| 单测 | `node tests/unit.js` → 1881 项全绿 |
+| 单测 | `node tests/unit.js` → 1886 项全绿 |
 | 闭环验收 | `node tests/dev-loop.js` → 21/21；`v1842-cloud-e2e.js` 15/15（本地 HTML 顶替 + **真 ECS LIVE=1 双端 15/15**）；`v1843-api-test.py` 19/19、`v1843-admin-e2e.js` 14/14、`share-pkg-e2e` 13/13；回归 `v1841-e2e` 12/12 / `v1840-e2e` 13/13 / `v1839-e2e` 14/14 / `v1838-e2e` 13/13 / `v1833-e2e` 10/10 / `mobile-flow-e2e` 15/15 / `desktop-e2e` 15/15 |
 | 线上 | v18.48，SW `shuati-duck-v27`（2027-01-01 统一上线，链接 `?sharecode=IHSDFXOMZA` 不变）；五线一致 |
 | 分享包 | v18.48（`分享包/刷题鸭_分享版_v18.48/` + `.zip`，9 文件 / UTF-8 名标志 / 顶层文件夹，`share-pkg-e2e` 13/13） |
-| 未部署 | v18.49 + v18.50 + v18.51（本地 + 桌面版已就位；线上 workbuddy.host / 分享包 / ECS 仍 v18.48 / SW v27，ECS 服务端与 SW v28 改好待部署，待 HP 同意后三处全同步） |
+| 未部署 | v18.49 + v18.50 + v18.51 + v18.52（本地 + 桌面版已就位；线上 workbuddy.host / 分享包 / ECS 仍 v18.48 / SW v27，ECS 服务端与 SW v28 改好待部署，待 HP 同意后三处全同步） |
 
 ## 进度流水（append-only）
 
@@ -111,3 +111,4 @@
 | 01-02 | 功能 | HP 要能用 JSON 直接导带图题目（信号与系统电路图等），确认走最小版而非全套手动加图 UI | `APP_VER` 18.49：JSON 支持 `imgData`（Base64 DataURL，亦认 `image`/`img_url` 内联写法）；**在 `parseBankFile`/`parseQuestions` 之前调 `absorbImagesInText()` 先拆图**（否则 `normQ` 白名单会先洗掉 `imgData`），压缩后写进 IndexedDB `shuati_duck_fs` v3 新增 `images` 库，`S` 里只留 `im_xxx` 短 ID、`normQ` 白名单拒绝 DataURL 混入；`renderQ`/`paintExReview` 用 `qImgHTML` + `bindQImgs` 显示并支持点击全屏大图（z350）；导出题库/备份/共享包/复制备份/每日存档/自动备份统一经 `hydrateImages`/`hydrateImagesSync` 内联回 `imgData`；`SHARE_Q_KEYS` 与 `admin.html Q_KEYS` 放行 | `unit.js` 1862 项 / `v1849-img-e2e` 15/15（真实 PNG 导入、IDB 落盘、localStorage 零 DataURL、刷题页显示与放大、Esc 关闭、导出再内联、换环境通过覆盖恢复二次确认重建图库、手机端无溢出 + 截图核验）；回归 `v1848` 16/16、`v1847` 18/18、`v1846` 17/17、`mobile-flow` 15/15、`bank-import` 6/6、`dailybak` 9/9、`dev-loop.js` 21/21；桌面版已同步，上线待定 | `de4d5f0` |
 | 01-02 | 云端稳定 | HP 反馈「云服务不稳、分享链接好像不稳定、之前也分享不了」；先实测 ECS（3 条分享 `15e470` 医学 2039 题 / `8db045` 电子 785 题 / `d60789` 测试 785 题全部 200 且真浏览器首次可导入），定位真因不是连不上而是「更新链路断」：`/api/shares/save` 不重建清单且 `build_manifest` 用全局 `updatedAt`，编辑分享后前端 seen 签名不变 → 已载入过的人永远收不到更新；动态接口无 `no-store`，SW 缓存优先反复弹更新、HEAD 误返静态文件头 | `APP_VER` 18.50：`shuati_server.py` 分享保存后立即 `rebuild_public(cfg)`、清单与题库包改用分享自身 `updatedAt`、动态 `_send` 加 `Cache-Control: no-store` 并让 HEAD 走动态逻辑；`.publish/sw.js` 升 v28、对 `manifest.json`/`public-banks.json` 改网络优先且跳过 no-store 响应写缓存；`index.html` 新增 `fetchShareJSON()`（20 秒超时、404 明确失效提示、HTTPS 页面填 HTTP 链接解释 Mixed Content），手动/自动拉取统一走它 | `unit.js` 1875 项 / `v1850-share-sync-e2e` 13/13（隔离真服务端：编辑分享后 updatedAt 刷新、科目与题数同步、no-store、HEAD=GET、其他分享不受影响）/ `LIVE=1 v1842-cloud-e2e` 15/15 真浏览器双端回归；桌面版已同步，线上 / 分享包 / ECS 待部署 | `9151822` |
 | 01-02 | 云端带图 | 继续查整体链路：v18.49 已放行前端 `SHARE_Q_KEYS` 与管理台 `Q_KEYS` 的 `img`/`imgData`，但 ECS `shuati_server.py` 的 `Q_KEYS` 仍是旧 9 字段，`clean_q()` 会把带图题目一上传就洗掉图片 | `APP_VER` 18.51：`shuati_server.py` 的 `Q_KEYS` 补齐 `img`、`imgData`，三处白名单一致；上传与分享（默认 `/public-banks.json` 与 `/public-banks.json?s=`）完整保留内联图片 | `unit.js` 1881 项 / `v1851-cloud-img-e2e` 7/7（隔离真服务端：上传带图题库后默认包与指定分享包都保留 `imgData` 与 `im_` 短 ID）；桌面版已同步，线上/分享包/ECS 待部署 | `c1edc44` |
+| 01-02 | 云端传输 | 大分享包（医学 2039 题 1.3MB，带图后更大）经 HTTP/1.0 明文传输，手机弱网慢且易断，体感「分享不稳」 | `APP_VER` 18.52：`shuati_server.py` 引入 gzip，`_send()` 按 `Accept-Encoding` 对 >1KB 动态 JSON 压缩并声明 `Content-Encoding: gzip` + `Vary`，仍带 `no-store`；浏览器自动解压，前端零改动 | `unit.js` 1886 项 / `v1852-gzip-e2e` 9/9（2000 题 793037→7702 字节即 1%、1f8b 魔数、解压内容与 identity 完全一致、长度自洽）；桌面版已同步，线上/分享包/ECS 待部署 | 待提交 |
